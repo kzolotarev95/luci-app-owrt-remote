@@ -19,6 +19,7 @@ import tarfile
 import tempfile
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 import zlib
 
@@ -47,8 +48,16 @@ class Links(HTMLParser):
 
 def get_text(url):
     request = urllib.request.Request(url, headers={"User-Agent": "OpenWrt-Remote-package-builder"})
-    with urllib.request.urlopen(request, timeout=45) as response:
-        data = response.read(4 * 1024 * 1024 + 1)
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(request, timeout=45) as response:
+                data = response.read(4 * 1024 * 1024 + 1)
+            break
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            if isinstance(error,urllib.error.HTTPError) and error.code not in {429,500,502,503,504}:raise
+            if attempt==3:raise
+            print('Retrying official SDK metadata: '+url,flush=True)
+            time.sleep(2**attempt)
     if len(data) > 4 * 1024 * 1024:
         raise ValueError("oversized SDK metadata: " + url)
     return data.decode("utf-8")

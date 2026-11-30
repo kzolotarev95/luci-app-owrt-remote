@@ -11,6 +11,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest import mock
+from types import SimpleNamespace
 from cryptography.hazmat.primitives import serialization
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -32,6 +33,17 @@ class IsolatedSourceTests(unittest.TestCase):
             self.assertTrue(key.is_file())
             for name in ('hub_fleet_driver.py','hub_fleet_api.py','hub_fleet_bootstrap.py','hub_fleet_migration.py'):
                 self.assertEqual((copy/'vps'/name).read_bytes(),(ROOT/'vps'/name).read_bytes())
+            spec=importlib.util.spec_from_file_location('isolated_fixture_reader',copy/'scripts/test-fleet-end-to-end-vm.py')
+            harness=importlib.util.module_from_spec(spec);spec.loader.exec_module(harness)
+            # The copied historical fixture must work without any Git history
+            # lookup, and corruption must fail rather than reading current code.
+            with mock.patch.object(harness.subprocess,'check_output',side_effect=AssertionError('Git fixture lookup')):
+                value=harness.Harness.git_file(SimpleNamespace(git_env={}), 'vps/owrt-remote-hub.py')
+                self.assertEqual(runner.sha(value),harness.REFERENCE_SHA)
+                legacy=copy/'tests/fixtures/published-v125/vps/owrt-remote-hub.py'
+                legacy.write_bytes(value+b'\nchanged')
+                with self.assertRaisesRegex(AssertionError,'checksum mismatch'):
+                    harness.Harness.git_file(SimpleNamespace(git_env={}), 'vps/owrt-remote-hub.py')
             self.assertEqual({name:(ROOT/name).read_bytes() for name in paths},before)
 
 

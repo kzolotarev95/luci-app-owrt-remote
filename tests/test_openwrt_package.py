@@ -24,6 +24,23 @@ SH = shutil.which("sh") or str(Path(os.environ.get("ProgramFiles", "C:/Program F
 
 
 class PackageTests(unittest.TestCase):
+    def test_transient_sdk_metadata_error_retries_the_same_source(self):
+        url='https://downloads.openwrt.org/releases/'
+        error=p.urllib.error.HTTPError(url,503,'Backend unavailable',{},None)
+        with mock.patch.object(p.urllib.request,'urlopen',side_effect=[error,io.BytesIO(b'index')]) as request, \
+                mock.patch.object(p.time,'sleep'):
+            self.assertEqual(p.get_text(url),'index')
+        self.assertEqual(request.call_count,2)
+        self.assertTrue(all(call.args[0].full_url==url for call in request.call_args_list))
+
+    def test_permanent_sdk_metadata_error_is_not_retried(self):
+        url='https://downloads.openwrt.org/releases/'
+        error=p.urllib.error.HTTPError(url,404,'Not Found',{},None)
+        with mock.patch.object(p.urllib.request,'urlopen',side_effect=error) as request, \
+                mock.patch.object(p.time,'sleep') as wait:
+            with self.assertRaises(p.urllib.error.HTTPError):p.get_text(url)
+        self.assertEqual(request.call_count,1);wait.assert_not_called()
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="owrt-package-tests-")
         self.addCleanup(self.temp.cleanup)

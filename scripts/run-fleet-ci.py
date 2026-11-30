@@ -5,6 +5,7 @@ Downloads are pinned to SHA256. Neither a project signing secret nor a productio
 host is accepted. The source checkout and its signing keys remain untouched.
 """
 import argparse
+import ast
 import gzip
 import hashlib
 import json
@@ -78,6 +79,29 @@ def copy_source(source,directory):
         for name in names:shutil.copyfile(source/parent/name,directory/parent/name)
     (directory/'tests/__init__.py').write_bytes(b'')
     shutil.copytree(source/'files',directory/'files')
+    # A shallow Actions checkout can expose the fetched historical commit in
+    # its own object database without making its tree usable in a shared clone.
+    # Materialize only pinned legacy fixture files before leaving that checkout.
+    tree=ast.parse((source/'scripts/test-fleet-end-to-end-vm.py').read_bytes())
+    constants={}
+    for node in tree.body:
+        if isinstance(node,ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0],ast.Name):
+            name=node.targets[0].id
+            if name in {'REFERENCE','REFERENCE_SHA'}:constants[name]=ast.literal_eval(node.value)
+            if name=='LEGACY_FILES':
+                constants[name]={ast.literal_eval(k):(constants[v.id] if isinstance(v,ast.Name) else ast.literal_eval(v))
+                                 for k,v in zip(node.value.keys,node.value.values)}
+    for name,digest in constants['LEGACY_FILES'].items():
+        result=subprocess.run(['git','show',constants['REFERENCE']+':'+name],cwd=source,env=env,
+                              capture_output=True,timeout=20)
+        target=directory/'tests/fixtures/published-v125'/name
+        target.parent.mkdir(parents=True,exist_ok=True)
+        if result.returncode:
+            download('https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/'+
+                     constants['REFERENCE']+'/'+name,digest,target,4194304)
+        else:
+            if sha(result.stdout)!=digest:raise ValueError('Published v125 fixture checksum mismatch: '+name)
+            target.write_bytes(result.stdout)
 
 
 def prepare_source(source,directory):

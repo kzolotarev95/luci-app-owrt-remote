@@ -3,6 +3,15 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish verified signed components for an existing immutable tag
+        type: boolean
+        default: false
+      release_tag:
+        description: Existing release tag for a tooling-only retry
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -24,6 +33,23 @@ jobs:
         with:
           node-version: '24'
       - run: python -m pip install cryptography==50.0.2 paramiko==5.1.0
+      - id: release
+        name: Bind manual retries to the unchanged tagged runtime
+        env:
+          REQUESTED_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+          MANUAL_PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+        run: |
+          source="$GITHUB_WORKSPACE"
+          tag="$REQUESTED_TAG"
+          if [[ "$MANUAL_PUBLISH" == 'true' ]]; then
+            expected=$(python -c "import sys;sys.path.insert(0,'scripts');import openwrt_package;print(openwrt_package.release_tag())")
+            [[ "$tag" == "$expected" ]] || { echo 'Tag must match package version and revision'; exit 1; }
+            git fetch --no-tags origin tag "$tag"
+            git diff --exit-code "$tag" HEAD -- vps files package
+            source="$RUNNER_TEMP/hub-release-tag"
+            git worktree add --detach "$source" "$tag"
+          fi
+          printf 'source=%s\ntag=%s\n' "$source" "$tag" >> "$GITHUB_OUTPUT"
       - name: Require safe automatic fleet migration before publication
         run: |
           python scripts/check-security-publication.py
@@ -48,15 +74,17 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s' "$HUB_SIGNING_KEY" > "$key"
           sequence=$(python -c "import re,pathlib; s=pathlib.Path('package/luci-app-owrt-remote/Makefile').read_text(); print(int(re.search(r'PKG_VERSION:=(\d+)',s)[1])*10000+int(re.search(r'PKG_RELEASE:=(\d+)',s)[1]))")
-          python scripts/sign-hub-release.py --key "$key" --sequence "$sequence" --output signed-hub
+          python scripts/sign-hub-release.py --source '${{ steps.release.outputs.source }}' --key "$key" --sequence "$sequence" --output signed-hub
           cmp vps/update-public-key.pem signed-hub/update-public-key.pem
       - uses: actions/upload-artifact@v4
         with:
           name: signed-hub
           path: signed-hub/*
       - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
         with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          body_path: docs/RELEASE-${{ steps.release.outputs.tag }}.md
           files: |
             signed-hub/hub-release.json
             signed-hub/hub-release.sig

@@ -38,6 +38,14 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 REFERENCE='a11ebe4f8a4a2fcf247852fa3a44ed64ecdc310e'
 REFERENCE_SHA='fe7ffc0f4b5903fff07e393b0ff752ff9b2b9ca1ce13557954be37c3124e0f87'
+LEGACY_FILES={
+    'vps/owrt-remote-hub.py':REFERENCE_SHA,
+    'files/usr/sbin/owrt-remote':'0a1a5114f55dd84c3d48cd4dfd2b52ccfdf294d57e841017acb04fabc28a1231',
+    'files/usr/lib/owrt-remote/wan.sh':'c4e84624536fe1003717ea7bee542453f47ee9922df7b7ff26d8e145b570a0ce',
+    'files/usr/lib/owrt-remote/control.sh':'a3c59c84f6e164d1763b2f143a8067f5b03e56419626ae6ae1c7a1d5d4bd69d1',
+    'files/usr/lib/owrt-remote/tachyon.sh':'a42f0cd0ae11379bee93d81761a0b70c5ba7c644122c129d89e0152045568c41',
+    'files/usr/lib/owrt-remote/retire-logs.sh':'917e82135e3648be3001993d41e81d238cbfc6993e2af26b7aa29b78d4fbc42a',
+    'files/etc/init.d/owrt-remote':'6889d407270a954284caecacb6cd6d6552b6bb5c738b3d4aefbd091b2d9e617e'}
 
 
 def sha(data):return hashlib.sha256(data).hexdigest()
@@ -222,7 +230,11 @@ class Harness:
         self.prepare_release()
 
     def git_file(self,path):
-        return subprocess.check_output(['git','show',REFERENCE+':'+path],cwd=ROOT,env=self.git_env,timeout=15)
+        fixture=ROOT/'tests/fixtures/published-v125'/path
+        data=(fixture.read_bytes() if fixture.exists() else
+              subprocess.check_output(['git','show',REFERENCE+':'+path],cwd=ROOT,env=self.git_env,timeout=15))
+        check(path in LEGACY_FILES and sha(data)==LEGACY_FILES[path],'Published v125 fixture checksum mismatch: '+path)
+        return data
 
     def event(self,name,**data):
         value={'time':time.time(),'event':name,**data}
