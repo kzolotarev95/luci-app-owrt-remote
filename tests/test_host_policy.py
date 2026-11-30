@@ -43,10 +43,6 @@ uci() {
     esac
 }
 logger() { printf '%s\n' "$*" >>"$TEST_ROOT/log"; }
-owrt-remote() {
-    [ "$1" != status ] || { printf 'vps_host_mode: manual\n'; return; }
-    [ "$1" != render-client ] || [ "${RENDER_FAIL:-0}" = 0 ]
-}
 ubus() { printf '{}'; }
 jsonfilter() {
     if [ "$1" = -i ]; then
@@ -255,7 +251,14 @@ class RouterShellTests(unittest.TestCase):
         self.directory = Path(self.temp.name)
         (self.directory / "uci").write_text("", encoding="utf-8")
         self.agent = (ROOT / "files/usr/sbin/owrt-remote").read_text(encoding="utf-8").split('cmd="${1:-help}"')[0]
-        self.env = {**os.environ, "TEST_ROOT": self.directory.as_posix(), "TMPDIR": self.directory.as_posix(), "TEST_PYTHON": Path(sys.executable).as_posix(), "OWRT_REMOTE_WAN_HELPER": (ROOT / "files/usr/lib/owrt-remote/wan.sh").as_posix()}
+        # An executable fixture works in dash as well as BusyBox ash/bash;
+        # POSIX function identifiers cannot contain the '-' in owrt-remote.
+        tools=self.directory/'bin';tools.mkdir()
+        remote=tools/'owrt-remote'
+        remote.write_text('#!/bin/sh\n[ "$1" != status ] || { printf "vps_host_mode: manual\\n"; exit; }\n'
+                          '[ "$1" != render-client ] || [ "${RENDER_FAIL:-0}" = 0 ]\n',newline='\n')
+        remote.chmod(0o755)
+        self.env = {**os.environ, "PATH":str(tools)+os.pathsep+os.environ.get('PATH',''), "TEST_ROOT": self.directory.as_posix(), "TMPDIR": self.directory.as_posix(), "TEST_PYTHON": Path(sys.executable).as_posix(), "OWRT_REMOTE_WAN_HELPER": (ROOT / "files/usr/lib/owrt-remote/wan.sh").as_posix()}
 
     def config(self, **kwargs):
         (self.directory / "uci").write_text("".join(f"owrtremote.main.{key}={value}\n" for key, value in kwargs.items()), encoding="utf-8")
