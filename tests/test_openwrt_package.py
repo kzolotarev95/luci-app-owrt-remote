@@ -24,6 +24,21 @@ SH = shutil.which("sh") or str(Path(os.environ.get("ProgramFiles", "C:/Program F
 
 
 class PackageTests(unittest.TestCase):
+    def test_previous_package_is_the_highest_existing_published_revision(self):
+        filename=p.PACKAGE+'_125-r3_openwrt-24.10_all.ipk'
+        releases=[{'tag_name':'v125-r9','assets':[]},
+                  {'tag_name':'v125-r8','draft':True,'assets':[{'name':filename}]},
+                  {'tag_name':'v125-r7','prerelease':True,'assets':[{'name':filename}]},
+                  {'tag_name':'v125-r3','assets':[{'name':filename}]},
+                  {'tag_name':'v125-r2','assets':[]}]
+        with mock.patch.object(p.urllib.request,'urlopen',return_value=io.BytesIO(json.dumps(releases).encode())):
+            self.assertEqual(p.previous_published_package('125','9','24.10','.ipk'),('v125-r3',filename))
+
+    def test_missing_predecessor_cannot_silently_skip_upgrade_validation(self):
+        with mock.patch.object(p.urllib.request,'urlopen',return_value=io.BytesIO(b'[]')):
+            with self.assertRaisesRegex(ValueError,'No published predecessor'):
+                p.previous_published_package('125','9','24.10','.ipk')
+
     def test_transient_sdk_metadata_error_retries_the_same_source(self):
         url='https://downloads.openwrt.org/releases/'
         error=p.urllib.error.HTTPError(url,503,'Backend unavailable',{},None)

@@ -102,6 +102,32 @@ def release_asset(tag, filename):
     return expected_url, digest.removeprefix('sha256:')
 
 
+def previous_published_package(version, revision, series, extension):
+    """Find an existing published predecessor, allowing skipped local revisions."""
+    headers={'User-Agent':'OpenWrt-Remote-package-builder','Accept':'application/vnd.github+json'}
+    if os.environ.get('GITHUB_TOKEN'):headers['Authorization']='Bearer '+os.environ['GITHUB_TOKEN']
+    candidates=[]
+    for page in range(1,6):
+        url='https://api.github.com/repos/kzolotarev95/luci-app-owrt-remote/releases?per_page=100&page='+str(page)
+        with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=45) as response:
+            data=response.read(4194305)
+        if len(data)>4194304:raise ValueError('oversized Release metadata')
+        releases=json.loads(data)
+        if not isinstance(releases,list):raise ValueError('invalid Release list')
+        for release in releases:
+            match=re.fullmatch('v'+re.escape(str(version))+r'(?:-r([1-9][0-9]*))?',release.get('tag_name',''))
+            if not match or release.get('draft') or release.get('prerelease'):continue
+            number=int(match[1] or 1)
+            if number>=int(revision):continue
+            name=f'{PACKAGE}_{version}-r{number}_openwrt-{series}_{"noarch" if extension==".apk" else "all"}{extension}'
+            if any(asset.get('name')==name for asset in release.get('assets',[])):
+                candidates.append((number,release['tag_name'],name))
+        if len(releases)<100:break
+    if not candidates:raise ValueError('No published predecessor package for this series')
+    _,tag,name=max(candidates)
+    return tag,name
+
+
 def latest_release(series, html):
     candidates = [link.rstrip("/") for link in Links(html).links
                   if re.fullmatch(re.escape(series) + r"\.[0-9]+/", link)]

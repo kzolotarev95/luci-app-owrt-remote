@@ -60,10 +60,9 @@ def main():
     version, revision = package.versions()
     baseline = None
     if int(revision) > 1:
-        previous = str(int(revision) - 1)
-        tag = 'v' + version + (('-r' + previous) if previous != '1' else '')
         series = '.'.join(args.release.split('.')[:2])
-        name = f'{package.PACKAGE}_{version}-r{previous}_openwrt-{series}_{"noarch" if apk else "all"}{candidate.suffix}'
+        tag,name=package.previous_published_package(version,revision,series,candidate.suffix)
+        print('Previous published package: '+tag+' / '+name,flush=True)
         url, expected = package.release_asset(tag, name)
         baseline = source / 'test-fixtures' / ('previous-release' + candidate.suffix)
         package.download(url, baseline, expected)

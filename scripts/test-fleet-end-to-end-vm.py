@@ -97,6 +97,19 @@ class Router:
             return subprocess.CompletedProcess(args,255,b'',b'Fixture SSH not ready')
         if check_result and result.returncode:
             (self.harness.output/('router-'+str(self.index)+'-failure.log')).write_bytes(result.stderr+result.stdout)
+            # Only fixed categories leave the private fixture log. No command,
+            # bootstrap configuration, UUID, password or credential is emitted.
+            detail=(result.stderr+result.stdout).decode('utf-8','replace').lower()
+            categories=[name for name,terms in {
+                'missing_file':('not found','no such file'),
+                'space':('no space left','out of memory'),
+                'permission':('permission denied',),
+                'ssh_disconnected':('connection reset','connection closed','broken pipe'),
+                'checksum':('checksum','sha256'),
+                'xray_prepare':('prepare xray','prepare-xray','failed to prepare'),
+                'configuration':('configuration error','failed to load config'),
+                'start':('failed to start','not running')}.items() if any(term in detail for term in terms)]
+            self.harness.event('router_fixture_step_failed',router=self.ident,rc=result.returncode,categories=categories)
             raise AssertionError('Router '+self.ident+' fixed test step failed; see its private fixture log')
         return result
 
