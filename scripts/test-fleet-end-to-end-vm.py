@@ -18,6 +18,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import shutil
@@ -53,6 +54,15 @@ def free_port():
     with socket.socket() as stream:stream.bind(('127.0.0.1',0));return stream.getsockname()[1]
 def check(value,message):
     if not value:raise AssertionError(message)
+
+def public_fixture_error(raw):
+    lines=[line.strip() for line in raw.decode('utf-8','replace').splitlines()
+           if 'failed to start:' in line.lower() or 'failed to load config' in line.lower()]
+    value=' '.join(lines)[:2400]
+    value=re.sub(r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}', '<uuid>',value)
+    value=re.sub(r'[A-Za-z0-9_+/=-]{24,}', '<redacted>',value)
+    value=re.sub(r'https?://\S+', '<url>',value)
+    return value[:800]
 
 
 def module(name,path):
@@ -109,7 +119,8 @@ class Router:
                 'xray_prepare':('prepare xray','prepare-xray','failed to prepare'),
                 'configuration':('configuration error','failed to load config'),
                 'start':('failed to start','not running')}.items() if any(term in detail for term in terms)]
-            self.harness.event('router_fixture_step_failed',router=self.ident,rc=result.returncode,categories=categories)
+            self.harness.event('router_fixture_step_failed',router=self.ident,rc=result.returncode,
+                               categories=categories,configuration_error=public_fixture_error(result.stderr+result.stdout))
             raise AssertionError('Router '+self.ident+' fixed test step failed; see its private fixture log')
         return result
 

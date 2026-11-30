@@ -1,6 +1,13 @@
 name: Fleet migration VM checks
 on:
   workflow_call:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Isolated VM diagnostic scenario
+        type: choice
+        default: all
+        options: [all, complete, rollback, selection, recovery, rearm-lock]
 permissions:
   contents: read
 jobs:
@@ -11,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [complete, rollback, selection, recovery, rearm-lock]
+        scenario: ${{ fromJSON(inputs.scenario && inputs.scenario != 'all' && format('["{0}"]', inputs.scenario) || '["complete","rollback","selection","recovery","rearm-lock"]') }}
     steps:
       - uses: actions/checkout@v4
         with:

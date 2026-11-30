@@ -81,6 +81,13 @@ class FixtureDownloadTests(unittest.TestCase):
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_public_fixture_error_never_contains_uuid_or_long_credentials(self):
+        spec=importlib.util.spec_from_file_location('public_fixture_error_test',ROOT/'scripts/test-fleet-end-to-end-vm.py')
+        harness=importlib.util.module_from_spec(spec);spec.loader.exec_module(harness)
+        ident='12345678-1234-1234-1234-123456789abc';secret='a'*64
+        value=harness.public_fixture_error(('Failed to start: invalid UUID '+ident+' token='+secret).encode())
+        self.assertIn('Failed to start',value);self.assertNotIn(ident,value);self.assertNotIn(secret,value)
+
     def test_lock_scenario_accepts_its_real_single_router_receipt(self):
         value=dict(ok=True,actual_openwrt=True,actual_flock=True,old_flock_w_failure_reproduced=True,
                    portable_thirty_second_wait_passed=True,working_uci_preserved=True)
