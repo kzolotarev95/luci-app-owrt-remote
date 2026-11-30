@@ -105,16 +105,30 @@ class PasswordLogoutTests(unittest.TestCase):
         self.assertIsNotNone(hub.verify_hub_session(self.token, touch=False))
         self.assertEqual(self.request("/api/sessions")[0], 200)
 
-    def test_legacy_cookie_is_invalid_after_password_change_and_restart(self):
-        status, headers, _ = self.request("/api/auth", self.change_payload(), token="legacy-session")
-        self.assertEqual(status, 200)
-        self.assertEqual(headers["X-Hub-Reauth"], "1")
-        self.assertNotEqual(self.server.app.session_token, "legacy-session")
-        self.assertEqual(hub.session_token(), self.server.app.session_token)
-        self.assertEqual(self.request("/api/sessions", token="legacy-session")[0], 401)
-        # A new process reads the rotated token, so the old cookie stays invalid.
-        self.server.app.session_token = hub.session_token()
-        self.assertEqual(self.request("/api/sessions", token="legacy-session")[0], 401)
+    def test_static_cookie_is_never_accepted_even_before_password_change(self):
+        self.assertEqual(self.request('/api/auth', self.change_payload(), token='legacy-session')[0], 401)
+        self.assertEqual(self.request('/api/sessions', token='legacy-session')[0], 401)
+        self.assertEqual(self.request('/api/sessions')[0], 200)
+
+    def test_csv_import_requires_form_header_and_is_atomic_on_duplicates(self):
+        def call(csv, confirmed=True):
+            headers={'Cookie':hub.SESSION_COOKIE+'='+self.token,'Content-Type':'application/json'}
+            if confirmed: headers['X-Router-Import']='1'
+            conn=http.client.HTTPConnection('127.0.0.1',self.server.server_port,timeout=5)
+            try:
+                import json
+                conn.request('POST','/api/routers/import',json.dumps({'csv':csv}),headers)
+                response=conn.getresponse(); body=response.read()
+                return response.status,json.loads(body)
+            finally: conn.close()
+        source='id,name\na,First\nb,Second\n'
+        self.assertEqual(call(source,False)[0],403)
+        status,data=call(source)
+        self.assertEqual(status,200)
+        self.assertEqual(data['created'],['a','b'])
+        self.assertEqual(call('id,name\nc,Third\na,Duplicate\n')[0],400)
+        with self.server.app.conn() as conn:
+            self.assertIsNone(hub.get_router(conn,'c'))
 
 
 if __name__ == "__main__":

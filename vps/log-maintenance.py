@@ -29,15 +29,31 @@ RUN = Path("/run/owrt-remote-log-maintenance")
 RESULT = Path("/var/log/owrt-remote-maintenance.log")
 HUB = Path("/opt/owrt-remote/owrt-remote-hub.py")
 LEGACY = Path("/etc/logrotate.d/owrt-remote")
-POLICY = "\n    daily\n    maxsize 20M\n    rotate 1\n    maxage 1\n    compress\n    nodelaycompress\n"
-# These are explicit, administrator-owned logrotate targets used by the
-# supported server helpers. Arbitrary paths remain rejected so a custom rule
-# cannot make cleanup touch unrelated user data.
-ALLOWED_EXTERNAL_LOGS = {
-    "/etc/csqtt/csqtt.log",
-    "/root/freeze-watch.log",
-    "/root/scripts/*.log",
-}
+def retention_days():
+    configured = os.environ.get('OWRT_REMOTE_LOG_RETENTION_DAYS')
+    policy = Path('/etc/owrt-remote/log-maintenance.env')
+    if configured is None and policy.exists():
+        info = policy.lstat()
+        if policy.is_symlink() or not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError('Untrusted log-maintenance.env')
+        for line in policy.read_text(encoding='utf-8').splitlines():
+            if line.strip().startswith('OWRT_REMOTE_LOG_RETENTION_DAYS='):
+                configured = line.split('=', 1)[1].strip().strip('\"\'')
+    value = int(configured or '7')
+    if not 3 <= value <= 90:
+        raise ValueError('OWRT_REMOTE_LOG_RETENTION_DAYS must be between 3 and 90')
+    return value
+
+
+def retention_policy():
+    days = retention_days()
+    return f"\n    daily\n    maxsize 20M\n    rotate {days}\n    maxage {days}\n    compress\n    nodelaycompress\n"
+
+
+MANAGED_LOGS = {'/var/log/syslog', '/var/log/auth.log', '/var/log/kern.log',
+                '/var/log/user.log', '/var/log/cron.log', '/var/log/mail.log',
+                '/var/log/nginx/*.log', '/var/log/owrt-remote*.log',
+                '/var/log/owrt-remote-maintenance.log'}
 CONFIGS = {
     # Keep this drop-in lexically after third-party files such as size.conf.
     # The older owrt-remote-limits.conf, if present, is retained for rollback;
@@ -67,6 +83,7 @@ ExecStart=/usr/bin/python3 /opt/owrt-remote/log-maintenance.py run
 Nice=10
 IOSchedulingClass=idle
 TimeoutStartSec=30min
+EnvironmentFile=-/etc/owrt-remote/log-maintenance.env
 """,
     "/etc/nginx/conf.d/owrt-remote-log-policy.conf": MARKER + """
 # Only routine successful traffic is quiet; errors and other actions remain.
@@ -238,12 +255,12 @@ def flatten_config(path, seen=None):
 def retention_config(source):
     """Keep native create/su/reopen hooks, override only retention per stanza.
 
-    Refuse ambiguous syntax and targets outside the trusted log roots before
-    any rotation. The exact CSQTT application log is the only approved
-    external target; no arbitrary service file can enter cleanup.
+    Preserve third-party stanzas verbatim; only MANAGED_LOGS may receive
+    retention overrides or enter archive pruning. Native logrotate remains
+    responsible for scheduling third-party services.
     """
     output, patterns, header, block = [], [], [], []
-    script, inside = False, False
+    script, inside, managed = False, False, False
     for line in source.splitlines(keepends=True):
         stripped = line.strip()
         if inside:
@@ -263,10 +280,10 @@ def retention_config(source):
                         check_script = False
                     if check_script:
                         continue
-                    if re.match(r"\s*(?:olddir|include)\s+", item):
+                    if managed and re.match(r"\s*(?:olddir|include)\s+", item):
                         raise RuntimeError("olddir/include inside log stanza requires administrator review")
                 output.extend(block)
-                output.append(POLICY + "}\n")
+                output.append((retention_policy() if managed else '') + "}\n")
                 inside, block = False, []
             elif not script and ("{" in stripped or stripped.startswith("}")):
                 raise RuntimeError("Unsupported logrotate block syntax: " + stripped)
@@ -280,11 +297,13 @@ def retention_config(source):
                 if combined.count("{") != 1 or combined.split("{", 1)[1].strip():
                     raise RuntimeError("Unsupported inline logrotate stanza")
                 targets = shlex.split(combined.split("{", 1)[0], comments=True)
-                for target in targets:
-                    trusted = (target.startswith("/var/log/") and ".." not in Path(target).parts)
-                    if not trusted and target not in ALLOWED_EXTERNAL_LOGS:
-                        raise RuntimeError("Refusing log target outside /var/log: " + target)
-                patterns.extend(targets)
+                if any('..' in Path(target).parts for target in targets):
+                    raise RuntimeError('Ambiguous log target')
+                # Native third-party policies remain verbatim. They never enter
+                # Hub archive pruning or receive our retention overrides.
+                managed = bool(targets) and all(target in MANAGED_LOGS for target in targets)
+                if managed:
+                    patterns.extend(targets)
                 output.extend(header)
                 header, inside = [], True
         else:
@@ -331,7 +350,7 @@ def prune_archives(active_paths, emergency=False, now=None, opened=None):
             info = candidate.lstat()
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                 continue
-            if not emergency and now - info.st_mtime <= 86400:
+            if not emergency and now - info.st_mtime <= retention_days() * 86400:
                 continue
             if (info.st_dev, info.st_ino) in opened:
                 continue
@@ -372,7 +391,7 @@ def validate_journal_config():
             key, value = text.split("=", 1)
             effective[key.strip()] = value.strip()
     for key, value in {"SystemMaxUse": "50M", "SystemKeepFree": "500M",
-                       "MaxRetentionSec": "7day", "Compress": "yes"}.items():
+                       "MaxRetentionSec": f"{retention_days()}day", "Compress": "yes"}.items():
         if effective.get(key) != value:
             raise RuntimeError("Another journald configuration overrides " + key + "; administrator review required")
 
@@ -405,9 +424,9 @@ def run(force=False):
             command(["logrotate", "--debug", str(RUN / "logrotate.conf")])
             removed, freed = prune_archives(active, emergency=emergency)
             # Same state/lock as distro logrotate, not a private competing state.
-            command(["logrotate", "--wait-for-state-lock", "--force", str(RUN / "logrotate.conf")], timeout=1500)
+            command(["logrotate", "--wait-for-state-lock", str(RUN / "logrotate.conf")], timeout=1500)
             command(["journalctl", "--rotate"], timeout=60)
-            vacuum = command(["journalctl", "--vacuum-time=1d", "--vacuum-size=" + ("10M" if emergency else "50M")])
+            vacuum = command(["journalctl", f"--vacuum-time={retention_days()}d", "--vacuum-size=" + ("10M" if emergency else "50M")])
             more, size = prune_archives(active, emergency=emergency)
             removed += more
             freed += size
@@ -495,6 +514,9 @@ def install(hub_candidate=None, backup=BACKUP):
         if "OWRT_REMOTE_HTTP_DEBUG" not in text:
             raise RuntimeError("Hub candidate does not contain the HTTP log fix")
     configs = dict(CONFIGS)
+    journal_path = '/etc/systemd/journald.conf.d/zz-owrt-remote-limits.conf'
+    if journal_path in configs:
+        configs[journal_path] = configs[journal_path].replace('MaxRetentionSec=7day', f'MaxRetentionSec={retention_days()}day')
     if not shutil.which("nginx"):
         configs.pop("/etc/nginx/conf.d/owrt-remote-log-policy.conf")
     else:

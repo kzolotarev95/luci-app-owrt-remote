@@ -12,11 +12,20 @@ API='https://api.github.com/repos/kzolotarev95/luci-app-owrt-remote/commits/main
 paths='usr/sbin/owrt-remote
 usr/lib/owrt-remote/wan.sh
 usr/lib/owrt-remote/control.sh
+usr/lib/owrt-remote/apply-config.sh
+usr/lib/owrt-remote/migration.sh
+usr/lib/owrt-remote/bootstrap.sh
+usr/lib/owrt-remote/verify-xray.sh
+usr/lib/owrt-remote/upgrade.sh
+etc/owrt-remote/xray-trusted-catalog
+etc/owrt-remote/xray-trusted-catalog.sig
+etc/owrt-remote/xray-update-public-key.pem
 usr/lib/owrt-remote/tachyon.sh
 usr/lib/owrt-remote/retire-logs.sh
 usr/lib/owrt-remote/panel-update.sh
 usr/lib/owrt-remote/panel-download.sh
 etc/init.d/owrt-remote
+etc/init.d/owrt-remote-migration
 etc/hotplug.d/iface/99-owrt-remote
 www/cgi-bin/owrt-remote
 www/luci-static/resources/owrt_remote_effects.js
@@ -52,7 +61,7 @@ fetch() {
     }
 }
 mode_for() {
-    case "$1" in usr/sbin/owrt-remote|etc/init.d/owrt-remote|etc/hotplug.d/iface/99-owrt-remote|www/cgi-bin/owrt-remote) printf 0755 ;; *) printf 0644 ;; esac
+    case "$1" in usr/sbin/owrt-remote|etc/init.d/owrt-remote|etc/init.d/owrt-remote-migration|etc/hotplug.d/iface/99-owrt-remote|www/cgi-bin/owrt-remote) printf 0755 ;; *) printf 0644 ;; esac
 }
 validate_manifest() {
     local digest mode path extra count=0 seen='|'
@@ -155,6 +164,17 @@ worker() {
     error='Обновление не выполнено. Рабочие файлы сохранены.'
     trap finish EXIT
     trap 'error="Задача прервана."; exit 1' INT TERM
+    if [ "$operation" != check ] && { [ -e "$ROOT/etc/owrt-remote/bootstrap/ready.json" ] || [ -e "$ROOT/etc/owrt-remote/bootstrap/clearing.json" ]; }; then
+        error='Сначала завершите подготовку агента. Рабочая сборка и профиль сохранены.'; return 1
+    fi
+    if [ "$operation" != check ] && [ -e "$ROOT/etc/owrt-remote/migration/state.json" ]; then
+        # A second updater must not replace the independent watchdog or its
+        # protocol while a TLS transaction is still waiting for final COMMIT.
+        migration_phase=$(jsonfilter -i "$ROOT/etc/owrt-remote/migration/state.json" -e '@.phase' 2>/dev/null || true)
+        [ "$migration_phase" = retired ] || {
+            error='Сначала завершите переход агента на TLS. Рабочая сборка и профиль сохранены.'; return 1;
+        }
+    fi
     values=$(local_version) || { error='Не удалось определить установленную версию панели.'; return 1; }
     set -- $values; installed_v=$1; installed_r=$2
     printf '%s\n' "$$" >"$STATE/lock/pid"
@@ -182,6 +202,11 @@ worker() {
     [ "${#revision}" = 40 ] || { error='GitHub вернул некорректный идентификатор сборки.'; return 1; }
     case "$revision" in *[!0-9a-f]*) error='Недопустимый идентификатор сборки.'; return 1 ;; esac
     fetch "$RAW/$revision/router-update.manifest" "$work/manifest"
+    fetch "$RAW/$revision/router-update.manifest.sig" "$work/manifest.sig"
+    error='Подпись обновления роутера не подтверждена. Рабочие файлы сохранены.'
+    command -v openssl >/dev/null 2>&1 || { error='Нужен openssl-util для проверки подписи обновления.'; return 1; }
+    openssl pkeyutl -verify -pubin -inkey "$ROOT/etc/owrt-remote/panel-update-public-key.pem" -rawin \
+        -in "$work/manifest" -sigfile "$work/manifest.sig" >/dev/null 2>&1 || return 1
     error='Источник обновления содержит неподдерживаемый или повреждённый манифест.'
     validate_manifest
     if [ "$remote_v" -lt "$installed_v" ] || { [ "$remote_v" -eq "$installed_v" ] && [ "$remote_r" -lt "$installed_r" ]; }; then

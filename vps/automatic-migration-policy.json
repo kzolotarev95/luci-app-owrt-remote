@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "automatic_fleet_migration_ready": true,
+  "reason": "30.11.2026: локально прошли owner HTTP-кнопка опубликованной v125 на Ubuntu, полный переход двух OpenWrt/Xray с v125-r9 (sequence 1250009), выбор устройств, обрыв TLS/восстановление, BusyBox flock, потеря COMMIT и перезагрузка. Следующий подписанный апдейт сохраняет TLS/ключи. Контрольный VPS подтверждён пользователем. Публикация выполняется только по его команде и после обязательных GitHub Actions; готовность не означает проверку всех моделей/OpenWrt.",
+  "required_scenarios": [
+    "published_v125_bootstrap",
+    "individual_keys_without_shared_token_disclosure",
+    "tls_trial_with_legacy_channel_preserved",
+    "offline_router_reconnect",
+    "agent_restart_and_power_loss_recovery",
+    "failed_tls_probe_restores_working_connection",
+    "hub_restart_resumes_migration",
+    "fleet_completion_requires_device_acknowledgements",
+    "published_v125_owner_button_and_failed_health_rollback",
+    "selected_routers_with_empty_cards_skipped",
+    "busybox_rearm_lock_and_failed_trial_recovery",
+    "subsequent_signed_update_preserves_completed_tls_migration"
+  ]
+}

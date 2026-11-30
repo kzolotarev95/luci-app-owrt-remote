@@ -1,0 +1,24 @@
+[Unit]
+Description=OWRT Hub remote fleet security migration
+After=network-online.target owrt-remote.service
+Wants=network-online.target owrt-remote.service
+
+[Service]
+Type=simple
+User=root
+UMask=0077
+RuntimeDirectory=owrt-remote-fleet
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=no
+KillMode=control-group
+TimeoutStopSec=20
+Environment=OWRT_REMOTE_STATE_DIR=/var/lib/owrt-remote
+EnvironmentFile=-/etc/owrt-remote/hub.env
+ExecStart=/usr/bin/python3 /opt/owrt-remote/hub_fleet_entry.py
+Restart=on-failure
+RestartPreventExitStatus=78
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

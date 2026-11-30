@@ -101,7 +101,6 @@ class ResourceHttpTests(unittest.TestCase):
                   "disk": {"percent": 60}, "sampled_at": 123}
         try:
             with mock.patch.object(app.vps_resources, "snapshot", return_value=sample) as snapshot, \
-                    mock.patch.object(hub.Handler, "legacy_admin_ok", return_value=False), \
                     mock.patch.object(hub.Handler, "current_hub_session", return_value={"username": "root"}), \
                     mock.patch.object(hub.Handler, "current_account_profile", return_value={"username": "root", "is_owner": True}), \
                     mock.patch.object(hub, "web_push_backend_status", return_value={"ready": False}):
@@ -137,6 +136,7 @@ class ResourceHttpTests(unittest.TestCase):
 
     def test_metrics_require_hub_login_and_never_open_router_database(self):
         app = hub.App(Path(STATE.name) / "unused.db", "test-session", "test-agent", "")
+        token, _ = hub.make_hub_session(hub.current_username(), '127.0.0.1', '')
         server = hub.HubHTTPServer(("127.0.0.1", 0), QuietHandler)
         server.app = app
         server.is_tls = False
@@ -151,7 +151,7 @@ class ResourceHttpTests(unittest.TestCase):
                     with error.exception as response:
                         self.assertEqual(response.code, 401)
                         self.assertFalse(json.load(response)["ok"])
-                request = urllib.request.Request(url, headers={"Cookie": "owrt_remote_session=test-session"})
+                request = urllib.request.Request(url, headers={"Cookie": "owrt_remote_session=" + token})
                 with urllib.request.urlopen(request, timeout=5) as response:
                     self.assertEqual(response.headers["Cache-Control"], "no-store")
                     data = json.load(response)

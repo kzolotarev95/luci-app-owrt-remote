@@ -95,6 +95,7 @@ class HubFixture:
         self.tmp = tempfile.TemporaryDirectory(prefix="owrt-db-", dir=STATE.name)
         self.app = hub.App(Path(self.tmp.name) / "hub.db", "test-session", "test-agent", "")
         hub.write_json_private(hub.AUTH_FILE, {"username": "test-owner", "password_hash": "unused"})
+        self.owner_token, _ = hub.make_hub_session('test-owner', '127.0.0.1', '')
         self.backend = ThreadingHTTPServer(("127.0.0.1", 0), RouterBackend)
         with self.app.conn() as conn:
             hub.upsert_router(conn, {
@@ -117,7 +118,11 @@ class HubFixture:
         return self
 
     def request(self, path, payload=None):
-        headers = {"Cookie": "owrt_remote_session=test-session", "Authorization": "Bearer test-agent"}
+        headers = {"Cookie": "owrt_remote_session=" + self.owner_token}
+        if path == '/api/heartbeat' and payload:
+            with self.app.conn() as conn:
+                row = hub.get_router(conn, payload['id'])
+            headers['Authorization'] = 'Bearer ' + hub.router_agent_token(row, self.app.agent_token)
         body = None
         if payload is not None:
             headers["Content-Type"] = "application/json"

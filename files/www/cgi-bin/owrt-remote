@@ -3,9 +3,12 @@
 KEY_FILE="${KEY_FILE:-/etc/owrt-remote/web.key}"
 AGENT="${AGENT:-/usr/sbin/owrt-remote}"
 PANEL_UPDATER="${PANEL_UPDATER:-/usr/lib/owrt-remote/panel-update.sh}"
+CONFIG_APPLIER="${CONFIG_APPLIER:-/usr/lib/owrt-remote/apply-config.sh}"
 OWRT_REMOTE_UI_VERSION="2026-11-27-v125-panel-update-post"
 OWRT_REMOTE_UPDATE_ASSET_VERSION="686cdb1d1fcf4979"
-PARAMS_FILE="${TMPDIR:-/tmp}/owrt-remote-cgi.$$"
+umask 077
+CGI_TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/owrt-remote-cgi.XXXXXX")" || exit 1
+PARAMS_FILE="$CGI_TEMP_DIR/params"
 RESULT_TITLE=""
 RESULT_BODY=""
 RESULT_KIND="info"
@@ -14,7 +17,7 @@ XRAY_SETTINGS_DRAFT=""
 PANEL_UPDATE_POST_TOKEN=""
 
 cleanup() {
-	rm -f "$PARAMS_FILE"
+	rm -rf "$CGI_TEMP_DIR"
 }
 
 trap cleanup EXIT INT TERM
@@ -184,6 +187,8 @@ save_config() {
 	for field in router_id router_name role hub_url hub_token heartbeat_interval xray_bin xray_config vps_host vps_port vless_uuid vless_encryption vless_flow reverse_tag ssh_vless_uuid ssh_reverse_tag admin_host admin_port ssh_host ssh_port public_url; do
 		uci_set "$field" "$(param "$field")"
 	done
+	# Transport is changed only by a validated Hub export, never reset by a form
+	# that predates the TLS fields.
 	if has_param vps_host_auto; then uci_set vps_host_mode auto; else uci_set vps_host_mode manual; fi
 	if has_param wan_direct; then uci_set wan_direct 1; else uci_set wan_direct 0; fi
 	uci_set wan_interface "$wan_interfaces"
@@ -253,9 +258,9 @@ apply_xray_settings() {
 	# BusyBox ash treats the trailing CR as part of keywords such as then/fi.
 	XRAY_SETTINGS_DRAFT="$(param xray_settings_script | tr -d '\r')"
 	script="$(printf '%s\n' "$XRAY_SETTINGS_DRAFT" | normalize_xray_settings)"
-	output="${TMPDIR:-/tmp}/owrt-remote-apply.$$"
-	script_file="${TMPDIR:-/tmp}/owrt-remote-apply-script.$$"
-	trace="${TMPDIR:-/tmp}/owrt-remote-apply-trace.$$"
+	output="$CGI_TEMP_DIR/output"
+	script_file="$CGI_TEMP_DIR/import"
+	trace="$CGI_TEMP_DIR/trace"
 	rc=0
 	SHOW_XRAY_SETTINGS="1"
 
@@ -272,7 +277,7 @@ apply_xray_settings() {
 	chmod 600 "$script_file" 2>/dev/null || true
 
 	# Check the complete script before any UCI command can change the router.
-	if sh -n "$script_file" >"$output" 2>&1; then
+	if sh "$CONFIG_APPLIER" --check "$script_file" >"$output" 2>&1; then
 		:
 	else
 		rc=$?
@@ -286,7 +291,7 @@ rc=$rc" "bad"
 	: >"$trace"
 	chmod 600 "$trace" 2>/dev/null || true
 	export OWRT_REMOTE_APPLY_TRACE="$trace"
-	if sh -e "$script_file" >"$output" 2>&1; then
+	if sh "$CONFIG_APPLIER" "$script_file" >"$output" 2>&1; then
 		XRAY_SETTINGS_DRAFT=""
 		set_result "Xray настройки применены" "$(cat "$output")" "ok"
 	else
@@ -835,6 +840,7 @@ html[data-hub-design="lite"] .routerShell .routerFlow{display:none}
     <details class="routerNavSection" data-nav-section="management"><summary>Управление</summary><div>
       <form method="post" id="routerControlForm">
         <input type="hidden" name="key" value="$(h "$key")">
+          <input type="hidden" name="panel_update_token" value="$(h "$(panel_update_token)")">
         <button class="routerNavItem" name="action" value="start"><span class="routerNavIcon" aria-hidden="true"><svg class="routerIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 4 12 8-12 8z"/></svg></span><span>Запустить Remote</span></button>
         <button class="routerNavItem" name="action" value="restart"><span class="routerNavIcon" aria-hidden="true"><svg class="routerIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 4v6h-6M20 10a8 8 0 1 0 0 5"/></svg></span><span>Перезапустить Remote</span></button>
         <button class="routerNavItem" name="action" value="stop"><span class="routerNavIcon" aria-hidden="true"><svg class="routerIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span><span>Остановить Remote</span></button>
@@ -942,6 +948,7 @@ EOF
         <p class="helperText">Вставь сюда блок команд из OpenWrt config на VPS. Роутер сам применит UCI, пересоберет Xray config, включит сервис и отправит heartbeat.</p>
         <form method="post">
           <input type="hidden" name="key" value="$(h "$key")">
+          <input type="hidden" name="panel_update_token" value="$(h "$(panel_update_token)")">
           <textarea class="scriptBox" name="xray_settings_script" wrap="soft" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" placeholder="uci -q delete owrtremote.main
 uci set owrtremote.main=remote
 uci set owrtremote.main.enabled='1'
@@ -964,11 +971,13 @@ EOF
       <h2>Настройки роутера</h2>
       <form method="post" class="headActionForm">
         <input type="hidden" name="key" value="$(h "$key")">
+          <input type="hidden" name="panel_update_token" value="$(h "$(panel_update_token)")">
         <button class="btn clearBtn" name="action" value="clear_config">Очистить Конфигурацию</button>
       </form>
     </div>
     <form method="post">
       <input type="hidden" name="key" value="$(h "$key")">
+          <input type="hidden" name="panel_update_token" value="$(h "$(panel_update_token)")">
       <label class="check"><input type="checkbox" name="enabled" value="1" $enabled_checked> Включить агент и автозапуск</label>
       <div class="formgrid">
 EOF
@@ -977,7 +986,7 @@ EOF
 	field role "Роль" text "main ставь для главного роутера. node ставь для дополнительных роутеров, которые просто цепляешь и мониторишь."
 	field public_url "Public URL" text "Обычно оставь пустым. Нужно только если у роутера уже есть своя готовая публичная ссылка."
 	field hub_url "Hub URL" text "Адрес веб-панели на VPS, куда роутер отправляет online/offline. Бери из VPS, например http://VPS_IP:8088."
-	field hub_token "Hub token" password "Секрет AGENT_TOKEN из VPS-хаба. Его показывает команда init/serve на VPS; нужен для heartbeat."
+	field hub_token "Hub token" password "Индивидуальный ключ этого роутера из OpenWrt config. Ключ другого узла здесь не подходит."
 	field heartbeat_interval "Heartbeat, секунд" number "Как часто роутер сообщает VPS, что он online. Обычно 30 секунд, меньше 10 не ставь."
 	field xray_bin "Xray binary" text "Путь к Xray на роутере. Если ставил пакет xray-core, обычно оставь /usr/bin/xray."
 	field xray_config "Xray config" text "Куда агент сохранит клиентский Xray-конфиг. Обычно оставь /etc/xray/owrt-remote-client.json."
@@ -1164,6 +1173,11 @@ if [ "$action" = "download_config" ]; then
 fi
 
 if [ "${REQUEST_METHOD:-GET}" = "POST" ]; then
+    if ! panel_update_confirmed; then
+        printf 'Status: 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n'
+        printf 'Нужно подтверждение формы панели. Обнови страницу.'
+        exit 0
+    fi
 	case "$action" in
 		save)
 			save_config

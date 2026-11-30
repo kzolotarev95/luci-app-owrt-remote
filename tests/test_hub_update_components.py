@@ -96,7 +96,7 @@ class ComponentTests(unittest.TestCase):
         target = self.directory / 'hub.py'
         with mock.patch.object(hub.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')) as run, \
                 mock.patch.object(hub, 'hub_log_maintenance_receipt', return_value={
-                    'status': 'ready', 'sha256': hub.HUB_LOG_MAINTENANCE_SHA256}):
+                    'status': 'ready', 'sha256': hub.hub_log_maintenance_payload()[1]}):
             hub.hub_run_log_maintenance_unit(self.directory, self.job_id, target)
         args = run.call_args.args[0]
         self.assertEqual(args[0], 'systemd-run')

@@ -23,6 +23,11 @@ def detected(**values):
 
 class StateTests(unittest.TestCase):
     def setUp(self):
+        # These tests cover routing, not certificate loading (covered by the
+        # security suite). Supply the TLS transport dependency explicitly.
+        transport = mock.patch.object(hub, 'server_transport_settings', return_value={'security': 'tls'})
+        transport.start()
+        self.addCleanup(transport.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.db = Path(self.temp.name) / 'hub.db'
@@ -367,6 +372,9 @@ class ProxyTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.app = hub.App(Path(self.temp.name) / 'hub.db', 'session-test', 'agent-test', '')
         hub.write_json_private(hub.AUTH_FILE, {'username': 'owner', 'password_hash': 'unused'})
+        hub.save_sessions([])
+        with mock.patch.object(hub.secrets, 'token_urlsafe', return_value='session-test'):
+            hub.make_hub_session('owner', '127.0.0.1', '')
         class Backend(BaseHTTPRequestHandler):
             def do_GET(self):
                 if self.path == '/layout':

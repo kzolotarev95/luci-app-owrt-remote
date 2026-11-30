@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -16,6 +18,9 @@ import unittest
 import urllib.error
 import urllib.request
 from unittest import mock
+from types import SimpleNamespace
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = tempfile.TemporaryDirectory(prefix='hub-update-tests-')
@@ -67,6 +72,35 @@ class UpdateTests(unittest.TestCase):
         self.rollback_logs = mock.patch.object(hub, 'hub_rollback_log_maintenance').start()
         self.bootstrap_logs = mock.patch.object(hub, 'hub_run_log_maintenance_unit').start()
         mock.patch.object(hub, 'hub_prune_log_maintenance_backups').start()
+        mock.patch.object(hub, 'hub_update_health', return_value=True).start()
+        # Transaction fixtures now use a genuinely signed multi-file release.
+        # Network/signature transport is separately exercised with real OpenSSL
+        # in test_security_revision; systemctl is mocked only in this suite.
+        self.signing_key = Ed25519PrivateKey.generate()
+        spec = importlib.util.spec_from_file_location('update_test_release', ROOT / 'vps/hub_release.py')
+        verifier = importlib.util.module_from_spec(spec); spec.loader.exec_module(verifier)
+        self.release_files = {}
+        for name in verifier.FILES:
+            if name != 'owrt-remote-hub.py':
+                self.release_files[name] = (ROOT / 'vps' / name).read_bytes()
+                self.target.with_name(name).write_bytes(self.release_files[name])
+        def verify(body, signature, public_key):
+            self.signing_key.public_key().verify(signature, body)
+            return json.loads(body)
+        mock.patch.object(hub, 'signed_release_module', return_value=SimpleNamespace(
+            verify=verify, verify_files=verifier.verify_files)).start()
+        def candidate(manager, revision=''):
+            request = hub.urllib.request.Request(manager.source + '/vps/owrt-remote-hub.py')
+            with hub.urllib.request.urlopen(request, timeout=15) as response:
+                if not response.geturl().startswith('https://'):
+                    raise ValueError('HTTPS required')
+                data = response.read(hub.HUB_UPDATE_LIMIT + 1)
+            files = {**self.release_files, 'owrt-remote-hub.py': data}
+            body = json.dumps({'schema':1, 'sequence':1, 'files':{name:{'size':len(value),
+                'sha256':hashlib.sha256(value).hexdigest()} for name,value in files.items()}}).encode()
+            manager.signed_release = (files, body, self.signing_key.sign(body), json.loads(body))
+            return data
+        mock.patch.object(hub.HubUpdateManager, 'fetch_candidate', candidate).start()
 
     def response(self, data=NEW, url=None):
         response = io.BytesIO(data)
@@ -78,6 +112,14 @@ class UpdateTests(unittest.TestCase):
             self.manager._check()
         with mock.patch.object(hub.subprocess, 'run'):
             return self.manager.start(hashlib.sha256(NEW).hexdigest())
+
+    def stage_signed_source(self, data):
+        (self.directory / 'candidate.py').write_bytes(data)
+        body = json.loads((self.directory / 'release.json').read_bytes())
+        body['files']['owrt-remote-hub.py'] = {'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+        encoded = json.dumps(body).encode()
+        (self.directory / 'release.json').write_bytes(encoded)
+        (self.directory / 'release.sig').write_bytes(self.signing_key.sign(encoded))
 
     def test_check_uses_own_repository_even_when_version_is_unchanged(self):
         for source in ('https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main',
@@ -162,7 +204,7 @@ class UpdateTests(unittest.TestCase):
         for release in (None, hub.HUB_LOADED_RELEASE - 1):
             job = self.prepare()
             older = released_source(release)
-            (self.directory / 'candidate.py').write_bytes(older)
+            self.stage_signed_source(older)
             job.update(revision=hashlib.sha256(older).hexdigest())
             hub.hub_update_state(self.directory, job)
             with mock.patch.object(hub.time, 'sleep'), mock.patch.object(hub.subprocess, 'run') as run:
@@ -171,7 +213,7 @@ class UpdateTests(unittest.TestCase):
             self.install_logs.assert_not_called()
             self.rollback_logs.assert_not_called()
             self.assertEqual(self.target.read_bytes(), SOURCE)
-            self.assertFalse(self.target.with_name('mobile_api.py').exists())
+            self.assertEqual(self.target.with_name('mobile_api.py').read_bytes(), self.release_files['mobile_api.py'])
             self.assertIn('Понижение версии', hub.hub_update_state(self.directory)['message'])
 
     def test_newer_panel_version_with_first_release_can_be_installed(self):
@@ -303,10 +345,78 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(), newer)
         self.assertEqual(hub.hub_update_state(self.directory)['status'], 'succeeded')
 
+    def completed_fleet(self):
+        # Produce a completed journal through the coordinator's real receipt
+        # transitions, rather than bypassing the update barrier with a mock.
+        # The driver here models network outcomes; the VM suite proves TLS I/O.
+        from tests.test_fleet_migration import FleetMigrationTests
+        fixture = FleetMigrationTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        fixture.decide()
+        for row in fixture.rows:
+            self.assertTrue(fixture.receipt(row['id'], 'committed'))
+        fixture.coordinator.tick(fixture.driver)
+        fixture.coordinator.tick(fixture.driver)
+        self.assertEqual(fixture.coordinator.snapshot()['phase'], 'complete')
+        state = self.root / 'installed-state'
+        state.mkdir()
+        shutil.copytree(fixture.directory, state / 'security-migration')
+        fleet = hub.fleet_module('hub_fleet_migration').FleetMigrationCoordinator(
+            state / 'security-migration')
+        self.manager.fleet = fleet
+        patch = mock.patch.object(hub, 'STATE_DIR', state)
+        patch.start()
+        self.addCleanup(patch.stop)
+        # Persistent user data and the already active TLS configuration must
+        # survive an ordinary subsequent signed update, including its rollback.
+        with sqlite3.connect(state / 'hub.db') as db:
+            db.execute('CREATE TABLE routers (id TEXT PRIMARY KEY, data TEXT)')
+            for row in fixture.driver.rows:
+                db.execute('INSERT INTO routers VALUES (?, ?)', (
+                    row['id'], json.dumps(dict(row, notes='Сохранить заметку', group='Дом'))))
+        (state / 'agent-credentials-v2.key').write_bytes(os.urandom(32))
+        (state / 'agent.token').write_text('fixture-retired-shared-token')
+        xray = state / 'xray.json'
+        xray.write_text(json.dumps({'inbounds': [{'port': 8443, 'streamSettings': {
+            'security': 'tls', 'tlsSettings': {'serverName': 'fixture.invalid'}}}],
+            'clients': fixture.driver.rows}), encoding='utf-8')
+        before = {path.relative_to(state): path.read_bytes()
+                  for path in state.rglob('*') if path.is_file()}
+        return state, fleet, before
+
+    def test_next_signed_version_preserves_completed_tls_migration_and_router_data(self):
+        state, fleet, before = self.completed_fleet()
+        newer = released_source(1, versioned_source(CURRENT_VERSION + 1))
+        with mock.patch.object(hub.urllib.request, 'urlopen', return_value=self.response(newer)):
+            self.manager._check()
+        with mock.patch.object(hub.subprocess, 'run'):
+            job = self.manager.start(self.manager.remote_revision)
+        with mock.patch.object(hub.time, 'sleep'), mock.patch.object(hub.subprocess, 'run') as run:
+            self.assertEqual(hub.run_hub_update_worker(job['id'], self.directory, self.target), 0)
+        self.assertEqual(self.target.read_bytes(), newer)
+        self.assertEqual(fleet.snapshot()['phase'], 'complete')
+        self.assertEqual({path.relative_to(state): path.read_bytes()
+                          for path in state.rglob('*') if path.is_file()}, before)
+        self.assertEqual([call.args[0] for call in run.call_args_list], [
+            ['systemctl', 'restart', 'owrt-remote']])
+
+    def test_next_signed_version_failure_keeps_completed_tls_migration(self):
+        state, fleet, before = self.completed_fleet()
+        job = self.prepare()
+        with mock.patch.object(hub.time, 'sleep'), mock.patch.object(hub.subprocess, 'run'), \
+                mock.patch.object(hub, 'hub_update_health', side_effect=[True, False, True]):
+            self.assertEqual(hub.run_hub_update_worker(job['id'], self.directory, self.target), 1)
+        self.assertEqual(self.target.read_bytes(), SOURCE)
+        self.assertEqual(fleet.snapshot()['phase'], 'complete')
+        self.assertEqual({path.relative_to(state): path.read_bytes()
+                          for path in state.rglob('*') if path.is_file()}, before)
+        self.assertEqual(hub.hub_update_state(self.directory)['status'], 'failed')
+
     def test_worker_rejects_a_downgrade_job_before_replacing_or_restarting(self):
         job = self.prepare()
         older = versioned_source(CURRENT_VERSION - 1)
-        (self.directory / 'candidate.py').write_bytes(older)
+        self.stage_signed_source(older)
         job.update(revision=hashlib.sha256(older).hexdigest(), version=hub.hub_update_version(older))
         hub.hub_update_state(self.directory, job)
         with mock.patch.object(hub.time, 'sleep'), mock.patch.object(hub.subprocess, 'run') as run:
@@ -325,6 +435,25 @@ class UpdateTests(unittest.TestCase):
             self.manager._check()
         self.assertIn('HTTPS', self.manager.snapshot()['error'])
         self.assertEqual(self.target.read_bytes(), SOURCE)
+
+    def test_unpublished_signed_metadata_is_a_notice_without_a_candidate_or_unsigned_fallback(self):
+        url='https://github.com/kzolotarev95/luci-app-owrt-remote/releases/latest/download/hub-release.json'
+        error=urllib.error.HTTPError(url,404,'Not Found',{},None)
+        with mock.patch.object(hub.HubUpdateManager,'fetch_candidate',side_effect=error):
+            self.manager._check()
+        state=self.manager.snapshot()
+        self.assertEqual(state['error'],'');self.assertTrue(state['source_incompatible'])
+        self.assertIn('ещё не опубликован',state['notice'])
+        self.assertFalse(state['available']);self.assertIsNone(self.manager.candidate)
+        self.assertEqual(state['remote_revision'],'');self.assertEqual(state['remote_version'],'')
+        self.assertEqual(self.target.read_bytes(),SOURCE)
+
+    def test_missing_signed_component_is_a_real_error_and_does_not_offer_an_incomplete_release(self):
+        for name in ('hub_fleet_driver.py','hub-release.sig'):
+            url='https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v126/'+name
+            with mock.patch.object(hub.HubUpdateManager,'fetch_candidate',side_effect=urllib.error.HTTPError(url,404,'Not Found',{},None)):
+                self.manager._check()
+            self.assertIn('404',self.manager.snapshot()['error']);self.assertFalse(self.manager.snapshot()['available'])
 
     def test_checks_are_shared_and_throttled(self):
         self.manager.checked_at = hub.time.monotonic()
@@ -351,12 +480,13 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(manager_after_restart.snapshot()['job']['status'], 'succeeded')
         self.assertFalse((self.directory / 'candidate.py').exists())
         self.assertEqual(run.call_args.args[0], ['systemctl', 'restart', 'owrt-remote'])
-        self.install_logs.assert_called_once_with(self.directory, job['id'], source=NEW)
+        self.install_logs.assert_called_once_with(self.directory, job['id'], source=NEW,
+                                                payload=self.release_files['log-maintenance.py'])
 
     def test_failed_health_restores_previous_bytes_and_restarts(self):
         job = self.prepare()
         with mock.patch.object(hub.time, 'sleep'), mock.patch.object(hub.subprocess, 'run') as run, \
-                mock.patch.object(hub, 'hub_update_health', side_effect=[False, True]):
+                mock.patch.object(hub, 'hub_update_health', side_effect=[True, False, True]):
             self.assertEqual(hub.run_hub_update_worker(job['id'], self.directory, self.target), 1)
         self.assertEqual(self.target.read_bytes(), SOURCE)
         self.assertEqual(run.call_count, 2)
@@ -371,7 +501,7 @@ class UpdateTests(unittest.TestCase):
             return state_write(directory, value)
         with mock.patch.object(hub.time, 'sleep'), mock.patch.object(hub.subprocess, 'run'), \
                 mock.patch.object(hub, 'hub_update_state', side_effect=write), \
-                mock.patch.object(hub, 'hub_update_health', side_effect=[False, True]):
+                mock.patch.object(hub, 'hub_update_health', side_effect=[True, False, True]):
             self.assertEqual(hub.run_hub_update_worker(job['id'], self.directory, self.target), 1)
         self.assertEqual(self.target.read_bytes(), SOURCE)
         self.assertEqual(hub.hub_update_state(self.directory)['status'], 'failed')
@@ -484,12 +614,19 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(run.called)
         self.assertIn('nginx validation failed', hub.hub_update_state(self.directory)['message'])
 
-    def test_embedded_payload_matches_source_and_tampering_is_rejected(self):
+    def test_separate_maintenance_matches_source(self):
         actual, digest = hub.hub_log_maintenance_payload(SOURCE)
         self.assertEqual(actual, (ROOT / 'vps/log-maintenance.py').read_bytes().replace(b'\r\n', b'\n'))
         self.assertEqual(hashlib.sha256(actual).hexdigest(), digest)
-        with self.assertRaisesRegex(ValueError, 'сумма'):
-            hub.hub_log_maintenance_payload(SOURCE.replace(digest.encode(), b'0' * 64, 1))
+        # Retention policy stays separate even though the published v125
+        # updater still requires its historical embedded adapter ABI.
+        import ast,base64,zlib
+        values={node.targets[0].id:ast.literal_eval(node.value) for node in ast.parse(SOURCE).body
+                if isinstance(node,ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0],ast.Name)
+                and node.targets[0].id=='HUB_LOG_MAINTENANCE_BUNDLE'}
+        adapter=zlib.decompress(base64.b64decode(values['HUB_LOG_MAINTENANCE_BUNDLE']))
+        self.assertEqual(adapter,(ROOT/'vps/hub_legacy_bridge.py').read_bytes().replace(b'\r\n',b'\n'))
+        self.assertNotEqual(adapter,actual)
 
     def test_first_update_from_old_worker_waits_for_maintenance(self):
         job = {'id': 'a' * 32, 'status': 'restarting', 'revision': hub.HUB_LOADED_REVISION,
@@ -518,7 +655,7 @@ class UpdateTests(unittest.TestCase):
                'started_at': hub.time.time()}
         hub.hub_update_state(self.directory, job)
         with mock.patch.object(hub, 'hub_log_maintenance_receipt', return_value={
-                'status': 'ready', 'sha256': hub.HUB_LOG_MAINTENANCE_SHA256}), \
+                'status': 'ready', 'sha256': hub.hub_log_maintenance_payload()[1]}), \
                 mock.patch.object(hub.threading, 'Thread') as thread:
             self.manager.resume_log_maintenance()
         self.assertFalse(thread.called)

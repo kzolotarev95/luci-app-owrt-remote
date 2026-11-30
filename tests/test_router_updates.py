@@ -42,6 +42,7 @@ class UpdatesTests(unittest.TestCase):
         self.manager.REBOOT_TIMEOUT = .025
         hub.save_auth_state({'username': 'owner', 'password': hub.password_digest('hub-password')})
         hub.save_sessions([])
+        self.owner_token, _ = hub.make_hub_session('owner', '127.0.0.1', 'test-browser')
         with self.app.conn() as conn:
             for index, name in enumerate(['Old name', 'Second router']):
                 row = hub.upsert_router(conn, {'id': ['main', 'node-2'][index], 'name': name,
@@ -526,7 +527,7 @@ class UpdatesTests(unittest.TestCase):
         entered, release = threading.Event(), threading.Event()
 
         def request(path, body=None):
-            headers = {'Cookie': hub.SESSION_COOKIE + '=owner-session',
+            headers = {'Cookie': hub.SESSION_COOKIE + '=' + self.owner_token,
                        'Content-Type': 'application/json'}
             conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=5)
             try:
@@ -604,7 +605,8 @@ class UpdatesTests(unittest.TestCase):
         server.app = self.app
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
-        def request(path, body=None, cookie='owner-session', csrf=None, origin=None):
+        def request(path, body=None, cookie=None, csrf=None, origin=None):
+            if cookie is None: cookie = self.owner_token
             headers = {'Cookie': hub.SESSION_COOKIE + '=' + cookie}
             if body is not None: headers['Content-Type'] = 'application/json'
             if csrf is not None: headers['X-Router-Update-CSRF'] = csrf
@@ -622,7 +624,8 @@ class UpdatesTests(unittest.TestCase):
                 self.assertEqual(request('/router-updates/')[0], 403)
             status, page = request('/router-updates/')
             self.assertEqual(status, 200)
-            self.assertIn(hub.RAW_REPO_BASE + '/install.sh', page)
+            self.assertIn('/usr/lib/owrt-remote/upgrade.sh', page)
+            self.assertNotIn(hub.RAW_REPO_BASE + '/install.sh', page)
             self.assertIn(self.manager.csrf, page)
             payload = {'command': 'echo install', 'ssh_password': '', 'request_id': 'request-1234567897'}
             self.assertEqual(request('/api/router-updates/start', payload)[0], 403)

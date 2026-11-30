@@ -106,7 +106,10 @@ esac
 ROOT=/
 command() {
     if [ "$1" = -v ]; then
-        case "$2" in curl|jsonfilter) [ -f "$TMPDIR/deps-ready" ]; return $? ;; esac
+        case "$2" in
+            curl|jsonfilter|flock|timeout) [ -f "$TMPDIR/deps-ready" ]; return $? ;;
+            openssl) return 0 ;;
+        esac
     fi
     builtin command "$@"
 }
@@ -123,10 +126,10 @@ echo DEPENDENCIES_READY
         return subprocess.run(self.args+[script.as_posix()],capture_output=True,encoding='utf-8',timeout=20,
                               env={**self.env,'DEPS_FAIL':'1' if fail else '0'})
 
-    def test_missing_curl_ca_jsonfilter_are_prepared_with_apk_before_files(self):
+    def test_missing_https_json_and_migration_dependencies_are_prepared_before_files(self):
         result=self.dependencies_driver()
         self.assertEqual(result.returncode,0,result.stderr)
-        self.assertEqual(self.root.joinpath('packages').read_text().split(), ['curl','jsonfilter','ca-certificates'])
+        self.assertEqual(self.root.joinpath('packages').read_text().split(), ['curl','jsonfilter','flock','coreutils-timeout','ca-certificates'])
         self.assertIn('DEPENDENCIES_READY',result.stdout)
 
     def test_dependency_failure_has_separate_stage_and_never_reaches_xray(self):

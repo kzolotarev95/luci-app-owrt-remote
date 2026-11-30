@@ -1,5 +1,13 @@
 <div align="center">
 
+> **v125-r9 — переход на защищённое подключение:** TLS reverse-туннеля, индивидуальные
+> ключи агентов и подписанные обновления требуют согласованного перехода.
+> Перед установкой этой сборки поверх прежней v125 прочитайте
+> [порядок перехода существующих роутеров](docs/AUTOMATIC_SECURITY_MIGRATION.md).
+> Наличие рабочего SSH/консольного доступа обязательно на время переключения.
+> В панели выберите действующие роутеры; переключение может кратко прервать туннели.
+> Изменения выпуска: [v125-r9 и Android 0.3.14](docs/RELEASE-v125-r9.md).
+
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:00A3E0,45:7C3AED,100:F97316&height=210&section=header&text=OWRT%20Hub&fontSize=42&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=Remote%20LuCI%20%2B%20SSH%20access%20through%20your%20own%20VPS&descAlignY=58&descSize=16" alt="OWRT Hub" width="100%" />
 
 <p>
@@ -164,7 +172,7 @@ owrt-remote status
 
 ### Android-приложение OWRT Hub
 
-[Скачать Android APK 0.3.13-v125](https://github.com/kzolotarev95/luci-app-owrt-remote/raw/refs/heads/main/android/apk/OWRT-Hub-Android-0.3.13-v125.apk)
+[Скачать Android APK 0.3.14-v125](https://github.com/kzolotarev95/luci-app-owrt-remote/raw/refs/heads/main/android/apk/OWRT-Hub-Android-0.3.14-v125.apk)
 
 <h2> Схема работы</h2>
 

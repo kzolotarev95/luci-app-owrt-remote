@@ -1,0 +1,31 @@
+#!/bin/sh /etc/rc.common
+USE_PROCD=1
+START=98
+STOP=9
+
+start_service() {
+    helper=/usr/lib/owrt-remote/migration.sh
+    state=/etc/owrt-remote/migration/state.json
+    bootstrap=/usr/lib/owrt-remote/bootstrap.sh
+    ready=/etc/owrt-remote/bootstrap/ready.json
+    if [ -n "${OWRT_MIGRATION_ROOT:-}" ]; then
+        helper="$OWRT_MIGRATION_ROOT$helper"; state="$OWRT_MIGRATION_ROOT$state"
+        bootstrap="$OWRT_MIGRATION_ROOT$bootstrap"; ready="$OWRT_MIGRATION_ROOT$ready"
+    fi
+    if [ ! -s "$state" ] && [ -s "$ready" ]; then
+        sh "$bootstrap" recover || return 1
+        if [ "$(/usr/sbin/owrt-remote migration-protocol 2>/dev/null)" = 1 ]; then
+            sh "$bootstrap" finish || return 1
+        fi
+    fi
+    [ -s "$state" ] || return 0
+    # Recover before the normal Remote service (START=99) reads its UCI.
+    sh "$helper" recover boot || return 1
+    [ "$(jsonfilter -i "$state" -e '@.phase')" != retired ] || { disable; return; }
+    procd_open_instance watchdog
+    procd_set_param command /bin/sh "$helper" loop
+    procd_set_param respawn 3600 5 5
+    procd_set_param stdout 0
+    procd_set_param stderr 0
+    procd_close_instance
+}

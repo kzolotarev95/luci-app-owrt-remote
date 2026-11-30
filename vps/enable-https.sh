@@ -328,6 +328,18 @@ Environment=OWRT_REMOTE_TLS_CERT=
 Environment=OWRT_REMOTE_TLS_KEY=
 Environment=OWRT_REMOTE_TLS_PORTS=
 EOF
+	# A public Certbot certificate also protects the reverse transport. Keep
+	# its settings separate from the HTTP listeners and outside Hub source.
+	if [ "$TLS_CERT_MODE" = letsencrypt ]; then
+		$SUDO tee /etc/systemd/system/owrt-remote.service.d/reverse-tls.conf >/dev/null <<EOF
+[Service]
+Environment=OWRT_REMOTE_REVERSE_TLS_CERT=$cert_path
+Environment=OWRT_REMOTE_REVERSE_TLS_KEY=$key_path
+Environment=OWRT_REMOTE_REVERSE_TLS_SERVER_NAME=$host
+EOF
+	else
+		warn 'Для reverse TLS нужен доверенный сертификат; самоподписанный веб-сертификат автоматически не назначается туннелю.'
+	fi
 
 	$SUDO mkdir -p /etc/nginx/conf.d /etc/nginx/sites-available /etc/nginx/sites-enabled
 	$SUDO tee /etc/nginx/sites-available/owrt-remote >/dev/null <<EOF
@@ -385,6 +397,9 @@ EOF
 	$SUDO tee /etc/letsencrypt/renewal-hooks/deploy/owrt-remote-restart.sh >/dev/null <<'EOF'
 #!/bin/sh
 systemctl reload nginx >/dev/null 2>&1 || systemctl restart nginx >/dev/null 2>&1 || true
+if systemctl is-active --quiet owrt-remote-xray; then
+    systemctl try-restart owrt-remote-xray || exit 1
+fi
 EOF
 	$SUDO chmod +x /etc/letsencrypt/renewal-hooks/deploy/owrt-remote-restart.sh
 

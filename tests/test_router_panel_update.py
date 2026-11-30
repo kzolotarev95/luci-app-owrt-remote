@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 ROOT = Path(__file__).resolve().parents[1]
 GIT_BIN = Path(os.environ.get('ProgramFiles', 'C:/Program Files')) / 'Git/usr/bin'
@@ -26,6 +28,11 @@ class RouterPanelUpdateTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
         self.root = self.base / 'router'
+        self.signing_key = Ed25519PrivateKey.generate()
+        trust = self.root / 'etc/owrt-remote/panel-update-public-key.pem'
+        trust.parent.mkdir(parents=True, exist_ok=True)
+        trust.write_bytes(self.signing_key.public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
         self.source = self.base / 'source'
         self.bin = self.base / 'bin'
         self.bin.mkdir()
@@ -75,6 +82,10 @@ class RouterPanelUpdateTests(unittest.TestCase):
         for name, mode in manifest.FILES.items():
             lines.append(hashlib.sha256((self.source / name).read_bytes()).hexdigest() + ' ' + mode + ' ' + name)
         (self.source / 'manifest').write_text('\n'.join(lines) + '\n', newline='\n')
+        self.sign_manifest()
+
+    def sign_manifest(self):
+        (self.source / 'manifest.sig').write_bytes(self.signing_key.sign((self.source / 'manifest').read_bytes()))
 
     def run_worker(self, operation='install', commit=COMMIT, mutate_download=''):
         state = self.root / 'tmp/owrt-remote-panel-update'
@@ -89,6 +100,8 @@ remote_download() {
             printf '{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}' >"$2" ;;
         https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/router-update.manifest)
             cp "$FIXTURE_SOURCE/manifest" "$2" ;;
+        https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/router-update.manifest.sig)
+            cp "$FIXTURE_SOURCE/manifest.sig" "$2" ;;
         https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/files/*)
             path=${1#*/files/}; cp "$FIXTURE_SOURCE/$path" "$2" ;;
         *) exit 90 ;;
@@ -101,7 +114,7 @@ remote_download() {
         worker = work / 'worker.sh'
         worker.write_bytes((ROOT / 'files/usr/lib/owrt-remote/panel-update.sh').read_bytes())
         result = subprocess.run([SH, str(worker), 'worker', 'fixture', operation, commit], env=self.env,
-                                capture_output=True, encoding='utf-8', timeout=30)
+                                capture_output=True, encoding='utf-8', timeout=120 if os.name == 'nt' else 30)
         status = json.loads((state / 'status.json').read_text(encoding='utf-8'))
         for name, data in self.protected.items():
             self.assertEqual((self.root / name).read_bytes(), data, name)
@@ -120,6 +133,16 @@ remote_download() {
         self.assertEqual(status['status'], 'available')
         self.assertEqual(status['revision'], COMMIT)
         self.assert_unchanged()
+
+    def test_active_device_migration_blocks_install_and_rollback_without_changes(self):
+        state=self.root/'etc/owrt-remote/migration/state.json'
+        state.parent.mkdir(parents=True)
+        state.write_text('{"phase":"armed"}\n')
+        for operation in ('install','rollback'):
+            result,status=self.run_worker(operation)
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('TLS',status['message'])
+            self.assert_unchanged()
 
     def test_install_all_hashes_and_backup_then_explicit_rollback(self):
         result, status = self.run_worker()
@@ -183,12 +206,22 @@ remote_download() {
         path = self.source / 'manifest'
         text = path.read_text()
         path.write_text(text.replace('usr/sbin/owrt-remote', '../../etc/shadow'))
+        self.sign_manifest()
         result, _ = self.run_worker()
         self.assertNotEqual(result.returncode, 0)
         self.assert_unchanged()
         path.write_text(text + text.splitlines()[3] + '\n')
+        self.sign_manifest()
         result, _ = self.run_worker()
         self.assertNotEqual(result.returncode, 0)
+        self.assert_unchanged()
+
+    def test_unsigned_or_modified_manifest_never_changes_files(self):
+        path = self.source / 'manifest'
+        path.write_bytes(path.read_bytes().replace(b'version 126', b'version 999'))
+        result, status = self.run_worker()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Подпись', status['message'])
         self.assert_unchanged()
 
     def test_restart_failure_restores_all_files(self):

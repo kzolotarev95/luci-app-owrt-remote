@@ -162,22 +162,17 @@ class MaintenanceTests(unittest.TestCase):
         self.assertIn("nodelaycompress", result)
 
     def test_non_log_paths_and_ambiguous_rules_fail_before_rotation(self):
-        for source in ("/var/lib/owrt-remote/hub.db {\n}\n", "/var/log/../lib/data {\n}\n",
-                       "/var/log/a { rotate 1 }\n", "/var/log/a {\nolddir /home/user\n}\n"):
+        for source in ("/var/log/../lib/data {\n}\n",
+                       "/var/log/a { rotate 1 }\n", "/var/log/syslog {\nolddir /home/user\n}\n"):
             with self.subTest(source=source), self.assertRaises(RuntimeError):
                 m.retention_config(source)
 
-    def test_approved_service_logs_are_allowed_but_other_external_targets_are_rejected(self):
-        source = ("/etc/csqtt/csqtt.log {\n    daily\n}\n"
-                  "/root/freeze-watch.log {\n    daily\n}\n"
-                  "/root/scripts/*.log {\n    weekly\n}\n")
-        result, patterns = m.retention_config(source)
-        self.assertEqual(patterns, ["/etc/csqtt/csqtt.log", "/root/freeze-watch.log", "/root/scripts/*.log"])
-        self.assertIn("maxsize 20M", result)
-        for target in ("/etc/csqtt/other.log", "/etc/csqtt/csqtt.log.*", "/opt/csqtt/csqtt.log",
-                       "/root/other.log", "/root/scripts/private.txt"):
-            with self.subTest(target=target), self.assertRaisesRegex(RuntimeError, "outside /var/log"):
-                m.retention_config(target + " {\n}\n")
+    def test_third_party_service_policies_are_not_overridden_or_pruned(self):
+        for target in ('/etc/csqtt/csqtt.log', '/root/freeze-watch.log', '/root/scripts/*.log', '/opt/custom.log'):
+            source = target + ' {\n weekly\n rotate 30\n}\n'
+            result, patterns = m.retention_config(source)
+            self.assertEqual(result, source)
+            self.assertEqual(patterns, [])
 
     def test_archive_names_do_not_match_active_or_user_files(self):
         for suffix in (".1", ".20.gz", ".old", "-20261119.gz", ".20261119-032000.xz"):
@@ -193,11 +188,12 @@ class MaintenanceTests(unittest.TestCase):
             old, fresh, opened, unrelated = [root / x for x in ("access.log.2.gz", "access.log.1", "access.log.old", "notes.gz")]
             for p in (old, fresh, opened, unrelated):
                 p.write_bytes(b"archive")
+            os.utime(fresh, (999999, 999999))
             for p in (old, opened, unrelated):
                 os.utime(p, (100, 100))
             st = opened.stat()
             inode = active.stat().st_ino
-            removed, size = m.prune_archives([active], now=100000, opened={(st.st_dev, st.st_ino)})
+            removed, size = m.prune_archives([active], now=1000000, opened={(st.st_dev, st.st_ino)})
             self.assertEqual((removed, size), (1, 7))
             self.assertFalse(old.exists())
             self.assertTrue(all(p.exists() for p in (active, fresh, opened, unrelated)))
@@ -250,6 +246,12 @@ class MaintenanceTests(unittest.TestCase):
         with mock.patch.object(m, 'command', return_value=subprocess.CompletedProcess([], 0, text + '\n[Journal]\nSystemMaxUse=1G\n')):
             with self.assertRaisesRegex(RuntimeError, 'overrides SystemMaxUse'):
                 m.validate_journal_config()
+
+    def test_configured_journal_retention_is_validated_without_weakening_other_limits(self):
+        text = '[Journal]\nSystemMaxUse=50M\nSystemKeepFree=500M\nMaxRetentionSec=14day\nCompress=yes\n'
+        with mock.patch.dict(os.environ, {'OWRT_REMOTE_LOG_RETENTION_DAYS': '14'}), \
+             mock.patch.object(m, 'command', return_value=subprocess.CompletedProcess([], 0, text)):
+            m.validate_journal_config()
 
     @unittest.skipIf(os.name == 'nt', 'Requires POSIX nginx paths')
     def test_nginx_modifies_existing_logger_without_adding_duplicate(self):

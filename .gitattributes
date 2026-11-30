@@ -1,4 +1,8 @@
 * text=auto
+*.sig binary
+*.pem text eol=lf
+router-update.manifest text eol=lf
+files/etc/owrt-remote/xray-trusted-catalog text eol=lf
 
 *.md text eol=lf
 *.txt text eol=lf

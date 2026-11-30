@@ -41,11 +41,15 @@ def main():
             images[filename] = base64.b64encode(data).decode('ascii')
             public['photo'] = '/router-model-photos/' + filename
         catalog.append(public)
-    payload = json.dumps(images, separators=(',', ':'), sort_keys=True).encode('ascii')
-    encoded = base64.b64encode(zlib.compress(payload, 9)).decode('ascii')
-    block = START + '\nHUB_ROUTER_MODEL_CATALOG = ' + repr(catalog) + '\n'
-    block += 'HUB_ROUTER_MODEL_PHOTO_DATA = json.loads(zlib.decompress(base64.b64decode(\n' + ''.join(
-        '    ' + repr(encoded[i:i+100]) + '\n' for i in range(0, len(encoded), 100)) + ')))\n' + END
+    payload = json.dumps({'catalog': catalog, 'images': images}, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    asset = ROOT / 'vps/router-models.json'
+    if args.check:
+        if not asset.exists() or asset.read_bytes() != payload:
+            raise SystemExit('Stale separate router photo asset')
+    else:
+        asset.write_bytes(payload)
+    block = START + "\n_router_photos = json.loads((APP_DIR / 'router-models.json').read_text(encoding='utf-8'))\n"
+    block += "HUB_ROUTER_MODEL_CATALOG = _router_photos['catalog']\nHUB_ROUTER_MODEL_PHOTO_DATA = _router_photos['images']\ndel _router_photos\n" + END
     path = ROOT / 'vps/owrt-remote-hub.py'
     source = path.read_text(encoding='utf-8')
     if START in source:

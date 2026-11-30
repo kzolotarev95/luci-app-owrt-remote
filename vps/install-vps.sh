@@ -7,7 +7,7 @@ RAW_BASE="${RAW_URL:-https://raw.githubusercontent.com/kzolotarev95/luci-app-owr
 XRAY_INSTALL_SCRIPT_URL="${XRAY_INSTALL_SCRIPT_URL:-https://github.com/XTLS/Xray-install/raw/main/install-release.sh}"
 STATE_DIR="${OWRT_REMOTE_STATE_DIR:-/var/lib/owrt-remote}"
 HUB_LOGIN="${HUB_LOGIN:-admin}"
-HUB_PASSWORD="${HUB_PASSWORD:-admin}"
+HUB_PASSWORD="${HUB_PASSWORD:-}"
 RESET_LOGIN="${RESET_LOGIN:-1}"
 AUTO_HTTPS="${AUTO_HTTPS:-1}"
 
@@ -153,6 +153,9 @@ install_files() {
 	cache_bust="$(date +%s)"
 	$SUDO mkdir -p /opt/owrt-remote/static "$STATE_DIR" /etc/xray
 	$SUDO wget -O /opt/owrt-remote/owrt-remote-hub.py "$RAW_BASE/vps/owrt-remote-hub.py?v=$cache_bust" || die "не удалось загрузить Hub"
+	for component in hub_release.py hub_import.py hub_extensions.py hub_fleet_migration.py hub_fleet_api.py hub_fleet_driver.py hub_fleet_bootstrap.py hub_fleet_entry.py update-public-key.pem log-maintenance.py router-models.json; do
+		$SUDO wget -O "/opt/owrt-remote/$component" "$RAW_BASE/vps/$component?v=$cache_bust" || die "не удалось загрузить $component"
+	done
 	install_mobile_api
 	$SUDO wget -O /opt/owrt-remote/owrt-remote-run.sh "$RAW_BASE/vps/owrt-remote-run.sh?v=$cache_bust"
 	$SUDO wget -O /etc/systemd/system/owrt-remote.service "$RAW_BASE/vps/owrt-remote.service?v=$cache_bust"
@@ -256,6 +259,7 @@ start_hub() {
 		die "не смог создать базу Hub"
 	}
 	if [ "$RESET_LOGIN" = "1" ]; then
+		[ -n "$HUB_PASSWORD" ] || HUB_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
 		$SUDO /opt/owrt-remote/owrt-remote-run.sh set-login --username "$HUB_LOGIN" --password "$HUB_PASSWORD" >/dev/null
 	fi
 	$SUDO systemctl daemon-reload
@@ -348,6 +352,7 @@ print_result() {
 
 main() {
 	info "Ставлю $APP_NAME..."
+	[ -z "$HUB_PASSWORD" ] || [ "${#HUB_PASSWORD}" -ge 12 ] || die 'HUB_PASSWORD должен содержать минимум 12 символов; файлы Hub не изменены'
 	info "Installer: $INSTALLER_VERSION"
 	install_packages
 	need_cmd curl

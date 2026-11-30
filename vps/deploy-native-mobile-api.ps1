@@ -3,7 +3,8 @@ param(
     [ValidateSet('Install', 'Rollback')][string]$Action = 'Install',
     [ValidatePattern('^owrt-remote-backup-[A-Za-z0-9_-]{1,96}$')]
     [string]$BackupName = 'owrt-remote-backup-before-native-mobile-api-v123',
-    [switch]$PrepareOnly
+    [switch]$PrepareOnly,
+    [switch]$SecurityMigration
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,7 +21,8 @@ backup=/root/__BACKUP_NAME__
 action=__ACTION__
 changed=0
 step=preflight
-names='mobile_api.py hub.py'
+security_migration=__SECURITY_MIGRATION__
+names='mobile_api.py hub.py hub_release.py hub_import.py hub_extensions.py hub_fleet_migration.py hub_fleet_api.py hub_fleet_driver.py hub_fleet_bootstrap.py hub_fleet_entry.py log-maintenance.py router-models.json update-public-key.pem security-profile.conf'
 python_bin=/opt/owrt-remote/venv/bin/python
 [ -x "$python_bin" ] || python_bin=python3
 
@@ -28,6 +30,8 @@ target() {
     case "$1" in
         hub.py) echo /opt/owrt-remote/owrt-remote-hub.py ;;
         mobile_api.py) echo /opt/owrt-remote/mobile_api.py ;;
+        security-profile.conf) echo /etc/systemd/system/owrt-remote.service.d/security-profile.conf ;;
+        hub_release.py|hub_import.py|hub_extensions.py|hub_fleet_migration.py|hub_fleet_api.py|hub_fleet_driver.py|hub_fleet_bootstrap.py|hub_fleet_entry.py|log-maintenance.py|router-models.json|update-public-key.pem) echo "/opt/owrt-remote/$1" ;;
         *) return 1 ;;
     esac
 }
@@ -50,6 +54,9 @@ validate() {
     folder="$1"
     test -s "$folder/hub.py"
     "$python_bin" -m py_compile "$folder/hub.py"
+    for module in hub_release.py hub_import.py hub_extensions.py hub_fleet_migration.py hub_fleet_api.py hub_fleet_driver.py hub_fleet_bootstrap.py hub_fleet_entry.py; do
+        if [ -s "$folder/$module" ]; then "$python_bin" -m py_compile "$folder/$module"; fi
+    done
     if [ -s "$folder/mobile_api.py" ]; then
         "$python_bin" -m py_compile "$folder/mobile_api.py"
     else
@@ -61,6 +68,7 @@ apply_files() {
     folder="$1"
     for name in $names; do
         path="$(target "$name")"
+        mkdir -p "$(dirname "$path")"
         if [ -e "$folder/$name.absent" ]; then
             rm -f "$path" || return
         else
@@ -70,7 +78,7 @@ apply_files() {
             mv -f "$path.new-__UPLOAD_NAME__" "$path" || return
             # Refresh this interpreter's bytecode even when two same-size
             # revisions happen to be written within the same second.
-            "$python_bin" -m py_compile "$path" || return
+            case "$path" in *.py) "$python_bin" -m py_compile "$path" || return ;; esac
         fi
     done
 }
@@ -102,6 +110,20 @@ trap 'exit 1' INT TERM
 
 test -s "$(target hub.py)"
 if [ "$action" = Install ]; then
+    if grep -q '^HUB_SECURITY_REVISION = ' "$stage/hub.py" && ! "$python_bin" - "$(target hub.py)" <<'PY'
+import ast, sys
+from pathlib import Path
+tree = ast.parse(Path(sys.argv[1]).read_text(encoding='utf-8'))
+values = {node.targets[0].id: ast.literal_eval(node.value) for node in tree.body
+          if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+          and node.targets[0].id in ('HUB_SECURITY_REVISION', 'MIN_PASSWORD_LENGTH')}
+safe = (values.get('HUB_SECURITY_REVISION', 0) >= 1 and values.get('MIN_PASSWORD_LENGTH', 0) >= 12
+        and not any(isinstance(node, ast.FunctionDef) and node.name == 'legacy_admin_ok' for node in ast.walk(tree)))
+raise SystemExit(0 if safe else 1)
+PY
+    then
+        [ "$security_migration" = 1 ] || { echo 'Security migration requires coordinated router credential and TLS changes. Use -SecurityMigration only after reviewing docs/SECURITY_AUDIT.md.' >&2; exit 1; }
+    fi
     validate "$stage"
     "$python_bin" - "$stage" <<'PY'
 import ast
@@ -159,6 +181,20 @@ test "$(cat "$backup/complete" 2>/dev/null)" = native-mobile-api-v123 || {
     exit 1
 }
 validate "$source_dir"
+if [ "$action" = Rollback ]; then
+    "$python_bin" - "$source_dir/hub.py" <<'PY'
+import ast, sys
+from pathlib import Path
+source = Path(sys.argv[1]).read_text(encoding='utf-8')
+tree = ast.parse(source)
+values = {node.targets[0].id: ast.literal_eval(node.value) for node in tree.body
+          if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+          and node.targets[0].id in ('HUB_SECURITY_REVISION', 'MIN_PASSWORD_LENGTH')}
+if (values.get('HUB_SECURITY_REVISION', 0) < 1 or values.get('MIN_PASSWORD_LENGTH', 0) < 12
+        or any(isinstance(node, ast.FunctionDef) and node.name == 'legacy_admin_ok' for node in ast.walk(tree))):
+    raise SystemExit('Refusing rollback below the security baseline. Use a verified protected snapshot.')
+PY
+fi
 expected_revision=$("$python_bin" - "$source_dir/hub.py" <<'PY'
 import hashlib
 from pathlib import Path
@@ -172,6 +208,7 @@ step=replace
 changed=1
 apply_files "$source_dir"
 step=restart
+systemctl daemon-reload
 systemctl restart owrt-remote
 step=health
 healthy=0
@@ -235,13 +272,22 @@ cat "$stage/health-check"
 printf '\nBackup: %s\nNATIVE_MOBILE_API_%s_OK\n' "$backup" "$action"
 '@
 
-$RemoteScript = $RemoteScript.Replace('__UPLOAD_NAME__', $UploadName).Replace('__ACTION__', $Action).Replace('__BACKUP_NAME__', $BackupName)
+$RemoteScript = $RemoteScript.Replace('__UPLOAD_NAME__', $UploadName).Replace('__ACTION__', $Action).Replace('__BACKUP_NAME__', $BackupName).Replace('__SECURITY_MIGRATION__', $(if ($SecurityMigration) { '1' } else { '0' }))
 
 try {
     [System.IO.Directory]::CreateDirectory($StageRoot) | Out-Null
     [System.IO.File]::WriteAllText((Join-Path $StageRoot 'run.sh'), $RemoteScript.Replace("`r`n", "`n") + "`n", $Utf8)
     if ($Action -eq 'Install') {
-        foreach ($Pair in @(@('vps\owrt-remote-hub.py', 'hub.py'), @('vps\mobile_api.py', 'mobile_api.py'))) {
+        foreach ($Pair in @(@('vps\owrt-remote-hub.py', 'hub.py'), @('vps\mobile_api.py', 'mobile_api.py'),
+          @('vps\hub_release.py','hub_release.py'),@('vps\hub_import.py','hub_import.py'),
+          @('vps\hub_fleet_migration.py','hub_fleet_migration.py'),@('vps\hub_fleet_api.py','hub_fleet_api.py'),
+          @('vps\hub_fleet_driver.py','hub_fleet_driver.py'),
+          @('vps\hub_fleet_bootstrap.py','hub_fleet_bootstrap.py'),
+          @('vps\hub_fleet_entry.py','hub_fleet_entry.py'),
+          @('vps\hub_extensions.py','hub_extensions.py'),
+          @('vps\security-profile.conf','security-profile.conf'),
+          @('vps\log-maintenance.py','log-maintenance.py'),@('vps\router-models.json','router-models.json'),
+          @('vps\update-public-key.pem','update-public-key.pem'))) {
             $Content = [System.IO.File]::ReadAllText((Join-Path $RepoRoot $Pair[0])).Replace("`r`n", "`n")
             [System.IO.File]::WriteAllText((Join-Path $StageRoot $Pair[1]), $Content, $Utf8)
         }

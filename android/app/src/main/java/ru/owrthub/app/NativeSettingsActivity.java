@@ -549,9 +549,9 @@ public final class NativeSettingsActivity extends Activity {
         NativeUi.Style.PRIMARY,
         () -> {
           if (value(current).isEmpty()
-              || value(next).length() < 4
+              || value(next).length() < 12
               || !value(next).equals(value(repeat))) {
-            showError("Укажите текущий пароль и одинаковый новый пароль длиной от 4 символов.");
+            showError("Укажите текущий пароль и одинаковый новый пароль длиной от 12 символов.");
             return;
           }
           JSONObject payload =
@@ -1094,9 +1094,7 @@ public final class NativeSettingsActivity extends Activity {
       EditText command =
           field(
               "Команда обновления",
-              "wget -O -"
-                  + " \"https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/install.sh?v=$(date"
-                  + " +%s)\" | sh",
+              "sh /usr/lib/owrt-remote/upgrade.sh",
               false);
       command.setSingleLine(false);
       command.setMinLines(3);

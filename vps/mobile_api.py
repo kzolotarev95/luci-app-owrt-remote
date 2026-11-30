@@ -343,6 +343,9 @@ def _config(handler, hub, encoded_router_id):
         return
     if not handler.require_router_access(router_id, "G", json_mode=True):
         return
+    if getattr(handler.app, 'migration_pending', lambda: False)():
+        _error(handler, 409, "migration_pending", "Дождитесь завершения перехода агентов перед выдачей настроек.")
+        return
     with handler.app.conn() as conn:
         row = hub.get_active_router(conn, router_id)
     if not row:

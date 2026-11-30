@@ -41,6 +41,9 @@ def main():
     args = parser.parse_args()
     output = ROOT / '.test-output/router-panel-update-vm'
     output.mkdir(parents=True, exist_ok=True)
+    # An earlier successful run must not look like this run succeeded when a
+    # later transaction fails or the harness is interrupted.
+    (output / 'result.txt').unlink(missing_ok=True)
     case = fixture.RouterPanelUpdateTests()
     case.setUp()
     vm = None
@@ -56,6 +59,8 @@ def main():
                 data = json.dumps({'sha': fixture.COMMIT}).encode()
             elif self.path == '/kzolotarev95/luci-app-owrt-remote/' + fixture.COMMIT + '/router-update.manifest':
                 data = (case.source / 'manifest').read_bytes()
+            elif self.path == '/kzolotarev95/luci-app-owrt-remote/' + fixture.COMMIT + '/router-update.manifest.sig':
+                data = (case.source / 'manifest.sig').read_bytes()
             elif self.path.startswith('/kzolotarev95/luci-app-owrt-remote/' + fixture.COMMIT + '/files/'):
                 name = self.path.split('/files/', 1)[1]
                 if name not in fixture.manifest.FILES:
@@ -142,6 +147,7 @@ def main():
                 raise AssertionError('VM boot timed out')
             remote('uci set network.lan.gateway=192.168.1.2; uci set network.lan.dns=192.168.1.3; uci commit network; /etc/init.d/network reload; sleep 2')
             print('Preparing curl and real jsonfilter…', flush=True)
+            remote('if ! command -v openssl >/dev/null; then if command -v apk >/dev/null; then apk update && apk add openssl-util; else opkg update && opkg install openssl-util; fi; fi', timeout=240)
             remote('if ! command -v curl >/dev/null || ! command -v jsonfilter >/dev/null; then if command -v apk >/dev/null; then apk update && apk add curl jsonfilter; else opkg update && opkg install curl jsonfilter; fi; fi', timeout=240)
             remote('if ! command -v uhttpd >/dev/null; then if command -v apk >/dev/null; then apk update && apk add uhttpd; else opkg update && opkg install uhttpd; fi; fi', timeout=240)
             origin = 'http://192.168.1.2:' + str(plain.server_port)
@@ -198,14 +204,20 @@ def main():
             def start(operation='check'):
                 return json.loads(remote(env + helper + operation))
 
-            def wait():
-                for _ in range(70):
+            def wait(timeout=120):
+                # Each poll includes an SSH connection and QEMU TCG can be
+                # slow. Count elapsed time, not polls: a download plus verified
+                # restart/rollback legitimately outlasts the old ~35s budget.
+                deadline = time.monotonic() + timeout
+                while time.monotonic() < deadline:
                     value = start('status')
                     if value['status'] not in ('checking', 'downloading', 'installing'):
                         log.write(json.dumps(value, ensure_ascii=False) + '\n'); log.flush()
                         return value
                     time.sleep(.3)
-                raise AssertionError('VM update timed out')
+                remote('ps w', check=False)
+                remote('ls -la /tmp/router-fixture/tmp/owrt-remote-panel-update', check=False)
+                raise AssertionError('VM update timed out; see transactions.log for state and processes')
 
             hashes = ' '.join('/tmp/router-fixture/' + name for name in case.protected)
             remote('sha256sum ' + hashes + ' >/tmp/protected.sha256')

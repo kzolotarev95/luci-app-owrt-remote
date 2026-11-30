@@ -351,6 +351,9 @@ ensure_install_dependencies() {
 	need=''
 	if ! command -v curl >/dev/null 2>&1 || ! curl --version >/dev/null 2>&1; then need="$need curl"; fi
 	command -v jsonfilter >/dev/null 2>&1 || need="$need jsonfilter"
+	command -v openssl >/dev/null 2>&1 || need="$need openssl-util"
+	command -v flock >/dev/null 2>&1 || need="$need flock"
+	command -v timeout >/dev/null 2>&1 || need="$need coreutils-timeout"
 	if [ ! -s /etc/ssl/cert.pem ] && [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
 		case "$(package_manager)" in apk) ca=ca-certificates ;; *) ca=ca-bundle ;; esac
 		need="$need $ca"
@@ -361,6 +364,8 @@ ensure_install_dependencies() {
 	fi
 	INSTALL_STAGE=dependencies-check
 	command -v curl >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1 || die 'curl/jsonfilter unavailable after dependency installation'
+	command -v openssl >/dev/null 2>&1 || die 'openssl unavailable: signed updates cannot be verified'
+	command -v flock >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 || die 'flock/timeout unavailable: bounded migration recovery cannot run'
 	curl --version >/dev/null 2>&1 || die 'installed curl cannot run on this firmware'
 	[ -s /etc/ssl/cert.pem ] || [ -s /etc/ssl/certs/ca-certificates.crt ] || die 'trusted CA bundle unavailable after dependency installation'
 }
@@ -444,6 +449,15 @@ INSTALL_STAGE=files
 install_file "usr/sbin/owrt-remote" 0755
 install_file "usr/lib/owrt-remote/wan.sh" 0644
 install_file "usr/lib/owrt-remote/control.sh" 0644
+install_file "usr/lib/owrt-remote/apply-config.sh" 0644
+install_file "usr/lib/owrt-remote/migration.sh" 0644
+install_file "usr/lib/owrt-remote/bootstrap.sh" 0644
+install_file "usr/lib/owrt-remote/verify-xray.sh" 0644
+install_file "usr/lib/owrt-remote/upgrade.sh" 0644
+install_file "etc/owrt-remote/xray-trusted-catalog" 0644
+install_file "etc/owrt-remote/xray-trusted-catalog.sig" 0644
+install_file "etc/owrt-remote/xray-update-public-key.pem" 0644
+install_file "etc/owrt-remote/panel-update-public-key.pem" 0644
 install_file "usr/lib/owrt-remote/tachyon.sh" 0644
 install_file "usr/lib/owrt-remote/retire-logs.sh" 0644
 install_file "usr/lib/owrt-remote/panel-update.sh" 0644
@@ -451,6 +465,7 @@ install_file "usr/lib/owrt-remote/panel-download.sh" 0644
 install_file "usr/share/owrt-remote/panel-version" 0644
 run_step retire-journal env OWRT_REMOTE_RETIRE_ROOT="$ROOT" sh "$(target_path usr/lib/owrt-remote/retire-logs.sh)"
 install_file "etc/init.d/owrt-remote" 0755
+install_file "etc/init.d/owrt-remote-migration" 0755
 install_file "etc/hotplug.d/iface/99-owrt-remote" 0755
 install_config
 install_file "www/cgi-bin/owrt-remote" 0755

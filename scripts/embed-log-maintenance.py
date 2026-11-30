@@ -1,39 +1,26 @@
 #!/usr/bin/env python3
-"""Keep the button's offline maintenance payload identical to its source file."""
-import argparse
+"""Compatibility entrypoint: maintenance now ships as a separate signed file."""
+import ast
 import base64
 import hashlib
+import importlib.util
 from pathlib import Path
-import re
 import zlib
-
-ROOT = Path(__file__).resolve().parents[1]
-START = '# BEGIN EMBEDDED LOG MAINTENANCE'
-END = '# END EMBEDDED LOG MAINTENANCE'
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
-    payload = (ROOT / 'vps/log-maintenance.py').read_bytes().replace(b'\r\n', b'\n')
-    encoded = base64.b64encode(zlib.compress(payload, 9)).decode('ascii')
-    block = (START + '\nHUB_LOG_MAINTENANCE_SHA256 = ' + repr(hashlib.sha256(payload).hexdigest()) +
-             '\nHUB_LOG_MAINTENANCE_BUNDLE = (\n' +
-             ''.join('    ' + repr(encoded[i:i+100]) + '\n' for i in range(0, len(encoded), 100)) +
-             ')\n' + END)
-    path = ROOT / 'vps/owrt-remote-hub.py'
-    source = path.read_text(encoding='utf-8')
-    updated, count = re.subn(re.escape(START) + r'.*?' + re.escape(END), lambda m: block, source, flags=re.S)
-    if count != 1:
-        raise SystemExit('Expected one embedded maintenance block')
-    if args.check:
-        if updated != source:
-            raise SystemExit('Maintenance bundle is stale: run python scripts/embed-log-maintenance.py')
-    else:
-        path.write_text(updated, encoding='utf-8', newline='\n')
-    print('Embedded log maintenance: ' + hashlib.sha256(payload).hexdigest())
-
-
-if __name__ == '__main__':
-    main()
+root = Path(__file__).resolve().parents[1]
+ast.parse((root / 'vps/log-maintenance.py').read_bytes())
+source = (root / 'vps/owrt-remote-hub.py').read_text(encoding='utf-8')
+if 'HUB_LOG_MAINTENANCE_BUNDLE =' in source:
+    # The historical ABI name is retained ONLY for the reviewed first-install
+    # adapter. The retention policy itself must remain a separate signed file.
+    values={node.targets[0].id:ast.literal_eval(node.value) for node in ast.parse(source).body
+            if isinstance(node,ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0],ast.Name)
+            and node.targets[0].id in {'HUB_LOG_MAINTENANCE_BUNDLE','HUB_LOG_MAINTENANCE_SHA256'}}
+    data=zlib.decompress(base64.b64decode(values['HUB_LOG_MAINTENANCE_BUNDLE'],validate=True))
+    if (data!=(root/'vps/hub_legacy_bridge.py').read_bytes().replace(b'\r\n',b'\n') or
+            hashlib.sha256(data).hexdigest()!=values['HUB_LOG_MAINTENANCE_SHA256']):
+        raise SystemExit('Unexpected embedded component; only the v125 compatibility adapter is allowed')
+    spec=importlib.util.spec_from_file_location('bridge_generator',root/'scripts/embed-security-bridge.py')
+    generator=importlib.util.module_from_spec(spec); spec.loader.exec_module(generator)
+    expected,_=generator.generated()
+    if expected.encode()!=data: raise SystemExit('Bridge helper pins need regeneration')
+print('Separate log-maintenance.py: syntax OK; legacy adapter verified separately')

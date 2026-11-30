@@ -29,6 +29,7 @@ DOWNLOADS = "https://downloads.openwrt.org/releases/"
 EXECUTABLES = {
     "usr/sbin/owrt-remote", "www/cgi-bin/owrt-remote",
     "etc/init.d/owrt-remote",
+    "etc/init.d/owrt-remote-migration",
     "etc/hotplug.d/iface/99-owrt-remote",
 }
 
@@ -227,7 +228,9 @@ def payload():
             name = path.relative_to(base).as_posix()
             if name in result:
                 raise ValueError("duplicate package payload: " + name)
-            data = path.read_bytes().replace(b"\r\n", b"\n")
+            data = path.read_bytes()
+            if not name.endswith('.sig'):
+                data = data.replace(b"\r\n", b"\n")
             mode = 0o755 if name in EXECUTABLES else 0o644
             if name == "etc/config/owrtremote":
                 mode = 0o600
@@ -500,7 +503,7 @@ def build(args):
         prepare(sdk / "package" / PACKAGE)
         # Use feed revisions from THIS SDK, not today's unrelated feed heads.
         subprocess.run(["./scripts/feeds", "update", "base", "packages", "luci"], cwd=sdk, check=True)
-        subprocess.run(["./scripts/feeds", "install", "luci-base", "rpcd-mod-file", "uhttpd", "jsonfilter", "curl", "ca-bundle", "etherwake"], cwd=sdk, check=True)
+        subprocess.run(["./scripts/feeds", "install", "luci-base", "rpcd-mod-file", "uhttpd", "jsonfilter", "curl", "ca-bundle", "openssl-util", "flock", "coreutils-timeout", "etherwake"], cwd=sdk, check=True)
         with (sdk / ".config").open("a") as config:
             config.write(f"\nCONFIG_PACKAGE_{PACKAGE}=m\nCONFIG_SIGNED_PACKAGES=n\n")
         subprocess.run(["make", "defconfig"], cwd=sdk, check=True)

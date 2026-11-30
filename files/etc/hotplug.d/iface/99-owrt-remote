@@ -99,6 +99,13 @@ printf '%s\n' "$stamp" >"$STAMP_FILE"
 	sleep 2
 	[ "$(cat "$STAMP_FILE" 2>/dev/null)" = "$stamp" ] || exit 0
 
+	# During a signed fleet transaction only its watchdog may restart Xray.
+	# Keep outbound Heartbeat alive while deferring a competing service restart.
+	if /usr/sbin/owrt-remote migration-active >/dev/null 2>&1; then
+		/usr/sbin/owrt-remote heartbeat wan-reconnect >/dev/null 2>&1 || true
+		exit 0
+	fi
+
 	if [ "$direct_wan" = 1 ]; then
 		# Heartbeat prepares the selected uplink and reconnects Xray only if its
 		# binding changed. A restored primary must not interrupt a healthy backup.

@@ -36,6 +36,9 @@ class HubHttpFixture(unittest.TestCase):
             hub.upsert_router(conn, {'id': 'main', 'name': 'Test router', 'vps_host': 'hub.example'})
             hub.upsert_router(conn, {'id': 'other', 'name': 'Other router', 'vps_host': 'hub.example'})
         hub.write_json_private(hub.AUTH_FILE, {'username': 'owner', 'password_hash': 'unused'})
+        hub.save_sessions([])
+        with mock.patch.object(hub.secrets, 'token_urlsafe', return_value='session-test'):
+            hub.make_hub_session('owner', '127.0.0.1', '')
         self.server = hub.HubHTTPServer(('127.0.0.1', 0), QuietHandler)
         self.server.app = self.app
         self.server.is_tls = False
@@ -53,7 +56,9 @@ class HubHttpFixture(unittest.TestCase):
         if cookie:
             headers['Cookie'] = 'owrt_remote_session=session-test'
         if agent:
-            headers['Authorization'] = 'Bearer agent-test'
+            with self.app.conn() as conn:
+                row = hub.get_router(conn, (payload or {}).get('id', ''))
+            headers['Authorization'] = 'Bearer ' + (hub.router_agent_token(row, self.app.agent_token) if row else 'invalid-test-router')
         raw = None
         if payload is not None:
             raw = json.dumps(payload).encode('utf-8')

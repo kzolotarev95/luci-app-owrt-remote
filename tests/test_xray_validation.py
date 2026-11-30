@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import unittest
+from unittest import mock
 
 import test_host_policy as shell_tests
 
@@ -175,6 +176,43 @@ done
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), value)
 
+    def test_migration_preview_keeps_live_json_and_does_not_prepare_wan_routes(self):
+        self.prepare(wan_direct='1',transport_security='tls',tls_server_name='hub.example')
+        result=self.run_shell(r'''
+wan_prepare() { echo changed >"$TEST_ROOT/live-wan-changed"; return 1; }
+wan_resolve_host() { printf '192.0.2.9'; }
+wan_device() { printf 'eth-fixture'; }
+render_client_config --preview
+''')
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertFalse((self.directory/'live-wan-changed').exists())
+        self.assertEqual(self.target.read_bytes(),(self.directory/'original.json').read_bytes())
+        value=json.loads(result.stdout)['outbounds'][2]
+        self.assertEqual(value['streamSettings']['security'],'tls')
+        self.assertFalse(value['streamSettings']['tlsSettings']['allowInsecure'])
+        self.assertEqual(value['streamSettings']['sockopt']['interface'],'eth-fixture')
+
+    def test_protected_bridge_uses_working_copy_without_download_or_rerender(self):
+        self.prepare(enabled='1')
+        binary=self.directory/'xray'
+        binary.write_text('''#!/bin/sh
+[ "$1" != help ] || exit 0
+printf '%s\\n' "$@" >"$TEST_ROOT/executed"
+''',newline='\n')
+        helper=self.directory/'working-profile.sh'
+        helper.write_text('#!/bin/sh\nprintf "%s\\n" "$TEST_ROOT/current.json"\n',newline='\n')
+        result=self.run_shell(r'''
+wait_for_selected_wan() { return 0; }
+xray_control_stopped() { return 1; }
+ensure_xray_available_with_retry() { echo unexpected-download >&2; return 99; }
+render_client_config() { echo unexpected-render >&2; return 98; }
+run_xray
+''',OWRT_REMOTE_MIGRATION_HELPER=helper.as_posix())
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertNotIn('unexpected-',result.stderr)
+        self.assertEqual((self.directory/'executed').read_text().splitlines(),['-config',self.target.as_posix()])
+        self.assertEqual(self.target.read_bytes(),(self.directory/'original.json').read_bytes())
+
     @unittest.skipUnless(os.environ.get("OWRT_TEST_XRAY_BIN"), "Set OWRT_TEST_XRAY_BIN to exercise real Xray")
     def test_real_xray_accepts_candidate_and_rejects_flow_without_replacing(self):
         self.prepare(xray_bin=Path(os.environ["OWRT_TEST_XRAY_BIN"]).as_posix())
@@ -231,7 +269,10 @@ done
         for index in (0, 1):
             self.assertEqual(client["outbounds"][index]["settings"],
                              hub_client["outbounds"][index]["settings"])
-        server = shell_tests.hub.make_server_xray_config([row], listen_port=8443)
+        # Certificate validation is covered by the TLS tests; this case checks
+        # the UUID/port/routing correspondence without requiring a real VPS.
+        with mock.patch.object(shell_tests.hub, 'server_transport_settings', return_value={'security':'tls'}):
+            server = shell_tests.hub.make_server_xray_config([row], listen_port=8443)
         inbound = server["inbounds"][0]
         self.assertEqual(inbound["port"], client["outbounds"][2]["settings"]["port"])
         users = inbound["settings"]["clients"]
