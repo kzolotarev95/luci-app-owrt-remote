@@ -2,7 +2,6 @@
 set -u
 
 APP_NAME="OWRT Hub"
-RAW_BASE="${RAW_URL:-https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main}"
 STATE_DIR="${OWRT_REMOTE_STATE_DIR:-/var/lib/owrt-remote}"
 ACME_WEBROOT="$STATE_DIR/acme-webroot"
 HOSTNAME_ARG="${1:-${HTTPS_HOST:-}}"
@@ -165,19 +164,11 @@ start_nginx_http_bootstrap() {
 	$SUDO systemctl restart nginx
 }
 
-refresh_hub_files() {
-	cache_bust="$(date +%s)"
-	$SUDO mkdir -p /opt/owrt-remote "$STATE_DIR"
-	if command -v wget >/dev/null 2>&1; then
-		$SUDO wget -O /opt/owrt-remote/owrt-remote-hub.py "$RAW_BASE/vps/owrt-remote-hub.py?v=$cache_bust"
-		$SUDO wget -O /etc/systemd/system/owrt-remote.service "$RAW_BASE/vps/owrt-remote.service?v=$cache_bust"
-	else
-		$SUDO curl -fsSL -o /opt/owrt-remote/owrt-remote-hub.py "$RAW_BASE/vps/owrt-remote-hub.py?v=$cache_bust"
-		$SUDO curl -fsSL -o /etc/systemd/system/owrt-remote.service "$RAW_BASE/vps/owrt-remote.service?v=$cache_bust"
-	fi
-	$SUDO chmod +x /opt/owrt-remote/owrt-remote-hub.py
-	$SUDO systemctl daemon-reload
-	$SUDO systemctl restart owrt-remote
+require_hub_files() {
+	# HTTPS setup must preserve the installed core, its matching modules and
+	# service. Only the coordinated updater may replace the Hub installation.
+	[ -s /opt/owrt-remote/owrt-remote-hub.py ] || die "Hub не установлен. Сначала установите полный комплект OWRT Hub."
+	[ -s /etc/systemd/system/owrt-remote.service ] || die "Не найдена служба Hub; требуется восстановление установки."
 }
 
 ensure_hub_http() {
@@ -433,7 +424,7 @@ main() {
 
 	info "Включаю HTTPS для $APP_NAME..."
 	info "Адрес: $host"
-	refresh_hub_files
+	require_hub_files
 	install_certbot
 	install_nginx
 	if is_ipv4 "$host" && ! certbot --help all 2>/dev/null | grep -q -- '--ip-address'; then

@@ -350,7 +350,14 @@ print_result() {
 	info "============================================================"
 }
 
+require_new_installation() {
+	if [ -e /opt/owrt-remote/owrt-remote-hub.py ] || [ -e "$STATE_DIR/hub.db" ]; then
+		die "Hub уже установлен. Используйте обновление через панель; повторная установка не заменяет согласованный переход роутеров. Файлы не изменены."
+	fi
+}
+
 main() {
+	require_new_installation
 	info "Ставлю $APP_NAME..."
 	[ -z "$HUB_PASSWORD" ] || [ "${#HUB_PASSWORD}" -ge 12 ] || die 'HUB_PASSWORD должен содержать минимум 12 символов; файлы Hub не изменены'
 	info "Installer: $INSTALLER_VERSION"

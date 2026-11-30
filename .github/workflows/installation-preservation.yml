@@ -1,0 +1,31 @@
+name: Installation and diagnostic safety
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'vps/enable-https.sh'
+      - 'vps/install-vps.sh'
+      - 'vps/deploy-log-maintenance.ps1'
+      - 'vps/fleet-preparation-diagnostics.py'
+      - 'vps/diagnose-fleet-preparation.ps1'
+      - 'scripts/*bridge-update*'
+      - 'scripts/recover-incomplete-legacy-update.*'
+      - 'tests/test_installation_preservation.py'
+      - '.github/workflows/installation-preservation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preserve-installation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify ancillary tools preserve Hub and SSH helpers
+        run: |
+          python -m unittest tests.test_installation_preservation -v
+          python -m py_compile scripts/bridge-update-diagnostics.py scripts/recover-incomplete-legacy-update.py vps/fleet-preparation-diagnostics.py
+          sh -n vps/enable-https.sh
+          sh -n vps/install-vps.sh
