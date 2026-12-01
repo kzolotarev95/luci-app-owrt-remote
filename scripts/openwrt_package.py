@@ -115,17 +115,33 @@ def previous_published_package(version, revision, series, extension):
         releases=json.loads(data)
         if not isinstance(releases,list):raise ValueError('invalid Release list')
         for release in releases:
-            match=re.fullmatch('v'+re.escape(str(version))+r'(?:-r([1-9][0-9]*))?',release.get('tag_name',''))
+            match=re.fullmatch(r'v([0-9]+)(?:-r([1-9][0-9]*))?',release.get('tag_name',''))
             if not match or release.get('draft') or release.get('prerelease'):continue
-            number=int(match[1] or 1)
-            if number>=int(revision):continue
-            name=f'{PACKAGE}_{version}-r{number}_openwrt-{series}_{"noarch" if extension==".apk" else "all"}{extension}'
+            old_version,number=int(match[1]),int(match[2] or 1)
+            if (old_version,number)>=(int(version),int(revision)):continue
+            name=f'{PACKAGE}_{old_version}-r{number}_openwrt-{series}_{"noarch" if extension==".apk" else "all"}{extension}'
             if any(asset.get('name')==name for asset in release.get('assets',[])):
-                candidates.append((number,release['tag_name'],name))
+                candidates.append((old_version,number,release['tag_name'],name))
         if len(releases)<100:break
     if not candidates:raise ValueError('No published predecessor package for this series')
-    _,tag,name=max(candidates)
+    _,_,tag,name=max(candidates)
     return tag,name
+
+
+def verify_build_run(run, jobs, builds):
+    """Reuse only this repository's completed, successful SDK matrix."""
+    repository='kzolotarev95/luci-app-owrt-remote'
+    if (run.get('repository',{}).get('full_name')!=repository
+            or run.get('head_repository',{}).get('full_name')!=repository
+            or run.get('path')!='.github/workflows/openwrt-packages.yml'
+            or run.get('status')!='completed'
+            or not re.fullmatch('[a-f0-9]{40}',run.get('head_sha',''))):
+        raise ValueError('Not a completed package build from this repository')
+    expected={f"SDK {item['version']} / {item['id']}" for item in builds}
+    sdk=[job for job in jobs if job.get('name','').startswith('SDK ')]
+    if len(sdk)!=len(expected) or {job['name'] for job in sdk}!=expected or any(job.get('conclusion')!='success' for job in sdk):
+        raise ValueError('The original SDK matrix did not succeed completely')
+    return run['head_sha']
 
 
 def latest_release(series, html):

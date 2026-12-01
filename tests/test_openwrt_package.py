@@ -39,6 +39,25 @@ class PackageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'No published predecessor'):
                 p.previous_published_package('125','9','24.10','.ipk')
 
+    def test_first_new_version_upgrades_from_previous_published_version(self):
+        old=p.PACKAGE+'_125-r9_openwrt-24.10_all.ipk'
+        releases=[{'tag_name':'v126-r10','assets':[]},
+                  {'tag_name':'v127','assets':[{'name':p.PACKAGE+'_127-r1_openwrt-24.10_all.ipk'}]},
+                  {'tag_name':'v125-r9','assets':[{'name':old}]},
+                  {'tag_name':'v124-r99','assets':[{'name':p.PACKAGE+'_124-r99_openwrt-24.10_all.ipk'}]}]
+        with mock.patch.object(p.urllib.request,'urlopen',return_value=io.BytesIO(json.dumps(releases).encode())):
+            self.assertEqual(p.previous_published_package('126','10','24.10','.ipk'),('v125-r9',old))
+
+    def test_reuse_requires_own_repository_and_every_successful_sdk_job(self):
+        repo={'full_name':'kzolotarev95/luci-app-owrt-remote'}
+        run={'repository':repo,'head_repository':repo,'path':'.github/workflows/openwrt-packages.yml','status':'completed','head_sha':'a'*40}
+        builds=[{'version':'24.10.8','id':'x86_64'}]
+        jobs=[{'name':'SDK 24.10.8 / x86_64','conclusion':'success'}]
+        self.assertEqual(p.verify_build_run(run,jobs,builds),'a'*40)
+        for invalid in [[],[{**jobs[0],'conclusion':'failure'}],jobs*2]:
+            with self.assertRaises(ValueError):p.verify_build_run(run,invalid,builds)
+        with self.assertRaises(ValueError):p.verify_build_run({**run,'head_repository':{'full_name':'other/fork'}},jobs,builds)
+
     def test_transient_sdk_metadata_error_retries_the_same_source(self):
         url='https://downloads.openwrt.org/releases/'
         error=p.urllib.error.HTTPError(url,503,'Backend unavailable',{},None)
