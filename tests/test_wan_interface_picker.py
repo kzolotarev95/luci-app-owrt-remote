@@ -1,5 +1,6 @@
 """Router uplink picker regressions using real CGI requests and mocked netifd/UCI."""
 from html.parser import HTMLParser
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -107,7 +108,9 @@ class WanInterfacePickerTests(unittest.TestCase):
         rows = [row for row in path.read_text().splitlines() if not row.startswith("owrtremote.main.wan_interface=")]
         path.write_text("\n".join(rows) + f"\nowrtremote.main.wan_interface={value}\n", encoding="utf-8")
 
-    def request(self, data=None, key="test-web-key"):
+    def request(self, data=None, key="test-web-key", proof=True):
+        if data and proof:
+            data = dict(data, panel_update_token=hashlib.sha256(b"owrt-remote:panel-update:v1:test-web-key").hexdigest())
         body = urlencode(data or {}, doseq=True).encode("ascii")
         result = subprocess.run([SH, self.cgi.as_posix()], input=body, capture_output=True,
                                 env={**self.env, "QUERY_STRING": urlencode({"key": key}),
@@ -118,6 +121,21 @@ class WanInterfacePickerTests(unittest.TestCase):
         parser = FormParser()
         parser.feed(page)
         return page, parser
+
+    def test_wan_probe_requires_post_proof_and_never_saves_configuration(self):
+        agent = self.directory / "probe"
+        agent.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >"$TEST_ROOT/probe-called"\nprintf \'{"ok":true,"changed":false,"results":[]}\\n\'\n', newline="\n")
+        agent.chmod(0o755)
+        self.env["AGENT"] = agent.as_posix()
+        before = self.directory.joinpath("config").read_bytes()
+        page, _ = self.request({"action":"wan_check","wan_interface":"wan"}, proof=False)
+        self.assertIn("403 Forbidden", page)
+        self.assertFalse(self.directory.joinpath("probe-called").exists())
+        page, _ = self.request({"action":"wan_check","wan_interface":"wan"})
+        self.assertIn('"changed":false', page)
+        self.assertEqual(self.directory.joinpath("probe-called").read_text().strip(), "wan-check wan")
+        self.assertEqual(self.directory.joinpath("config").read_bytes(), before)
+        self.assertFalse(self.directory.joinpath("commits").exists())
 
     def test_all_configured_and_runtime_interfaces_appear_once_in_real_page(self):
         self.env["TEST_FULL_PAGE"] = "1"

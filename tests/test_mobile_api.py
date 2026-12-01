@@ -542,6 +542,25 @@ class MobileUpdateTests(unittest.TestCase):
                     "previous_revision": hashlib.sha256(self.source).hexdigest(), "health_url": "http://unused/health"}
         hub.hub_update_state(self.directory, self.job)
         self.directory.joinpath("candidate.py").write_bytes(self.new)
+        # Exercise the signed multi-file worker used by v126. Unsigned legacy
+        # fixtures would stop before reaching the mobile rollback transaction.
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from types import SimpleNamespace
+        key=Ed25519PrivateKey.generate()
+        spec=importlib.util.spec_from_file_location('mobile_release_verifier',ROOT/'vps/hub_release.py')
+        verifier=importlib.util.module_from_spec(spec);spec.loader.exec_module(verifier)
+        files={name:(ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n') for name in verifier.FILES}
+        files['owrt-remote-hub.py']=self.new
+        body=json.dumps({'schema':1,'sequence':1,'files':{name:{'size':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+            for name,data in files.items()}}).encode()
+        (self.directory/'release.json').write_bytes(body);(self.directory/'release.sig').write_bytes(key.sign(body))
+        for name,data in files.items():
+            if name!='owrt-remote-hub.py':(self.directory/('candidate-'+name)).write_bytes(data)
+            if name not in ('owrt-remote-hub.py','mobile_api.py'):self.target.with_name(name).write_bytes(data)
+        def verify(raw,signature,public_key):
+            key.public_key().verify(signature,raw);return json.loads(raw)
+        patcher=mock.patch.object(hub,'signed_release_module',return_value=SimpleNamespace(verify=verify,verify_files=verifier.verify_files))
+        patcher.start();self.addCleanup(patcher.stop)
 
     def test_update_preserves_newer_native_features_in_confirmed_candidate(self):
         legacy = (ROOT / 'vps/mobile_api.py').read_bytes().replace(('MOBILE_API_REVISION = ' + str(mobile_api.MOBILE_API_REVISION)).encode(), b'MOBILE_API_REVISION = 1')
@@ -556,11 +575,11 @@ class MobileUpdateTests(unittest.TestCase):
                     value=hashlib.sha256(legacy).hexdigest() if name.endswith('SHA256') else bundle
                     lines[node.lineno-1:node.end_lineno]=[(name+' = '+repr(value)+'\n').encode()]
         remote=b''.join(lines)
-        effective=hub.hub_preserve_mobile_api(remote)
-        self.assertNotEqual(remote,effective)
-        self.assertEqual(hub.hub_mobile_api_payload(effective)[0], (ROOT / 'vps/mobile_api.py').read_bytes())
-        self.assertEqual(hub.hub_preserve_mobile_api(effective),effective)
-        hub.hub_update_validate(effective)
+        # An older signed candidate must not be silently rewritten after its
+        # signature was checked. Keep the working native API and reject it.
+        with self.assertRaises(hub.HubUpdateSourceUnsupported):
+            hub.hub_preserve_mobile_api(remote)
+        self.assertEqual(hub.hub_preserve_mobile_api(source),source)
 
     def test_embedded_module_matches_source_and_tampering_is_rejected(self):
         data, digest = hub.hub_mobile_api_payload(self.source)

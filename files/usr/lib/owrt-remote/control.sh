@@ -171,6 +171,33 @@ vps_host_control_validate() {
     esac
 }
 
+vps_host_control_network_preflight() {
+    local host device
+    host="$1"
+    case "$host" in
+        *:*)
+            if truthy "$(uci_get wan_direct 0)"; then
+                device="$(wan_device)" || return 1
+                ip -6 route show table main default dev "$device" 2>/dev/null | grep -q '^default' || {
+                    printf 'Новый IPv6 адрес недоступен через выбранный WAN; настройки не изменены.\n'
+                    return 1
+                }
+            else
+                ip -6 route get "$host" >/dev/null 2>&1 || {
+                    printf 'Для нового IPv6 адреса нет маршрута; настройки не изменены.\n'
+                    return 1
+                }
+            fi ;;
+    esac
+}
+
+vps_host_control_confirm_heartbeat() {
+    # Check the actual management path after applying the candidate. It may
+    # share the manually pinned address, even though Xray is a separate process.
+    # A running process alone must never finalize this transaction.
+    timeout 12 /usr/sbin/owrt-remote heartbeat host-control-check >/dev/null 2>&1
+}
+
 vps_host_control_execute() (
     umask 077
     id="$1"
@@ -178,6 +205,7 @@ vps_host_control_execute() (
     host="$(jsonfilter -i "$CONTROL_STATE/host-request.json" -e '@.vps_host')"
     mode="$(jsonfilter -i "$CONTROL_STATE/host-request.json" -e '@.vps_host_mode')"
     vps_host_control_validate "$host" "$mode" || return 2
+    vps_host_control_network_preflight "$host" || return 1
     truthy "$(uci_get enabled 0)" || { printf 'Агент выключен в настройках роутера.\n'; return 1; }
     [ -x "$(xray_bin_path)" ] || { printf 'Бинарник Xray отсутствует; настройки не изменены.\n'; return 1; }
     old_host="$(uci_get vps_host '')"; old_mode="$(uci -q get owrtremote.main.vps_host_mode 2>/dev/null)"
@@ -213,6 +241,9 @@ vps_host_control_execute() (
             elif [ -e "$backup/config.absent" ]; then
                 rm -f "$config" || recovered=0
             fi
+            if truthy "$(uci_get wan_direct 0)"; then
+                wan_prepare || recovered=0
+            fi
             if [ "$restart_needed" = 1 ]; then
                 if [ "$was_running" = 1 ]; then xray_control_execute restart || recovered=0
                 else xray_control_execute stop || recovered=0; fi
@@ -234,8 +265,12 @@ vps_host_control_execute() (
     restart_needed=1
     xray_control_execute restart || exit $?
     [ "$(uci_get vps_host '')" = "$host" ] && [ "$(vps_host_mode)" = "$mode" ] && xray_running || exit 1
+    if ! vps_host_control_confirm_heartbeat; then
+        printf 'Heartbeat с новым адресом не подтверждён; возвращаю прежний адрес.\n'
+        exit 1
+    fi
     applied=1
-    printf 'VPS host применён на роутере: %s (%s). Xray запущен; процесс проверен. Heartbeat работает независимо.\n' "$host" "$mode"
+    printf 'VPS host применён на роутере: %s (%s). Xray запущен; Heartbeat с новым адресом подтверждён.\n' "$host" "$mode"
 )
 
 xray_control_shell_timeout() (

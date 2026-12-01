@@ -97,7 +97,7 @@ class SecurityTests(unittest.TestCase):
             with mock.patch.object(hub.Path, 'is_file', return_value=False), self.assertRaises(ValueError):
                 hub.server_transport_settings()
         with mock.patch.dict(os.environ, {'OWRT_REMOTE_ALLOW_INSECURE_TRANSPORT':'1'}):
-            self.assertEqual(hub.server_transport_settings()['security'], 'none')
+            with self.assertRaises(ValueError): hub.server_transport_settings('none')
         with mock.patch.dict(os.environ, {'OWRT_REMOTE_REVERSE_TLS_SERVER_NAME': 'hub.example'}, clear=True):
             self.assertEqual(hub.client_transport_settings('192.0.2.1')['tlsSettings']['serverName'], 'hub.example')
 

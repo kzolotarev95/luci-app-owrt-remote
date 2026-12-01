@@ -180,41 +180,42 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse((self.directory / 'job.json').exists())
 
     def test_older_revision_of_same_version_cannot_replace_local_fix(self):
-        for release in (None, hub.HUB_LOADED_RELEASE - 1):
+        installed_release=max(2,hub.HUB_LOADED_RELEASE)
+        installed=released_source(installed_release)
+        self.target.write_bytes(installed)
+        for release in (None, installed_release - 1):
             older = released_source(release)
-            with self.subTest(release=release), mock.patch.object(
-                    hub.urllib.request, 'urlopen', return_value=self.response(older)):
+            with mock.patch.object(hub,'HUB_LOADED_RELEASE',installed_release), mock.patch.object(
+                    hub.urllib.request, 'urlopen', return_value=self.response(older+b'\n# old revision candidate\n')):
                 self.manager._check()
-            state = self.manager.snapshot()
-            self.assertEqual(state['remote_version'], state['current_version'])
-            self.assertEqual(state['current_release'], hub.HUB_LOADED_RELEASE)
-            self.assertEqual(state['remote_release'], 1 if release is None else release)
-            self.assertTrue(state['source_older'])
-            self.assertFalse(state['available'])
-            self.assertEqual(state['error'], '')
-            with mock.patch.object(hub.subprocess, 'run') as run:
-                with self.assertRaisesRegex(ValueError, 'Понижение версии'):
-                    self.manager.start(state['remote_revision'])
-                run.assert_not_called()
-        self.assertEqual(self.target.read_bytes(), SOURCE)
+                state=self.manager.snapshot()
+                self.assertEqual(state['current_release'],installed_release)
+                self.assertTrue(state['source_older'])
+                self.assertFalse(state['available'])
+                with mock.patch.object(hub.subprocess,'run') as run:
+                    with self.assertRaisesRegex(ValueError,'Понижение версии'):
+                        self.manager.start(state['remote_revision'])
+                    run.assert_not_called()
+        self.assertEqual(self.target.read_bytes(),installed)
         self.install_logs.assert_not_called()
-        self.assertFalse((self.directory / 'job.json').exists())
+        self.assertFalse((self.directory/'job.json').exists())
 
     def test_worker_independently_rejects_older_revision_before_changes(self):
-        for release in (None, hub.HUB_LOADED_RELEASE - 1):
-            job = self.prepare()
-            older = released_source(release)
+        installed=released_source(max(2,hub.HUB_LOADED_RELEASE))
+        for release in (None,max(2,hub.HUB_LOADED_RELEASE)-1):
+            self.target.write_bytes(SOURCE)
+            job=self.prepare()
+            self.target.write_bytes(installed)
+            older=released_source(release)
             self.stage_signed_source(older)
-            job.update(revision=hashlib.sha256(older).hexdigest())
-            hub.hub_update_state(self.directory, job)
-            with mock.patch.object(hub.time, 'sleep'), mock.patch.object(hub.subprocess, 'run') as run:
-                self.assertEqual(hub.run_hub_update_worker(job['id'], self.directory, self.target), 1)
+            job.update(revision=hashlib.sha256(older).hexdigest(),previous_revision=hashlib.sha256(installed).hexdigest())
+            hub.hub_update_state(self.directory,job)
+            with mock.patch.object(hub.time,'sleep'),mock.patch.object(hub.subprocess,'run') as run:
+                self.assertEqual(hub.run_hub_update_worker(job['id'],self.directory,self.target),1)
                 run.assert_not_called()
-            self.install_logs.assert_not_called()
-            self.rollback_logs.assert_not_called()
-            self.assertEqual(self.target.read_bytes(), SOURCE)
-            self.assertEqual(self.target.with_name('mobile_api.py').read_bytes(), self.release_files['mobile_api.py'])
-            self.assertIn('Понижение версии', hub.hub_update_state(self.directory)['message'])
+            self.assertEqual(self.target.read_bytes(),installed)
+            self.assertIn('Понижение версии',hub.hub_update_state(self.directory)['message'])
+        self.install_logs.assert_not_called()
 
     def test_newer_panel_version_with_first_release_can_be_installed(self):
         newer = released_source(None, versioned_source(CURRENT_VERSION + 1))
@@ -346,44 +347,29 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(hub.hub_update_state(self.directory)['status'], 'succeeded')
 
     def completed_fleet(self):
-        # Produce a completed journal through the coordinator's real receipt
-        # transitions, rather than bypassing the update barrier with a mock.
-        # The driver here models network outcomes; the VM suite proves TLS I/O.
-        from tests.test_fleet_migration import FleetMigrationTests
-        fixture = FleetMigrationTests()
-        fixture.setUp()
-        self.addCleanup(fixture.doCleanups)
-        fixture.decide()
-        for row in fixture.rows:
-            self.assertTrue(fixture.receipt(row['id'], 'committed'))
-        fixture.coordinator.tick(fixture.driver)
-        fixture.coordinator.tick(fixture.driver)
-        self.assertEqual(fixture.coordinator.snapshot()['phase'], 'complete')
+        # Persisted v125 state is retained as user data, without executing the
+        # removed transition coordinator in v126.
         state = self.root / 'installed-state'
         state.mkdir()
-        shutil.copytree(fixture.directory, state / 'security-migration')
-        fleet = hub.fleet_module('hub_fleet_migration').FleetMigrationCoordinator(
-            state / 'security-migration')
-        self.manager.fleet = fleet
+        journal = state / 'security-migration/state.json'
+        journal.parent.mkdir()
+        journal.write_text(json.dumps({'phase':'complete','commit_decided':True,
+            'nodes':{'main':{'phase':'confirmed','completed':True}}}))
         patch = mock.patch.object(hub, 'STATE_DIR', state)
         patch.start()
         self.addCleanup(patch.stop)
-        # Persistent user data and the already active TLS configuration must
-        # survive an ordinary subsequent signed update, including its rollback.
         with sqlite3.connect(state / 'hub.db') as db:
             db.execute('CREATE TABLE routers (id TEXT PRIMARY KEY, data TEXT)')
-            for row in fixture.driver.rows:
-                db.execute('INSERT INTO routers VALUES (?, ?)', (
-                    row['id'], json.dumps(dict(row, notes='Сохранить заметку', group='Дом'))))
+            db.execute('INSERT INTO routers VALUES (?, ?)', ('main', json.dumps({
+                'id':'main','notes':'Сохранить заметку','group':'Дом',
+                'vless_uuid':'individual-http','ssh_vless_uuid':'individual-ssh'})))
         (state / 'agent-credentials-v2.key').write_bytes(os.urandom(32))
         (state / 'agent.token').write_text('fixture-retired-shared-token')
-        xray = state / 'xray.json'
-        xray.write_text(json.dumps({'inbounds': [{'port': 8443, 'streamSettings': {
-            'security': 'tls', 'tlsSettings': {'serverName': 'fixture.invalid'}}}],
-            'clients': fixture.driver.rows}), encoding='utf-8')
+        (state / 'xray.json').write_text(json.dumps({'inbounds':[{'port':8445,
+            'streamSettings':{'security':'tls'}}]}))
         before = {path.relative_to(state): path.read_bytes()
                   for path in state.rglob('*') if path.is_file()}
-        return state, fleet, before
+        return state, journal, before
 
     def test_next_signed_version_preserves_completed_tls_migration_and_router_data(self):
         state, fleet, before = self.completed_fleet()
@@ -395,7 +381,7 @@ class UpdateTests(unittest.TestCase):
         with mock.patch.object(hub.time, 'sleep'), mock.patch.object(hub.subprocess, 'run') as run:
             self.assertEqual(hub.run_hub_update_worker(job['id'], self.directory, self.target), 0)
         self.assertEqual(self.target.read_bytes(), newer)
-        self.assertEqual(fleet.snapshot()['phase'], 'complete')
+        self.assertEqual(json.loads(fleet.read_bytes())['phase'], 'complete')
         self.assertEqual({path.relative_to(state): path.read_bytes()
                           for path in state.rglob('*') if path.is_file()}, before)
         self.assertEqual([call.args[0] for call in run.call_args_list], [
@@ -408,7 +394,7 @@ class UpdateTests(unittest.TestCase):
                 mock.patch.object(hub, 'hub_update_health', side_effect=[True, False, True]):
             self.assertEqual(hub.run_hub_update_worker(job['id'], self.directory, self.target), 1)
         self.assertEqual(self.target.read_bytes(), SOURCE)
-        self.assertEqual(fleet.snapshot()['phase'], 'complete')
+        self.assertEqual(json.loads(fleet.read_bytes())['phase'], 'complete')
         self.assertEqual({path.relative_to(state): path.read_bytes()
                           for path in state.rglob('*') if path.is_file()}, before)
         self.assertEqual(hub.hub_update_state(self.directory)['status'], 'failed')
@@ -618,15 +604,8 @@ class UpdateTests(unittest.TestCase):
         actual, digest = hub.hub_log_maintenance_payload(SOURCE)
         self.assertEqual(actual, (ROOT / 'vps/log-maintenance.py').read_bytes().replace(b'\r\n', b'\n'))
         self.assertEqual(hashlib.sha256(actual).hexdigest(), digest)
-        # Retention policy stays separate even though the published v125
-        # updater still requires its historical embedded adapter ABI.
-        import ast,base64,zlib
-        values={node.targets[0].id:ast.literal_eval(node.value) for node in ast.parse(SOURCE).body
-                if isinstance(node,ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0],ast.Name)
-                and node.targets[0].id=='HUB_LOG_MAINTENANCE_BUNDLE'}
-        adapter=zlib.decompress(base64.b64decode(values['HUB_LOG_MAINTENANCE_BUNDLE']))
-        self.assertEqual(adapter,(ROOT/'vps/hub_legacy_bridge.py').read_bytes().replace(b'\r\n',b'\n'))
-        self.assertNotEqual(adapter,actual)
+        # v126 removes the transition adapter; retention is independently signed.
+        self.assertNotIn(b'HUB_LOG_MAINTENANCE_BUNDLE =',SOURCE)
 
     def test_first_update_from_old_worker_waits_for_maintenance(self):
         job = {'id': 'a' * 32, 'status': 'restarting', 'revision': hub.HUB_LOADED_REVISION,

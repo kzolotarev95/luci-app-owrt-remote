@@ -164,17 +164,6 @@ worker() {
     error='Обновление не выполнено. Рабочие файлы сохранены.'
     trap finish EXIT
     trap 'error="Задача прервана."; exit 1' INT TERM
-    if [ "$operation" != check ] && { [ -e "$ROOT/etc/owrt-remote/bootstrap/ready.json" ] || [ -e "$ROOT/etc/owrt-remote/bootstrap/clearing.json" ]; }; then
-        error='Сначала завершите подготовку агента. Рабочая сборка и профиль сохранены.'; return 1
-    fi
-    if [ "$operation" != check ] && [ -e "$ROOT/etc/owrt-remote/migration/state.json" ]; then
-        # A second updater must not replace the independent watchdog or its
-        # protocol while a TLS transaction is still waiting for final COMMIT.
-        migration_phase=$(jsonfilter -i "$ROOT/etc/owrt-remote/migration/state.json" -e '@.phase' 2>/dev/null || true)
-        [ "$migration_phase" = retired ] || {
-            error='Сначала завершите переход агента на TLS. Рабочая сборка и профиль сохранены.'; return 1;
-        }
-    fi
     values=$(local_version) || { error='Не удалось определить установленную версию панели.'; return 1; }
     set -- $values; installed_v=$1; installed_r=$2
     printf '%s\n' "$$" >"$STATE/lock/pid"

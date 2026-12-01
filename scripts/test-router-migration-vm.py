@@ -7,6 +7,7 @@ binary and Remote restart remain fixtures: this is NOT a live reverse-tunnel
 test or evidence that the first fleet bootstrap is complete.
 """
 import argparse
+import base64
 import hashlib
 import http.server
 import importlib.util
@@ -27,7 +28,7 @@ import time
 import uuid
 
 ROOT=Path(__file__).resolve().parents[1]
-CASES=('success','validation','snapshot','future-rot','reply','stopped','commit','watchdog','injection','bootstrap-power','bootstrap-retire')
+CASES=('success','validation','snapshot','future-rot','reply','stopped','commit','watchdog','injection','bootstrap-power','bootstrap-retire','replan')
 
 
 def free_port():
@@ -43,6 +44,7 @@ def main():
     parser.add_argument('--openssl',default='openssl')
     parser.add_argument('--real-api',action='store_true',help='Also connect the VM watchdog to the real Hub API/SQLite/coordinator; Xray driver remains simulated')
     parser.add_argument('--install-test',action='store_true',help='Also install the signed first-agent payload in the disposable VM real root')
+    parser.add_argument('--probe-xray',type=Path,help='Optional real Linux Xray binary for the read-only WAN probe')
     args=parser.parse_args()
     output=ROOT/('.test-output/fleet-api-vm' if args.real_api else '.test-output/router-migration-vm')
     output.mkdir(parents=True,exist_ok=True)
@@ -52,7 +54,7 @@ def main():
     (output/'installer.txt').unlink(missing_ok=True)
     state_lock=threading.Lock()
     profiles,controls,received={},{},[]
-    archive=None; install_archive=None
+    archive=None; install_archive=None;wan_patch_archive=None
     with tempfile.TemporaryDirectory(prefix='owrt-migration-vm-') as directory:
         work=Path(directory)
         cert,key=work/'cert.pem',work/'key.pem'
@@ -65,6 +67,8 @@ def main():
                 if self.path=='/fixture.tar': data=archive.read_bytes()
                 elif self.path=='/cert.pem': data=cert.read_bytes()
                 elif self.path=='/bootstrap.tar' and install_archive: data=install_archive
+                elif self.path=='/probe-xray' and args.probe_xray: data=args.probe_xray.read_bytes()
+                elif self.path=='/wan-patch.tar' and wan_patch_archive:data=wan_patch_archive
                 else: self.send_error(404); return
                 self.send_response(200); self.send_header('Content-Length',str(len(data))); self.end_headers(); self.wfile.write(data)
 
@@ -209,10 +213,18 @@ def main():
             put(root,'tmp/owrt-xray/xray',r'''#!/bin/sh
 root=${0%/tmp/owrt-xray/xray}
 case "$1" in version) printf 'Xray 26.6.27 (fixture, no tunnel)\n'; exit 0;; esac
+[ "$1" != run ] || shift
 [ ! -e "$root/fail-validation" ] || exit 1
 [ "$1" = -test ] && [ "$2" = -config ] || exit 2
 jsonfilter -i "$3" -e '@.outbounds[*].streamSettings.security' | grep -q '^tls$'
 ''',True)
+            if name=='replan':
+                spec=importlib.util.spec_from_file_location('vm_replan',ROOT/'vps/hub_fleet_bootstrap.py')
+                replan_module=importlib.util.module_from_spec(spec);spec.loader.exec_module(replan_module)
+                put(root,'replan.sh',replan_module.REPLAN,True)
+                marker='sync\ncp "$scratch/state.json"'
+                assert marker in replan_module.REPLAN
+                put(root,'replan-interrupted.sh',replan_module.REPLAN.replace(marker,'exit 92\ncp "$scratch/state.json"',1),True)
             put(root,'etc/init.d/owrt-remote',r'''#!/bin/sh
 root=${0%/etc/init.d/owrt-remote}
 case "$1" in
@@ -309,7 +321,7 @@ esac
             print('Booting disposable OpenWrt for device migration tests…',flush=True)
             start_vm()
             remote('uci set network.lan.gateway=192.168.1.2; uci set network.lan.dns=192.168.1.3; uci commit network; /etc/init.d/network reload; sleep 2')
-            remote('if ! command -v curl >/dev/null || ! command -v flock >/dev/null || ! command -v timeout >/dev/null; then apk update && apk add curl flock coreutils-timeout jsonfilter; fi',timeout=240)
+            remote('if ! command -v curl >/dev/null || ! command -v flock >/dev/null || ! command -v timeout >/dev/null || ! command -v openssl >/dev/null; then apk update && apk add curl flock coreutils-timeout jsonfilter openssl-util; fi',timeout=240)
             origin=f'http://192.168.1.2:{plain.server_port}'
             remote(f'set -e; mkdir -p /etc/owrt-migration-fixtures /tmp/migration-bin; curl -fsS --retry 3 --max-time 30 -o /tmp/migration-fixture.tar {origin}/fixture.tar; tar -xf /tmp/migration-fixture.tar -C /etc/owrt-migration-fixtures; curl -fsS --retry 3 --max-time 20 -o /tmp/migration-ca.pem {origin}/cert.pem')
             wrapper=f'#!/bin/sh\nexec /usr/bin/curl --cacert /tmp/migration-ca.pem --connect-to hub.test:443:192.168.1.2:{secure.server_port} "$@"\n'
@@ -326,6 +338,66 @@ esac
                 control(name,'go'); helper(name,'step'); assert_phase(name,'trial')
 
             print('Testing preparation, TLS trial, duplicate GO and local rollback…',flush=True)
+            prepare('replan');unchanged('replan')
+            old_profile=profiles['node-replan']
+            future={key:value for key,value in old_profile.items() if key!='digest'};future['vps_port']=8444
+            data=(json.dumps(future,sort_keys=True)+'\n').encode()
+            request=json.dumps({'old_sha256':old_profile['digest'],'profile_sha256':hashlib.sha256(data).hexdigest(),
+                                'profile_base64':base64.b64encode(data).decode()})
+            command='printf %s '+shlex.quote(request)+' | '+env('replan')+'sh '+root('replan')+'/replan-interrupted.sh'
+            assert remote(command,False).returncode==92
+            unchanged('replan')
+            assert helper('replan','working-profile').returncode==0
+            result=remote('printf %s '+shlex.quote(request)+' | '+env('replan')+'sh '+root('replan')+'/replan.sh')
+            assert b'OWRT_FLEET_REPLANNED' in result.stdout
+            unchanged('replan')
+            assert status('replan')['profile_sha256']==hashlib.sha256(data).hexdigest()
+            with state_lock:profiles['node-replan']=dict(future,digest=hashlib.sha256(data).hexdigest())
+            helper('replan','step');assert_phase('replan','prepared')
+            assert '8444' in remote('cat '+root('replan')+'/etc/owrt-remote/migration/future-uci').stdout.decode()
+            assert remote('test ! -e '+root('replan')+'/restarts',False).returncode==0
+            print('FUTURE_PORT_REPLAN_INTERRUPTION_PRESERVED_WORKING_PROFILE_OK',flush=True)
+            if args.probe_xray:
+                remote(f'curl -fsS --max-time 30 -o /tmp/wan-probe-xray {origin}/probe-xray; chmod 755 /tmp/wan-probe-xray',timeout=45)
+                cfg=root('replan')+'/etc/config'
+                remote('uci -c '+cfg+' set owrtremote.main.vps_host=192.168.1.2; uci -c '+cfg+
+                    ' set owrtremote.main.transport_security=tls; uci -c '+cfg+' set owrtremote.main.tls_server_name=hub.test; uci -c '+cfg+
+                    ' set owrtremote.main.vps_port='+str(secure.server_port)+'; uci -c '+cfg+
+                    ' set owrtremote.main.xray_bin=/tmp/wan-probe-xray; uci -c '+cfg+' commit owrtremote')
+                config_before=file_hash(cfg+'/owrtremote')
+                command='CURL_CA_BUNDLE=/tmp/migration-ca.pem PATH=/tmp/migration-bin:$PATH OWRT_REMOTE_CONFIG_DIR='+cfg+' OWRT_REMOTE_WAN_HELPER='+root('replan')+'/usr/lib/owrt-remote/wan.sh '+root('replan')+'/usr/sbin/owrt-remote wan-check lan'
+                report=json.loads(remote(command,timeout=35).stdout)
+                assert report['ok'] and report['changed'] is False,report
+                assert report['results'][0]['reason']=='tls_verified',report
+                assert file_hash(cfg+'/owrtremote')==config_before
+                print('REAL_XRAY_WAN_CHECK_TLS_AND_NO_UCI_WRITE_OK',flush=True)
+                # Use a fresh fixture signing key and an isolated filesystem:
+                # no production signature, router or service is touched.
+                from cryptography.hazmat.primitives import serialization
+                from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+                patch=work/'wan-patch';patch.mkdir();fixture_key=Ed25519PrivateKey.generate()
+                names=('usr/lib/owrt-remote/wan.sh','usr/sbin/owrt-remote','www/cgi-bin/owrt-remote',
+                       'usr/share/owrt-remote/panel-version','router-wan-check-patch.sh')
+                inventory=['OWRT_WAN_CHECK_PATCH 1250012']
+                for name in names:
+                    data=b'125 12\n' if name.endswith('panel-version') else (ROOT/('scripts/'+name if name.endswith('-patch.sh') else 'files/'+name)).read_bytes().replace(b'\r\n',b'\n')
+                    put(patch,name,data);inventory.append(hashlib.sha256(data).hexdigest()+'  '+name)
+                raw=('\n'.join(inventory)+'\n').encode();put(patch,'manifest',raw);put(patch,'manifest.sig',fixture_key.sign(raw))
+                put(patch,'fixture-key.pem',fixture_key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
+                memory=io.BytesIO()
+                with tarfile.open(fileobj=memory,mode='w') as tar:
+                    for path in patch.rglob('*'):
+                        if path.is_file():tar.add(path,arcname=path.relative_to(patch).as_posix())
+                wan_patch_archive=memory.getvalue()
+                remote(f'mkdir /tmp/wan-patch;curl -fsS --max-time 20 -o /tmp/wan-patch.tar {origin}/wan-patch.tar;tar -xf /tmp/wan-patch.tar -C /tmp/wan-patch')
+                remote('mkdir -p '+root('replan')+'/www/cgi-bin '+root('replan')+'/usr/share/owrt-remote;cp /tmp/wan-patch/www/cgi-bin/owrt-remote '+root('replan')+'/www/cgi-bin/owrt-remote;printf "125 9\\n" >'+root('replan')+'/usr/share/owrt-remote/panel-version;cp /tmp/wan-patch/fixture-key.pem '+root('replan')+'/etc/owrt-remote/panel-update-public-key.pem')
+                prefix='OWRT_PATCH_ROOT='+root('replan')+' sh /tmp/wan-patch/router-wan-check-patch.sh '
+                assert b'INSTALL_OK' in remote(prefix+'install /tmp/wan-patch').stdout
+                assert file_hash(cfg+'/owrtremote')==config_before
+                assert b'code_matches=1' in remote(prefix+'status /tmp/wan-patch').stdout
+                assert b'ROLLBACK_OK' in remote(prefix+'rollback /tmp/wan-patch').stdout
+                assert file_hash(cfg+'/owrtremote')==config_before
+                print('SIGNED_ROUTER_WAN_PATCH_INSTALL_STATUS_ROLLBACK_OK',flush=True)
             prepare('success'); unchanged('success')
             assert helper('success','working-profile').stdout.decode().strip()==root('success')+'/etc/xray/owrt-remote-client.json'
             control('success','arm'); helper('success','step'); assert_phase('success','armed')

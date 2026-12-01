@@ -1,12 +1,11 @@
 <div align="center">
 
-> **v125-r9 — переход на защищённое подключение:** TLS reverse-туннеля, индивидуальные
-> ключи агентов и подписанные обновления требуют согласованного перехода.
-> Перед установкой этой сборки поверх прежней v125 прочитайте
-> [порядок перехода существующих роутеров](docs/AUTOMATIC_SECURITY_MIGRATION.md).
-> Наличие рабочего SSH/консольного доступа обязательно на время переключения.
-> В панели выберите действующие роутеры; переключение может кратко прервать туннели.
-> Изменения выпуска: [v125-r9 и Android 0.3.14](docs/RELEASE-v125-r9.md).
+> **v126 — TLS по умолчанию:** новые подключения используют TLS и порт 8445.
+> Переходный экран «Защита роутеров» удалён. Действующие TLS-профили,
+> индивидуальные ключи, имена и настройки сохраняются.
+> **Web File Manager:** файлы и папки роутеров, загрузка, скачивание и редактор конфигов.
+> Русский, English и العربية; компактный импорт и экспорт CSV.
+> [Что изменилось и как обновиться](docs/RELEASE-v126-r10.md) · [Пакеты IPK/APK](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/tag/v126-r10).
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:00A3E0,45:7C3AED,100:F97316&height=210&section=header&text=OWRT%20Hub&fontSize=42&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=Remote%20LuCI%20%2B%20SSH%20access%20through%20your%20own%20VPS&descAlignY=58&descSize=16" alt="OWRT Hub" width="100%" />
 
@@ -23,7 +22,7 @@
   <img alt="VPS" src="https://img.shields.io/badge/VPS-hub-7C3AED?style=flat-square">
   <img alt="Xray" src="https://img.shields.io/badge/Xray-reverse-F97316?style=flat-square">
   <img alt="Nginx" src="https://img.shields.io/badge/Nginx-HTTPS-22C55E?style=flat-square&logo=nginx&logoColor=white">
-  <img alt="Build" src="https://img.shields.io/badge/Build-v275-A855F7?style=flat-square">
+  <img alt="Build" src="https://img.shields.io/badge/Build-v126--r10-A855F7?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square">
 </p>
 
@@ -192,7 +191,7 @@ owrt-remote status
 
 <h2> Скриншоты интерфейса</h2>
 
-<p><sub>OWRT Hub v125 · Android 0.3.12-v125. Снимки текущих интерфейсов с демонстрационными данными. Нажмите на изображение, чтобы открыть его в полном размере.</sub></p>
+<p><sub>Архив снимков OWRT Hub v125 · Android 0.3.12-v125. Снимки прежних интерфейсов с демонстрационными данными. Нажмите на изображение, чтобы открыть его в полном размере.</sub></p>
 
 <table>
 <tr><td align="center">
@@ -484,7 +483,7 @@ Hub работает внутри на <code>80</code> и <code>8088</code>, а 
 80/tcp    - HTTP-панель и проверка Let's Encrypt
 443/tcp   - HTTPS-панель через nginx
 8088/tcp  - прямой HTTP-порт Hub, можно закрыть позже в firewall провайдера
-8443/tcp  - Xray / reverse endpoint
+8445/tcp  - Xray / reverse endpoint
 ```
 
 <div align="center">
@@ -573,7 +572,7 @@ certbot ставит auto-renew<br>
 ```sh
 sudo systemctl status owrt-remote --no-pager -l
 sudo systemctl status owrt-remote-xray --no-pager -l
-sudo ss -lntp | grep -E ':(80|443|8088|8443|18080|18090|19080|19090)\b'
+sudo ss -lntp | grep -E ':(80|443|8088|8445|18080|18090|19080|19090)\b'
 curl -sS http://127.0.0.1:8088/health
 curl -k https://127.0.0.1/health
 ```
@@ -586,7 +585,7 @@ curl -k https://127.0.0.1/health
 
 <code>owrt-remote</code> active/running<br>
 <code>owrt-remote-xray</code> active/running<br>
-<code>*:80</code>, <code>*:443</code>, <code>*:8088</code>, <code>*:8443</code><br>
+<code>*:80</code>, <code>*:443</code>, <code>*:8088</code>, <code>*:8445</code><br>
 <code>127.0.0.1:18080</code> для LuCI первого роутера<br>
 <code>127.0.0.1:19080</code> для SSH первого роутера
 
@@ -642,7 +641,7 @@ curl -sS http://127.0.0.1:8088/health
 80/tcp
 443/tcp
 8088/tcp
-8443/tcp
+8445/tcp
 ```
 
 </details>
@@ -746,7 +745,7 @@ curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/
 <code>/etc/xray/owrt-remote.json</code><br>
 <code>/var/lib/owrt-remote</code><br>
 nginx-конфиг HTTPS, certbot renewal hook и старые TLS override-файлы<br>
-правила <code>ufw</code> для <code>80/tcp</code>, <code>443/tcp</code>, <code>8088/tcp</code>, <code>8443/tcp</code>
+правила <code>ufw</code> для <code>80/tcp</code>, <code>443/tcp</code>, <code>8088/tcp</code>, <code>8443/tcp</code> и <code>8445/tcp</code>
 
 <br><br>
 

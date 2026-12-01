@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import unittest
 
-import test_host_policy as host_policy
+from tests import test_host_policy as host_policy
 
 SH = host_policy.SH
 
@@ -164,17 +164,17 @@ wan_reconcile_xray
         hotplug = hotplug.replace('/usr/sbin/owrt-remote', 'test_hotplug_agent').replace('/etc/init.d/owrt-remote', 'test_hotplug_restart')
         callbacks = r'''
 sleep() { :; }
-test_hotplug_agent() { printf '%s\n' "$*" >>"$TEST_ROOT/hotplug-calls"; }
+test_hotplug_agent() { printf '%s\n' "$*" >>"$TEST_ROOT/hotplug-calls"; [ "$1" != migration-active ] || [ "${TEST_MIGRATION_ACTIVE:-0}" = 1 ]; }
 test_hotplug_restart() { printf restart >>"$TEST_ROOT/hotplug-calls"; }
 '''
-        for iface, action, expected in (("wwan", "ifup", True), ("modem4g", "ifdown", True), ("lan", "ifup", False)):
-            with self.subTest(iface=iface, action=action):
+        for iface, action, expected, migrating in (("wwan", "ifup", True, "0"), ("modem4g", "ifdown", True, "0"), ("wwan", "ifup", True, "1"), ("lan", "ifup", False, "0")):
+            with self.subTest(iface=iface, action=action, migrating=migrating):
                 calls = self.directory / "hotplug-calls"
                 calls.unlink(missing_ok=True)
-                result = self.run_shell(callbacks + '\n' + hotplug, INTERFACE=iface, ACTION=action, DEVICE="wlan1")
+                result = self.run_shell(callbacks + '\n' + hotplug, INTERFACE=iface, ACTION=action, DEVICE="wlan1", TEST_MIGRATION_ACTIVE=migrating)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 if expected:
-                    self.assertEqual(calls.read_text(), "heartbeat wan-reconnect\n")
+                    self.assertEqual(calls.read_text(), "migration-active\nheartbeat wan-reconnect\n")
                 else:
                     self.assertFalse(calls.exists())
 

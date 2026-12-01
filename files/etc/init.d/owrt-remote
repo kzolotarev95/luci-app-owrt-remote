@@ -54,6 +54,11 @@ stop_xray_processes() {
 
 start_service() {
 	mkdir -p /var/lock /var/run /tmp/owrt-xray
+	# v126 has no transition worker. Retire only the old service instance.
+	if [ -x /etc/init.d/owrt-remote-migration ]; then
+		/etc/init.d/owrt-remote-migration stop >/dev/null 2>&1 || true
+		/etc/init.d/owrt-remote-migration disable >/dev/null 2>&1 || true
+	fi
 
 	if ! config_enabled; then
 		echo "owrt-remote disabled in /etc/config/owrtremote"

@@ -113,6 +113,31 @@ class FleetMigrationTests(unittest.TestCase):
         self.coordinator.tick(self.driver)
         self.assertEqual(self.coordinator.snapshot()['phase'],'trial')
 
+    def test_classified_activation_stage_survives_rollback_without_claiming_commit(self):
+        self.prepare()
+        self.coordinator.tick(self.driver)
+        for row in self.rows:self.assertTrue(self.receipt(row['id'],'armed'))
+        class SafeActivationFailure(OSError):public_activation_error=True
+        def activate(state):raise SafeActivationFailure('Не выполнен этап «ожидание нового процесса Xray».')
+        self.driver.activate_trial=activate
+        self.coordinator.tick(self.driver)
+        state=self.coordinator.snapshot()
+        self.assertEqual(state['phase'],'failed')
+        self.assertIn('ожидание нового процесса Xray',state['error'])
+        self.assertFalse(state['commit_decided'])
+
+    def test_unclassified_activation_exception_never_reaches_public_error(self):
+        self.prepare()
+        self.coordinator.tick(self.driver)
+        for row in self.rows:self.assertTrue(self.receipt(row['id'],'armed'))
+        def activate(state):raise OSError('PRIVATE-UUID-and-password')
+        self.driver.activate_trial=activate
+        self.coordinator.tick(self.driver)
+        state=self.coordinator.snapshot()
+        self.assertEqual(state['phase'],'failed')
+        self.assertNotIn('PRIVATE',state['error'])
+        self.assertFalse(state['commit_decided'])
+
     def decide(self):
         self.trial()
         for row in self.rows: self.assertTrue(self.receipt(row['id'],'trial'))

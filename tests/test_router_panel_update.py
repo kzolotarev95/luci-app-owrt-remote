@@ -134,15 +134,14 @@ remote_download() {
         self.assertEqual(status['revision'], COMMIT)
         self.assert_unchanged()
 
-    def test_active_device_migration_blocks_install_and_rollback_without_changes(self):
+    def test_retired_transition_journal_does_not_block_v126_update(self):
         state=self.root/'etc/owrt-remote/migration/state.json'
         state.parent.mkdir(parents=True)
         state.write_text('{"phase":"armed"}\n')
-        for operation in ('install','rollback'):
-            result,status=self.run_worker(operation)
-            self.assertNotEqual(result.returncode,0)
-            self.assertIn('TLS',status['message'])
-            self.assert_unchanged()
+        result,status=self.run_worker('install')
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(status['status'],'succeeded')
+        self.assertEqual(state.read_text(),'{"phase":"armed"}\n')
 
     def test_install_all_hashes_and_backup_then_explicit_rollback(self):
         result, status = self.run_worker()

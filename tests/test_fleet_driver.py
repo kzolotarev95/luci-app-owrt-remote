@@ -92,7 +92,8 @@ class ServerTransportTests(unittest.TestCase):
         self.write_config()
         self.runner=Runner()
         self.driver=driver_module.ServerTransportDriver(self.app,hub,config=self.config,environment=self.env,
-            binary='/usr/local/bin/xray',run=self.runner,clock=lambda:self.now,ca_file=str(self.ca),process_probe=self.runner.process)
+            binary='/usr/local/bin/xray',run=self.runner,clock=lambda:self.now,ca_file=str(self.ca),process_probe=self.runner.process,
+            port_probe=lambda port:set())
         self.driver.listener=mock.Mock(return_value=True)  # actual socket I/O has separate tests below
 
     def row(self):
@@ -134,6 +135,60 @@ class ServerTransportTests(unittest.TestCase):
         self.assertEqual({c['id'] for c in managed['settings']['clients']},{self.node()['uuid'],self.node()['ssh_uuid']})
         self.prepare()  # same sealed plan is idempotent
         self.assertEqual(self.config.read_bytes(),self.original)
+
+    def test_foreign_listener_blocks_cutover_before_any_file_or_identity_change(self):
+        before=self.row()
+        self.driver.port_probe=lambda port:{self.runner.pid,98765}
+        with self.assertRaisesRegex(driver_module.PortConflictError,'занят другой службой'):
+            self.prepare()
+        self.assertEqual(self.config.read_bytes(),self.original)
+        self.assertEqual(self.env.read_bytes(),self.original_env)
+        self.assertEqual(self.row(),before)
+        self.assertFalse((self.driver.directory/'ready.json').exists())
+        self.assertFalse(self.runner.calls)
+
+    def test_process_readiness_retries_exec_window_and_old_pid_without_weakening_identity(self):
+        previous={'pid':100,'start':'10000'}
+        expected={'pid':101,'start':'10100'}
+        elapsed=[0]
+        def wait(seconds):elapsed[0]+=seconds
+        with mock.patch.object(self.driver,'process_probe',side_effect=[
+                FileNotFoundError('exec pending'),ValueError('arguments not ready'),previous,expected]) as probe:
+            value=self.driver.wait_new_process({'previous_process':previous},timeout=1,
+                clock=lambda:elapsed[0],wait=wait)
+        self.assertEqual(value,expected)
+        self.assertEqual(probe.call_count,4)
+        self.assertGreater(elapsed[0],0)
+
+    def test_process_readiness_has_a_deadline_and_does_not_accept_previous_identity(self):
+        previous={'pid':100,'start':'10000'}
+        elapsed=[0]
+        def wait(seconds):elapsed[0]+=seconds
+        with mock.patch.object(self.driver,'process_probe',return_value=previous):
+            with self.assertRaisesRegex(OSError,'readiness timed out'):
+                self.driver.wait_new_process({'previous_process':previous},timeout=.5,
+                    clock=lambda:elapsed[0],wait=wait)
+        self.assertEqual(elapsed[0],.5)
+
+    def test_activation_failure_records_fixed_stage_and_rolls_back_without_leaking_error(self):
+        self.prepare()
+        with mock.patch.object(self.driver,'restart',side_effect=OSError('PRIVATE-credential-in-command-output')):
+            with self.assertRaises(driver_module.ActivationError) as failure:
+                self.driver.activate_trial(self.plan())
+        self.assertNotIn('PRIVATE',str(failure.exception))
+        record=self.driver.load(self.plan())
+        self.assertEqual(record['activation_failure']['step'],'service_restart')
+        self.assertNotIn('PRIVATE',json.dumps(record))
+        self.driver.rollback_trial(self.plan())
+        self.assertEqual(self.config.read_bytes(),self.original)
+        self.assertEqual(self.env.read_bytes(),self.original_env)
+        self.assertEqual(self.driver.load(self.plan())['activation_failure']['step'],'service_restart')
+
+    def test_listener_wait_retries_transient_process_reads_until_tls_is_verified(self):
+        with mock.patch.object(self.driver,'listener',side_effect=[FileNotFoundError('exec pending'),False,True]) as listener:
+            with mock.patch.object(driver_module.time,'sleep'):
+                self.driver.wait_listener({})
+        self.assertEqual(listener.call_count,3)
 
     def test_untracked_peer_on_shared_listener_blocks_cutover_without_changing_live_profile(self):
         value=json.loads(self.original)
@@ -237,7 +292,9 @@ class ServerTransportTests(unittest.TestCase):
     def servers(self):
         class Http(http.server.BaseHTTPRequestHandler):
             code=200
+            delay=0
             def do_GET(self):
+                time.sleep(self.delay)
                 self.send_response(self.code); self.send_header('Content-Length','0'); self.end_headers()
             def log_message(self,*args): pass
         class Ssh(socketserver.BaseRequestHandler):
@@ -250,6 +307,34 @@ class ServerTransportTests(unittest.TestCase):
         for server in (web,ssh):
             threading.Thread(target=server.serve_forever,daemon=True).start(); self.addCleanup(server.shutdown)
         return web,ssh,Http,Ssh
+
+    def test_reverse_http_can_take_longer_than_two_seconds_without_losing_identity_checks(self):
+        web,ssh,Http,Ssh=self.servers()
+        Http.delay=2.2
+        with self.app.conn() as conn:
+            conn.execute('update routers set entry_port=?,ssh_entry_port=?',
+                         (web.server_port,ssh.server_address[1]))
+        self.write_config();self.activate();self.heartbeat()
+        node=self.node();node['intentional_stop']=False
+        started=time.monotonic()
+        self.assertTrue(self.driver.prove_node({},node,self.now-1))
+        self.assertGreater(time.monotonic()-started,2)
+        self.heartbeat(transport_security='none')
+        self.assertFalse(self.driver.prove_node({},node,self.now-1))
+
+    def test_http_timeout_and_status_have_fixed_public_categories_without_remote_output(self):
+        self.activate();self.heartbeat()
+        node=self.node();node['intentional_stop']=False
+        with mock.patch.object(driver_module.http.client,'HTTPConnection') as client:
+            client.return_value.getresponse.side_effect=TimeoutError('PRIVATE token from socket')
+            self.assertFalse(self.driver.prove_node({},node,self.now-1))
+            self.assertEqual(self.driver.proof_errors[node['id']],'router_http_timeout')
+            self.assertEqual(client.call_args.kwargs['timeout'],8)
+            client.return_value.getresponse.side_effect=None
+            client.return_value.getresponse.return_value.status=503
+            self.assertFalse(self.driver.prove_node({},node,self.now-1))
+            self.assertEqual(self.driver.proof_errors[node['id']],'router_http_status')
+        self.assertNotIn('PRIVATE',json.dumps(self.driver.proof_errors))
 
     def test_fresh_claims_require_actual_tls_http_and_complete_ssh_banner(self):
         web,ssh,Http,Ssh=self.servers()

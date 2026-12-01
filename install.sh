@@ -345,7 +345,7 @@ install_packages() {
 }
 
 ensure_install_dependencies() {
-	local need ca
+	local need ca tool
 	[ "${ROOT%/}" = "" ] || return 0
 	INSTALL_STAGE=dependencies
 	need=''
@@ -354,6 +354,15 @@ ensure_install_dependencies() {
 	command -v openssl >/dev/null 2>&1 || need="$need openssl-util"
 	command -v flock >/dev/null 2>&1 || need="$need flock"
 	command -v timeout >/dev/null 2>&1 || need="$need coreutils-timeout"
+	for tool in stat base64 sha256sum head readlink mktemp; do
+		if ! command -v "$tool" >/dev/null 2>&1; then
+			need="$need coreutils-$tool"
+		elif [ "$tool" = stat ] && ! stat -c '%s %a' / >/dev/null 2>&1; then
+			need="$need coreutils-stat"
+		elif [ "$tool" = base64 ] && ! printf dGVzdA== | base64 -d >/dev/null 2>&1; then
+			need="$need coreutils-base64"
+		fi
+	done
 	if [ ! -s /etc/ssl/cert.pem ] && [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
 		case "$(package_manager)" in apk) ca=ca-certificates ;; *) ca=ca-bundle ;; esac
 		need="$need $ca"
@@ -365,7 +374,12 @@ ensure_install_dependencies() {
 	INSTALL_STAGE=dependencies-check
 	command -v curl >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1 || die 'curl/jsonfilter unavailable after dependency installation'
 	command -v openssl >/dev/null 2>&1 || die 'openssl unavailable: signed updates cannot be verified'
-	command -v flock >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 || die 'flock/timeout unavailable: bounded migration recovery cannot run'
+	command -v flock >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 || die 'flock/timeout unavailable: bounded update operations cannot run'
+	for tool in stat base64 sha256sum head readlink mktemp; do
+		command -v "$tool" >/dev/null 2>&1 || die "file manager dependency unavailable after installation: $tool"
+	done
+	stat -c '%s %a' / >/dev/null 2>&1 || die 'file manager stat format unavailable after installation'
+	printf dGVzdA== | base64 -d >/dev/null 2>&1 || die 'file manager base64 decoder unavailable after installation'
 	curl --version >/dev/null 2>&1 || die 'installed curl cannot run on this firmware'
 	[ -s /etc/ssl/cert.pem ] || [ -s /etc/ssl/certs/ca-certificates.crt ] || die 'trusted CA bundle unavailable after dependency installation'
 }

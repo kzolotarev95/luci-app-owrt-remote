@@ -21,6 +21,23 @@ REQUIRED_FILES=('vps/hub_fleet_migration.py', 'tests/test_fleet_migration.py',
 
 def check(root=ROOT):
     tree = ast.parse((root / 'vps/owrt-remote-hub.py').read_bytes())
+    recipe=(root/'package/luci-app-owrt-remote/Makefile').read_text()
+    import re
+    version=int(re.search(r'^PKG_VERSION:=(\d+)$',recipe,re.M)[1])
+    if version>=126:
+        release=int(re.search(r'^PKG_RELEASE:=(\d+)$',recipe,re.M)[1])
+        sequence=(root/'vps/hub-release-sequence').read_text().strip()
+        if not sequence.isdecimal() or int(sequence)<version*10000+release:
+            raise ValueError('Signed Hub sequence must cover the package revision')
+        source=(root/'vps/owrt-remote-hub.py').read_text(encoding='utf-8')
+        if any(marker in source for marker in ('data-fleet-open','fleetDialog','def cmd_fleet_worker','self.fleet =')):
+            raise ValueError('v126 must not ship the retired transition UI or coordinator')
+        enabled=next((ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign)
+            and any(isinstance(t,ast.Name) and t.id=='HUB_FLEET_MIGRATION_READY' for t in n.targets)),False)
+        if enabled:raise ValueError('v126 must not enable the retired transition worker')
+        if "DEFAULT_VLESS_PORT = int(os.environ.get(\"OWRT_REMOTE_VLESS_PORT\", \"8445\"))" not in source:
+            raise ValueError('v126 requires the TLS endpoint default 8445')
+        return
     revision = next((ast.literal_eval(node.value) for node in tree.body
                      if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name)
                      and target.id == 'HUB_SECURITY_REVISION' for target in node.targets)), 0)

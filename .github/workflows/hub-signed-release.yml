@@ -15,17 +15,15 @@ on:
 permissions:
   contents: read
 jobs:
-  fleet-migration:
-    uses: ./.github/workflows/fleet-migration-check.yml
+  tls-defaults:
+    uses: ./.github/workflows/tls-default-check.yml
   sign:
-    needs: fleet-migration
+    needs: tls-defaults
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch the immutable published v125 compatibility reference
-        run: git fetch --no-tags --depth=1 origin a11ebe4f8a4a2fcf247852fa3a44ed64ecdc310e
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -50,20 +48,15 @@ jobs:
             git worktree add --detach "$source" "$tag"
           fi
           printf 'source=%s\ntag=%s\n' "$source" "$tag" >> "$GITHUB_OUTPUT"
-      - name: Require safe automatic fleet migration before publication
+      - name: Check TLS defaults, updater and preserved device settings
         run: |
           python scripts/check-security-publication.py
-          python -m unittest tests.test_fleet_migration tests.test_fleet_api tests.test_fleet_driver tests.test_fleet_bootstrap tests.test_fleet_worker tests.test_legacy_security_bridge tests.test_legacy_panel_update_flow tests.test_fleet_selection tests.test_fleet_recovery tests.test_fleet_selection_refresh tests.test_hub_update -v
-      - name: Check security policy
-        run: |
           python scripts/embed-security-bridge.py --check
+          python scripts/embed-mobile-api.py --check
           python scripts/router-update-manifest.py --check
-          python -m unittest tests.test_security_revision tests.test_fleet_bootstrap tests.test_bootstrap_cache tests.test_fleet_worker tests.test_migration_heartbeat -v
-      - name: Check owner progress UI and polling in Chromium
-        run: |
-          npm install --prefix "$RUNNER_TEMP/fleet-browser" --no-audit --no-fund playwright@1.62.1
-          "$RUNNER_TEMP/fleet-browser/node_modules/.bin/playwright" install --with-deps chromium
-          OWRT_PLAYWRIGHT_MODULE="$RUNNER_TEMP/fleet-browser/node_modules/playwright" node tests/test_fleet_panel.mjs
+          python scripts/embed-file-manager.py --check
+          python scripts/embed-hub-language.py --check
+          python -m unittest tests.test_file_manager tests.test_hub_language tests.test_router_csv tests.test_reverse_firewall tests.test_v126_tls_default tests.test_xray_port_ownership tests.test_security_revision tests.test_hub_update tests.test_hub_update_components tests.test_mobile_api.MobileApiTests tests.test_mobile_api.MobileUpdateTests -v
       - name: Sign reviewed source
         env:
           HUB_SIGNING_KEY: ${{ secrets.HUB_RELEASE_SIGNING_KEY }}
@@ -73,7 +66,7 @@ jobs:
           key="$RUNNER_TEMP/hub-signing.pem"
           trap 'rm -f "$key"' EXIT
           printf '%s' "$HUB_SIGNING_KEY" > "$key"
-          sequence=$(python -c "import re,pathlib; s=pathlib.Path('package/luci-app-owrt-remote/Makefile').read_text(); print(int(re.search(r'PKG_VERSION:=(\d+)',s)[1])*10000+int(re.search(r'PKG_RELEASE:=(\d+)',s)[1]))")
+          sequence=$(cat '${{ steps.release.outputs.source }}/vps/hub-release-sequence')
           python scripts/sign-hub-release.py --source '${{ steps.release.outputs.source }}' --key "$key" --sequence "$sequence" --output signed-hub
           cmp vps/update-public-key.pem signed-hub/update-public-key.pem
       - uses: actions/upload-artifact@v4

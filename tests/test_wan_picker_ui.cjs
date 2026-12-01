@@ -16,7 +16,7 @@ for (const mobile of [false, true]) {
     addEventListener(name, handler) { handlers[name] = handler; },
   };
   vm.runInNewContext(source.slice(begin, end), {
-    document: {querySelectorAll: () => [picker]},
+    document: {querySelectorAll: () => [picker],getElementById:()=>null},
     window: {matchMedia: () => ({matches: mobile})},
   });
   assert.equal(count.textContent, 1);

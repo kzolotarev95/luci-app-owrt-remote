@@ -91,7 +91,7 @@ wan_device() {
 
 wan_dns_server() {
 	local dns iface
-	dns="$(uci_get wan_dns '')"
+	dns="${OWRT_REMOTE_WAN_DNS:-$(uci_get wan_dns '')}"
 	if [ -z "$dns" ]; then
 		iface="${OWRT_REMOTE_ACTIVE_WAN_INTERFACE:-}"
 		[ -n "$iface" ] || iface="$(wan_select_interface)" || return 1
@@ -421,7 +421,7 @@ wan_prepare_locked() {
 	wan_remove_legacy_firewall || return 1
 	host="$(uci_get vps_host '')"
 	ip="$(wan_resolve_host "$host")" || return 1
-	port="$(safe_num "$(uci_get vps_port 8443)" 8443)"
+	port="$(safe_num "$(uci_get vps_port 8445)" 8445)"
 	[ "$port" -gt 0 ] && [ "$port" -le 65535 ] || return 1
 	printf '%s %s\n' "$ip" "$port" >"$WAN_STATE/endpoints.new.$$"
 	# Include fallback web ports, with curl still verifying HTTPS certificates.
@@ -525,3 +525,108 @@ wan_diagnostics() {
 	ip -4 route show table "$WAN_TABLE"
 	printf 'Remote does not create additional nftables marking rules.\n'
 }
+
+# Bounded, temporary connectivity test. No UCI, routes, firewall, DNS service,
+# working Xray config or persistent cache is changed. The temporary proxy is
+# loopback-only and can connect only to this Hub endpoint.
+wan_probe_memory() { awk '/^MemAvailable:/ {print $2}' /proc/meminfo; }
+
+wan_probe_one() (
+	iface=$1; root=$2; result=$3
+	device=''; reason=interface_unavailable; recommendation=do_not_enable; child=''
+	cleanup_probe() {
+		[ -z "$child" ] || { kill "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; }
+	}
+	trap cleanup_probe EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+	trap 'exit 129' HUP
+	OWRT_REMOTE_ACTIVE_WAN_INTERFACE=$iface
+	WAN_STATE="$root/dns-$iface"
+	device="$(wan_interface_device "$iface")" || device=''
+	if [ -n "$device" ]; then
+		if ! wan_interface_ready "$iface"; then reason=no_default_route
+		else
+			host="${OWRT_REMOTE_PROBE_VPS_HOST:-$(uci_get vps_host '')}"; port="$(safe_num "${OWRT_REMOTE_PROBE_VPS_PORT:-$(uci_get vps_port 8445)}" 0)"
+			sni="$(uci_get tls_server_name "$host")"
+			security="$(uci_get transport_security tls)"
+			if [ "$security" != tls ]; then
+				url="$(uci_get hub_url '')";host="$(wan_url_host "$url")";sni=$host
+				port="$(wan_url_port "$url")" || port=0
+				case "$url" in https://*) ;;*) port=0;;esac
+			fi
+			case "$sni" in ''|*[!a-zA-Z0-9.-]*) port=0;;esac
+			if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then reason=hub_tls_not_configured;recommendation=not_tested
+			else
+				ip="$(wan_resolve_host "$host" 2>"$root/dns-error")" || ip=''
+				if [ -z "$ip" ]; then reason=dns_failed
+				else
+					binary="$(uci_get xray_bin /usr/bin/xray)"
+					available="$(wan_probe_memory)"
+					if [ ! -x "$binary" ]; then reason=xray_missing;recommendation=not_tested
+					elif [ "${available:-0}" -lt 49152 ]; then reason=low_memory;recommendation=not_tested
+					else
+						proxy_port=$((40000 + $$ % 20000));tries=0
+						while [ "$tries" -lt 20 ]; do
+							hex_port="$(printf '%04X' "$proxy_port")"
+							if ! awk -v port=":$hex_port" '$4=="0A" && substr($2,length($2)-4)==port {found=1} END {exit !found}' /proc/net/tcp /proc/net/tcp6 2>/dev/null; then break;fi
+							proxy_port=$((proxy_port+1));tries=$((tries+1))
+						done
+						if [ "$tries" -ge 20 ]; then reason=temporary_port_busy;recommendation=not_tested
+						else
+							case "$ip" in *:*) redirect="[$ip]:$port";;*) redirect="$ip:$port";;esac
+							printf '{"log":{"loglevel":"warning","access":"none","error":""},"inbounds":[{"tag":"wan-check","listen":"127.0.0.1","port":%s,"protocol":"http","settings":{}}],"outbounds":[{"tag":"hub-only","protocol":"freedom","settings":{"redirect":%s,"finalRules":[{"action":"allow","network":"tcp","port":%s}]},"streamSettings":{"sockopt":{"mark":%s,"interface":%s}}}]}\n' \
+								"$proxy_port" "$(json_string "$redirect")" "$port" "$((PODKOP_BYPASS_MARK))" "$(json_string "$device")" >"$root/probe.json"
+							timeout 15 "$binary" run -config "$root/probe.json" >"$root/proxy-error" 2>&1 & child=$!
+							sleep 1
+							if ! kill -0 "$child" 2>/dev/null; then reason=probe_start_failed;recommendation=not_tested
+							else
+								curl -q --noproxy '' --proxy "http://127.0.0.1:$proxy_port" --proxytunnel \
+									--proto '=https' --max-redirs 0 --connect-timeout 4 --max-time 8 --head --silent --show-error \
+									--output /dev/null --write-out '%{time_appconnect} %{ssl_verify_result}\n' \
+									"https://$sni:$port/" >"$root/tls-metrics" 2>"$root/tls-error" && rc=0 || rc=$?
+								if [ "$rc" != 60 ] && awk 'NF==2 && $1+0>0 && $2==0 {ok=1} END{exit !ok}' "$root/tls-metrics"; then
+									reason=tls_verified;recommendation=can_enable
+									[ "$security" = tls ] || recommendation=web_only
+								elif grep -Eqi 'Common Name|does not match|hostname|subject name|certificate.*name' "$root/tls-error"; then reason=tls_wrong_name;recommendation=fix_server
+								elif [ "$rc" = 60 ]; then reason=tls_certificate;recommendation=fix_server
+								elif [ "$rc" = 28 ]; then reason=connection_timeout
+								else reason=connection_failed;fi
+							fi
+						fi
+					fi
+				fi
+			fi
+		fi
+	fi
+	printf '{"interface":%s,"device":%s,"reason":%s,"recommendation":%s}' \
+		"$(json_string "$iface")" "$(json_string "$device")" "$(json_string "$reason")" "$(json_string "$recommendation")" >"$result"
+)
+
+wan_probe_json() (
+	umask 077
+	work="$(mktemp -d "${TMPDIR:-/tmp}/owrt-wan-check.XXXXXX")" || return 1
+	trap 'rm -rf "$work"' EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+	trap 'exit 129' HUP
+	interfaces="$(wan_interfaces)" || { printf '{"ok":false,"error":"Неверный список интерфейсов."}\n';return; }
+	set -- $interfaces
+	if [ "$#" -eq 0 ] || [ "$#" -gt 3 ]; then printf '{"ok":false,"error":"Для проверки выберите от одного до трёх WAN интерфейсов."}\n';return;fi
+	software='';sep=''
+	for name in podkop forkop tachyon; do
+		if [ -e "/etc/init.d/$name" ] || [ -e "/etc/config/$name" ] || [ -x "/usr/bin/$name-core" ]; then
+			software="$software$sep\"$name\"";sep=,
+		fi
+	done
+	count=0
+	for iface in "$@"; do
+		count=$((count+1));mkdir "$work/$count"
+		wan_probe_one "$iface" "$work/$count" "$work/result-$count" 2>"$work/error-$count" || \
+			printf '{"interface":%s,"device":"","reason":"probe_failed","recommendation":"not_tested"}' "$(json_string "$iface")" >"$work/result-$count"
+	done
+	printf '{"ok":true,"changed":false,"software":[%s],"results":[' "$software"
+	index=1;sep=''
+	while [ "$index" -le "$count" ]; do printf '%s' "$sep";cat "$work/result-$index";sep=,;index=$((index+1));done
+	printf ']}\n'
+)

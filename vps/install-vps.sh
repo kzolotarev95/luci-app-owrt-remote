@@ -153,7 +153,7 @@ install_files() {
 	cache_bust="$(date +%s)"
 	$SUDO mkdir -p /opt/owrt-remote/static "$STATE_DIR" /etc/xray
 	$SUDO wget -O /opt/owrt-remote/owrt-remote-hub.py "$RAW_BASE/vps/owrt-remote-hub.py?v=$cache_bust" || die "не удалось загрузить Hub"
-	for component in hub_release.py hub_import.py hub_extensions.py hub_fleet_migration.py hub_fleet_api.py hub_fleet_driver.py hub_fleet_bootstrap.py hub_fleet_entry.py update-public-key.pem log-maintenance.py router-models.json; do
+	for component in hub_release.py hub_import.py hub_extensions.py hub_fleet_migration.py hub_fleet_api.py hub_fleet_driver.py hub_fleet_bootstrap.py update-public-key.pem log-maintenance.py router-models.json; do
 		$SUDO wget -O "/opt/owrt-remote/$component" "$RAW_BASE/vps/$component?v=$cache_bust" || die "не удалось загрузить $component"
 	done
 	install_mobile_api
@@ -196,6 +196,9 @@ install_python_deps_v2() {
 	fi
 	if ! $SUDO /opt/owrt-remote/venv/bin/python -m pip install --upgrade fido2 >/dev/null; then
 		warn "Не смог поставить fido2 для Passkey/WebAuthn. Проверь internet/DNS на VPS."
+	fi
+	if ! $SUDO /opt/owrt-remote/venv/bin/python -m pip install cryptography >/dev/null; then
+		warn "Не смог поставить cryptography для сохранения SSH-паролей Web File Manager."
 	fi
 	if ! $SUDO /opt/owrt-remote/venv/bin/python - <<'PY' >/dev/null 2>&1
 from pywebpush import webpush, WebPushException  # noqa: F401
@@ -249,7 +252,9 @@ open_firewall() {
 		$SUDO ufw allow 80/tcp >/dev/null 2>&1 || true
 		$SUDO ufw allow 443/tcp >/dev/null 2>&1 || true
 		$SUDO ufw allow 8088/tcp >/dev/null 2>&1 || true
-		$SUDO ufw allow 8443/tcp >/dev/null 2>&1 || true
+		# Use the actual Hub listeners. A hardcoded 8443 rule left updated
+		# 8445 clients blocked even though Xray's local TLS test succeeded.
+		$SUDO /opt/owrt-remote/owrt-remote-run.sh reverse-firewall --apply || die "не удалось открыть фактический порт Reverse TLS Hub"
 	fi
 }
 
@@ -334,14 +339,14 @@ print_result() {
 	info ""
 	info "Проверка на VPS:"
 	info "  sudo systemctl status owrt-remote --no-pager -l"
-	info "  sudo ss -lntp | grep -E ':(80|443|8088|8443)'"
+	info "  sudo ss -lntp | grep -E ':(80|443|8088|8445)'"
 	info "  curl -sS http://127.0.0.1:8088/health"
 	if [ "${HTTPS_OK:-0}" = "1" ]; then
 		info "  curl -k https://127.0.0.1/health"
 	fi
 	info ""
 	info "Если снаружи не открывается, открой в firewall VPS-провайдера:"
-	info "  80/tcp, 443/tcp, 8088/tcp, 8443/tcp"
+	info "  80/tcp, 443/tcp, 8088/tcp, 8445/tcp"
 	if [ "${HTTPS_OK:-0}" != "1" ]; then
 		info ""
 		info "Включить HTTPS вручную:"

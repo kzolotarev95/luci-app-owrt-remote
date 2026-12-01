@@ -25,6 +25,21 @@ def digest(path):
 
 def code(value,allowed):return value if value in allowed else 'unknown'
 
+
+def refresh_bridge_checks(fleet,record,base,installed):
+    """Exact gates from Entry.verified; report booleans, never journal secrets."""
+    checks={
+        'migration_bridge_present':bool(record),
+        'migration_bridge_schema_supported':record.get('schema')==1,
+        'migration_bridge_ready':record.get('stage')=='ready',
+        'base_bridge_ready':base.get('stage')=='ready',
+        'bridge_job_ids_match':bool(record.get('job_id')) and record.get('job_id')==base.get('job_id'),
+        'bridge_campaign_matches':bool(record.get('campaign')) and record.get('campaign')==fleet.get('id'),
+        'bridge_revision_matches_state':bool(record.get('target_revision')) and record.get('target_revision')==fleet.get('target_revision'),
+        'bridge_revision_matches_installed':bool(installed) and record.get('target_revision')==installed,
+    }
+    return {'checks':checks,'failed_checks':[name for name,value in checks.items() if not value]}
+
 def failures(job):
     """Classify the first crash, not the repetitive final missing-file crash."""
     started=job.get('started_at',0)
@@ -79,6 +94,7 @@ def main():
         'commit_decided':fleet.get('commit_decided') is True,
         'device_attempts':sum(isinstance(n,dict) and bool(n.get('attempt_started')) for n in nodes.values()),
         'cryptography_system_available':importlib.util.find_spec('cryptography') is not None}
+    result['local_refresh_bridge']=refresh_bridge_checks(fleet,read(STATE/'security-migration/bridge.json'),bridge,digest(source))
     revision=re.search(rb'(?m)^HUB_PACKAGE_RELEASE\s*=\s*([0-9]+)',data)
     result['package_release']=int(revision[1]) if revision else 1
     result['protected_updater']=b'HUB_SECURITY_REVISION = 1' in data

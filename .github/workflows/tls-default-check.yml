@@ -1,0 +1,50 @@
+name: TLS defaults and local update checks
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install cryptography==50.0.2
+      - name: Check TLS defaults and signed local updates
+        run: |
+          python scripts/check-security-publication.py
+          python scripts/router-update-manifest.py --check
+          python scripts/embed-file-manager.py --check
+          python scripts/embed-hub-language.py --check
+          python -m unittest tests.test_file_manager tests.test_hub_language tests.test_router_csv tests.test_reverse_firewall tests.test_v126_tls_default tests.test_v126_router_patch tests.test_v126_hub_install tests.test_router_panel_update tests.test_xray_control_agent tests.test_xray_port_ownership -v
+      - name: Verify real TLS reverse reconnect with old and current Xray
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import hashlib, io, os, pathlib, urllib.request, zipfile
+          pins = {
+              '26.4.13': '0f96f3f8c062529883a84ee7ba2fc58fe39e55db80f5ed588231de7f4180fa7c',
+              '26.6.27': 'b3e5902d06d6282fe53cfa2fc426058b9aeaa429b2c812e20887cd47f26d08bf',
+              '26.11.9': 'b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82',
+          }
+          for version, digest in pins.items():
+              url = f'https://github.com/XTLS/Xray-core/releases/download/v{version}/Xray-linux-64.zip'
+              with urllib.request.urlopen(url, timeout=90) as response:
+                  data = response.read()
+              if hashlib.sha256(data).hexdigest() != digest:
+                  raise SystemExit('Official Xray archive hash differs: ' + version)
+              target = pathlib.Path('.test-output/xray-ci') / version / 'xray'
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(zipfile.ZipFile(io.BytesIO(data)).read('xray'))
+              target.chmod(0o755)
+          PY
+          export OWRT_REVERSE_SERVER="$PWD/.test-output/xray-ci/26.11.9/xray"
+          export OWRT_REVERSE_CLIENTS='[".test-output/xray-ci/26.4.13/xray",".test-output/xray-ci/26.6.27/xray",".test-output/xray-ci/26.11.9/xray"]'
+          python -m unittest tests.test_reverse_tls_lifecycle -v

@@ -18,13 +18,14 @@ jsonfilter() {
     "$TEST_PYTHON" "$TEST_ROOT/jsonfilter.py" "$source" "$expr"
 }
 xray_running() { [ -e "$TEST_ROOT/xray-running" ]; }
-xray_bin_path() { printf '%s/bin' "$TEST_ROOT"; }
+xray_bin_path() { printf '%s/xray-fixture' "$TEST_ROOT"; }
 render_client_config() {
     [ ! -f "$TEST_ROOT/invalid-config" ] || { printf 'Xray rejected configuration\n' >&2; return 23; }
     printf '%s/config.json' "$TEST_ROOT"
 }
 stop_xray() { rm -f "$TEST_ROOT/xray-running"; }
 sleep() { :; }
+vps_host_control_confirm_heartbeat() { return 0; }
 uptime_seconds() { printf '%s' "${NOW:-100}"; }
 timeout() { shift; shift; shift; xray_control_execute "$@"; }
 ubus() {
@@ -51,7 +52,7 @@ class AgentTests(unittest.TestCase):
         self.env.update(OWRT_REMOTE_CONTROL_HELPER=(ROOT / 'files/usr/lib/owrt-remote/control.sh').as_posix(),
                         OWRT_REMOTE_CONTROL_STATE=(self.directory / 'state').as_posix(),
                         OWRT_REMOTE_CONTROL_RUNTIME=(self.directory / 'runtime').as_posix())
-        binary = self.directory / 'bin'
+        binary = self.directory / 'xray-fixture'
         binary.write_text('#!/bin/sh\nexit 0\n')
         binary.chmod(0o755)
         self.directory.joinpath('response').write_text(json.dumps({'ok': True, 'xray_command': {'id': 'a'*32, 'action': action}}))
@@ -255,6 +256,40 @@ xray_control_result_json
         self.assertEqual(json.loads(result.stdout)['status'], 'failed')
         self.assertFalse(self.directory.joinpath('config.json').exists())
         self.assertFalse(self.directory.joinpath('xray-running').exists())
+
+    def test_host_change_rejects_unroutable_ipv6_before_writing_uci(self):
+        self.prepare_host()
+        before = self.directory.joinpath('uci').read_bytes()
+        self.directory.joinpath('response').write_text(json.dumps({'xray_command': {'id': 'a'*32,
+            'action': 'set-host', 'parameters': {'vps_host': '2001:db8::1', 'vps_host_mode': 'manual'}}}))
+        result = self.shell(r'''
+wan_device() { printf pppoe-wan; }
+ip() { return 1; }
+xray_control_dispatch "$TEST_ROOT/response" || exit
+xray_control_worker aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa set-host || exit
+xray_control_result_json
+''')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)['status'], 'failed')
+        self.assertEqual(self.directory.joinpath('uci').read_bytes(), before)
+        self.assertEqual(self.directory.joinpath('config.json').read_text(), 'old-working-json\n')
+
+    def test_host_change_rolls_back_if_process_runs_but_management_path_fails(self):
+        self.prepare_host()
+        result = self.shell(r'''
+touch "$TEST_ROOT/xray-running"
+render_client_config() { printf '%s\n' "$(uci_get vps_host '')" >"$TEST_ROOT/config.json"; }
+vps_host_control_confirm_heartbeat() { return 1; }
+xray_control_dispatch "$TEST_ROOT/response" || exit
+xray_control_worker aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa set-host || exit
+xray_control_result_json
+''')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        value = json.loads(result.stdout)
+        self.assertEqual((value['status'], value['vps_host'], value['xray']), ('failed', 'old.example', 'running'))
+        # Restart renders the restored endpoint; the candidate must not survive.
+        self.assertEqual(self.directory.joinpath('config.json').read_text(), 'old.example\n')
+        self.assertIn('восстановлены', value['message'])
 
     def test_shell_timeout_without_optional_applet_returns_result_and_reaps_child(self):
         helper = (ROOT / 'files/usr/lib/owrt-remote/control.sh').read_text(encoding='utf-8')

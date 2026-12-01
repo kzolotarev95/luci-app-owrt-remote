@@ -456,6 +456,59 @@ class FleetApiTests(base.HubHttpFixture):
             self.app.hub_update.start('a'*64)
         self.assertEqual(self.driver.inventory(),before)
 
+    def test_progress_uses_live_names_and_omits_deleted_and_recreated_cards(self):
+        headers={'Cookie':'owrt_remote_session=session-test'}
+        with self.app.conn() as conn:
+            conn.execute("update routers set custom_name='Новое имя' where id='main'")
+            conn.execute("update routers set deleted_at=999 where id='other'")
+        code,data,_=self.call('/api/security-migration',headers=headers,method='GET')
+        self.assertEqual(code,200,data)
+        self.assertEqual([(node['id'],node['name']) for node in data['nodes']],[('main','Новое имя')])
+        self.assertEqual(data['fleet_total'],1)
+        with self.app.conn() as conn:conn.execute("update routers set vless_uuid='recreated-instance' where id='main'")
+        self.assertEqual(self.call('/api/security-migration',headers=headers,method='GET')[1]['nodes'],[])
+
+    def completed_main(self):
+        with self.app.fleet.transaction() as state:
+            state.update(parallel_enabled=True,selection_required=True,phase='preparing')
+            node=state['nodes']['main'];node.update(phase='confirmed',completed=True)
+            future=(node['uuid'],node['ssh_uuid'])
+            state['nodes']['other'].update(phase='prepared',deferred=False)
+        with self.app.conn() as conn:
+            conn.execute('update routers set vless_uuid=?,ssh_vless_uuid=?,status_json=? where id=?',
+                         (*future,json.dumps({'xray_control':1}),'main'))
+
+    def test_completed_router_restart_is_delivered_by_heartbeat_while_another_waits(self):
+        self.completed_main()
+        headers={'Cookie':'owrt_remote_session=session-test','X-Xray-Control-CSRF':self.app.xray_control_csrf}
+        code,data,_=self.call('/api/router/main/xray-control',{'action':'restart','request_id':'c'*32},headers=headers)
+        self.assertEqual(code,200,data)
+        row=self.row('main')
+        code,data,_=self.call('/api/heartbeat',{'id':'main','xray':'running','xray_control':1,
+            'agent_identity':hub.router_agent_identity(row)},hub.router_agent_token(row,self.app.agent_token))
+        self.assertEqual(code,200,data)
+        self.assertEqual(data['xray_command'],{'id':'c'*32,'action':'restart'})
+        self.assertEqual(data['hub_update'],{})
+        with self.app.fleet.transaction() as state:state['phase']='trial'
+        self.assertEqual(self.call('/api/router/main/xray-control',{'action':'restart','request_id':'d'*32},headers=headers)[0],409)
+
+    def test_pending_host_change_is_not_delivered_to_a_completed_router_during_pause(self):
+        self.completed_main()
+        with self.app.conn() as conn:
+            conn.execute('update routers set status_json=? where id=?',(json.dumps({'xray_control':1,'vps_host_control':1}),'main'))
+            hub.xray_control_enqueue(conn,'main','set-host','c'*32,{'vps_host':'different.example','vps_host_mode':'manual'})
+        row=self.row('main')
+        code,data,_=self.call('/api/heartbeat',{'id':'main','xray':'running','xray_control':1,'vps_host_control':1,
+            'agent_identity':hub.router_agent_identity(row)},hub.router_agent_token(row,self.app.agent_token))
+        self.assertEqual(code,200,data);self.assertIsNone(data['xray_command'])
+
+    def test_unsafe_xray_restart_returns_clear_conflict_without_invoking_service(self):
+        headers={'Cookie':'owrt_remote_session=session-test'}
+        with mock.patch.object(hub,'restart_vps_xray') as restart:
+            code,data,_=self.call('/api/xray/restart',{},headers=headers)
+        self.assertEqual(code,409,data);restart.assert_not_called()
+        self.assertIn('переключаются',data['error'])
+
     def test_http_framing_rejects_chunked_and_extreme_length_without_reading_body(self):
         for header,value,expected in (('Transfer-Encoding','chunked',400),('Content-Length','99999',413),
                                       ('Content-Length','9'*5000,413)):

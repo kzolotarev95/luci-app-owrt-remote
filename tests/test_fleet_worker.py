@@ -155,6 +155,7 @@ class RuntimeHealthTests(http_fixture.HubHttpFixture):
 
     def test_status_from_another_campaign_or_plaintext_cannot_complete_retirement(self):
         driver=driver_module.ServerTransportDriver(self.app,http_fixture.hub)
+        driver.load=mock.Mock(return_value={'legacy':False})
         state={'id':'a'*32,'target_revision':'b'*64}
         value={'ok':True,'migration_id':'a'*32,'revision':'b'*64,
                'security_revision':1,'transport_security':'tls','legacy_retired':True}

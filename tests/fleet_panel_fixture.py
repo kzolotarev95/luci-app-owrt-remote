@@ -35,7 +35,9 @@ def main():
         with app.conn() as conn:
             conn.execute('update routers set last_seen=1')
             current=[dict(row) for row in base.hub.list_router_rows(conn)]
-        return app.fleet.set_selection(ids,confirm,SimpleNamespace(inventory=lambda:current,reachable=lambda row:False))
+        driver=SimpleNamespace(inventory=lambda:current,reachable=lambda row:False,parallel_port=lambda state:8444,
+            planned_profile=lambda row,node:app.fleet_api.profile(row,node,app.fleet_token,'https://hub.example'))
+        return app.fleet.set_selection(ids,confirm,driver)
     app.fleet_set_selection=selection
     fingerprint='SHA256:'+base64.b64encode(hashlib.sha256(base64.b64decode(HOST_KEY.split()[1])).digest()).decode().rstrip('=')
     app.fleet_host_key=lambda ident:{'host_key':HOST_KEY,'fingerprint':fingerprint,'observed':True,'trusted':False}
@@ -81,7 +83,24 @@ def main():
                 if not 0<size<=2048:self.send_json(400,{'ok':False});return
                 data=json.loads(self.rfile.read(size))
                 if path.endswith('/stop'):self.send_json(200,{'ok':True});stop.set();return
-                if set(data)-{'fail_reads','read_delay','phase'}:self.send_json(400,{'ok':False});return
+                if set(data)-{'fail_reads','read_delay','phase','prepared_parallel','completed_count','delete_router'}:self.send_json(400,{'ok':False});return
+                if data.get('prepared_parallel'):
+                    with app.fleet.transaction() as state:
+                        state.update(phase='preparing',parallel_enabled=True,cohort='c'*32,selection_required=True)
+                        for node in state['nodes'].values():node.update(phase='prepared',last_receipt=time.time(),intentional_stop=False)
+                if type(data.get('completed_count')) is int:
+                    identities=[]
+                    with app.fleet.transaction() as state:
+                        for node in list(state['nodes'].values())[:data['completed_count']]:
+                            node.update(phase='confirmed',completed=True,deferred=False,error='')
+                            identities.append((node['uuid'],node['ssh_uuid'],node['id']))
+                    with app.conn() as conn:
+                        conn.executemany('update routers set vless_uuid=?,ssh_vless_uuid=? where id=?',identities)
+                if data.get('delete_router'):
+                    # Fixture models an external delete so progress must filter
+                    # live inventory even before its journal has been reconciled.
+                    with app.conn() as conn:
+                        conn.execute('update routers set deleted_at=? where id=?',(time.time(),data['delete_router']))
                 if 'fail_reads' in data:switches['fail_reads']=bool(data['fail_reads'])
                 if 'read_delay' in data:switches['read_delay']=max(0,min(2,float(data['read_delay'])))
                 if data.get('phase') in {'preparing','trial','retiring','complete','failed'}:

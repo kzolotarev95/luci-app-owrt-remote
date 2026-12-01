@@ -54,11 +54,15 @@ class RouterDeletionTests(HubHttpFixture):
         self.assertEqual(router['vps_host_update'], {})
         self.assertNotIn('tachyon', router)
 
-    def test_delete_erases_instance_data_and_ignores_late_heartbeats(self):
+    def test_delete_erases_instance_data_and_rejects_late_heartbeats(self):
         self.assertTrue(self.delete()['deleted'])
+        def late_heartbeat(_):
+            try:self.beat()
+            except urllib.error.HTTPError as error:return error.code
+            return 200
         with ThreadPoolExecutor(max_workers=4) as pool:
-            responses = list(pool.map(lambda _: self.beat(), range(12)))
-        self.assertTrue(all(result['heartbeat_ignored'] and result['hub_update'] == {} for result in responses))
+            responses = list(pool.map(late_heartbeat,range(12)))
+        self.assertEqual(responses,[401]*12,'Deleted credentials must not authenticate')
         raw, _ = self.request('/api/routers')
         self.assertNotIn('main', [router['id'] for router in json.loads(raw)['routers']])
         with self.app.conn() as conn:

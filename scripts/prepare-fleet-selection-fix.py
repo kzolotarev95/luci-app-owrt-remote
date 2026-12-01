@@ -22,7 +22,7 @@ refresh=importlib.util.module_from_spec(spec);spec.loader.exec_module(refresh)
 with tempfile.TemporaryDirectory(prefix='owrt-selection-sign-') as temp:
     bundle=Path(temp)/'bundle'
     subprocess.run([sys.executable,str(ROOT/'scripts/prepare-fleet-control.py'),'--key',str(args.key),
-        '--output',str(bundle),'--sequence',str(args.sequence)],check=True,timeout=120)
+        '--output',str(bundle),'--sequence',str(args.sequence),'--controls-only'],check=True,timeout=120)
     args.output.mkdir(parents=True)
     for name in refresh.ASSETS:
         source=ROOT/'vps'/name if name=='fleet-selection-refresh.py' else bundle/name

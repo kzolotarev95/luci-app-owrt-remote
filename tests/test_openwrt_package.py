@@ -83,6 +83,8 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(keep.read_text(), "do not delete")
 
     def test_local_ipk_is_native_and_contains_valid_payload_and_dependencies(self):
+        for tool in ('stat','base64','sha256sum','head','readlink','mktemp'):
+            self.assertIn('coreutils-'+tool,p.dependencies())
         package = p.pack_ipk(self.root / "test.ipk")
         result = p.verify_package(package)
         self.assertTrue(result["verified"])

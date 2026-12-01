@@ -22,6 +22,7 @@ def main():
     parser.add_argument('--key',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--sequence',type=int,default=1250005)
+    parser.add_argument('--controls-only',action='store_true',help='Keep the installed signed router payload unchanged')
     args=parser.parse_args();output=args.output.resolve()
     if output.exists():raise ValueError('Control bundle target must be new')
     ci=load('fleet_control_copy',ROOT/'scripts/run-fleet-ci.py')
@@ -38,6 +39,9 @@ def main():
             if name not in {'owrt-remote-hub.py','mobile_api.py','log-maintenance.py','router-models.json','hub_import.py',
                             'hub_fleet_migration.py','hub_fleet_api.py','hub_fleet_driver.py','hub_fleet_bootstrap.py','update-public-key.pem'}:
                 (output/name).write_bytes((ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n'))
+        if args.controls_only:
+            print('LOCAL_SIGNED_FLEET_CONTROL_BUNDLE_READY; installed router payload unchanged')
+            print(str(output));return
         router=output/'router-payload';router.mkdir()
         for name in ('router-update.manifest','router-update.manifest.sig'):shutil.copyfile(ROOT/name,router/name)
         bootstrap=load('fleet_control_payload',ROOT/'vps/hub_fleet_bootstrap.py')

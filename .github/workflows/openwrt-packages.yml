@@ -26,9 +26,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  fleet-migration:
+  tls-defaults:
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
-    uses: ./.github/workflows/fleet-migration-check.yml
+    uses: ./.github/workflows/tls-default-check.yml
   matrix:
     name: Validate source and resolve stable SDKs
     runs-on: ubuntu-24.04
@@ -40,11 +40,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install package check dependencies
         run: python3 -m pip install cryptography==50.0.2
-      - name: Require safe fleet migration for a security release
+      - name: Require TLS defaults for a security release
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
         run: |
           python3 scripts/check-security-publication.py
-          python3 -m unittest tests.test_fleet_migration -v
+          python3 -m unittest tests.test_v126_tls_default -v
       - name: Test package tooling and shell syntax
         run: |
           python3 scripts/router-update-manifest.py --check
@@ -170,7 +170,7 @@ jobs:
 
   publish:
     name: Attach verified packages to GitHub Release
-    needs: [matrix, build, install-test, fleet-migration]
+    needs: [matrix, build, install-test, tls-defaults]
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
     runs-on: ubuntu-24.04
     permissions:

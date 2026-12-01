@@ -538,7 +538,7 @@ def build(args):
         prepare(sdk / "package" / PACKAGE)
         # Use feed revisions from THIS SDK, not today's unrelated feed heads.
         subprocess.run(["./scripts/feeds", "update", "base", "packages", "luci"], cwd=sdk, check=True)
-        subprocess.run(["./scripts/feeds", "install", "luci-base", "rpcd-mod-file", "uhttpd", "jsonfilter", "curl", "ca-bundle", "openssl-util", "flock", "coreutils-timeout", "etherwake"], cwd=sdk, check=True)
+        subprocess.run(["./scripts/feeds", "install", *dependencies()], cwd=sdk, check=True)
         with (sdk / ".config").open("a") as config:
             config.write(f"\nCONFIG_PACKAGE_{PACKAGE}=m\nCONFIG_SIGNED_PACKAGES=n\n")
         subprocess.run(["make", "defconfig"], cwd=sdk, check=True)

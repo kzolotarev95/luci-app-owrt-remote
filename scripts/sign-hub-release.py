@@ -24,7 +24,11 @@ def main():
     parser.add_argument('--source',type=Path,default=ROOT,help='Explicit local source copy for a control candidate')
     args = parser.parse_args()
     source=args.source.resolve()
+    if 'HUB_LANGUAGE_BUNDLE' in (source/'vps/owrt-remote-hub.py').read_text(encoding='utf-8'):
+        subprocess.run([sys.executable,str(source/'scripts/embed-hub-language.py'),'--check'],check=True,timeout=20)
     subprocess.run([sys.executable,str(source/'scripts/embed-security-bridge.py'),'--check'],check=True,timeout=20)
+    if 'HUB_FILE_MANAGER_BUNDLE' in (source/'vps/owrt-remote-hub.py').read_text(encoding='utf-8'):
+        subprocess.run([sys.executable,str(source/'scripts/embed-file-manager.py'),'--check'],check=True,timeout=20)
     if args.generate_key:
         if args.key.exists():
             raise SystemExit('Existing key will not be overwritten')

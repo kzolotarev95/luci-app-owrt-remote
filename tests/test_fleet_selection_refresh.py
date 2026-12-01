@@ -62,6 +62,7 @@ class SelectionRefreshTests(unittest.TestCase):
         state,record=self.worker.entry.verified()
         self.assertEqual(state['nodes'],self.before['nodes'])
         self.assertEqual(state['id'],self.before['id'])
+        self.assertTrue(state['selection_required'])
         self.assertEqual(record['sequence'],1250006)
         self.assertEqual(self.fx.rows(),self.fx.original_rows)
         self.assertEqual(self.fx.xray.read_bytes(),self.fx.original_reverse)
@@ -78,6 +79,90 @@ class SelectionRefreshTests(unittest.TestCase):
         for path,data in originals.items():self.assertEqual(path.read_bytes(),data,str(path))
         self.worker.entry.verified()
         self.assertFalse((self.worker.fleet/'selection-refresh.active').exists())
+
+    def completed_campaign(self):
+        path=self.worker.fleet/'state.json';state=json.loads(path.read_bytes())
+        state.update(phase='complete',commit_decided=True,selection_required=False)
+        for node in state['nodes'].values():node.update(phase='confirmed',completed=True)
+        path.write_text(json.dumps(state))
+        config=json.loads(self.fx.xray.read_bytes())
+        for inbound in config.get('inbounds',[]):
+            if inbound.get('protocol')=='vless':
+                inbound['streamSettings']={'network':'tcp','security':'tls'}
+                inbound['port']=8444
+        self.fx.xray.write_text(json.dumps(config))
+        return state
+
+    def test_completed_tls_campaign_refresh_never_reopens_transition_or_changes_working_port(self):
+        state=self.completed_campaign();config=self.fx.xray.read_bytes()
+        self.worker.install(self.directory)
+        after,_=self.worker.entry.verified()
+        self.assertEqual(after['phase'],'complete')
+        self.assertTrue(after['commit_decided']);self.assertFalse(after['selection_required'])
+        self.assertEqual(after['nodes'],state['nodes'])
+        self.assertEqual(self.fx.xray.read_bytes(),config)
+        self.assertEqual(self.fx.env.read_bytes(),self.environment)
+        self.assertFalse(any('xray' in ' '.join(args) for args in self.calls))
+
+    def test_failed_completed_campaign_refresh_restores_signed_control_files_only(self):
+        self.completed_campaign();originals={p:p.read_bytes() for p in self.worker.paths()}
+        self.worker.entry.health=lambda _:False
+        with self.assertRaises(OSError):self.worker.install(self.directory)
+        for path,data in originals.items():self.assertEqual(path.read_bytes(),data)
+        self.assertEqual(self.worker.entry.verified()[0]['phase'],'complete')
+
+    def later_signed_panel_after_completed_bridge(self):
+        state=self.completed_campaign()
+        code=copy.deepcopy(self.fx.payload);code['owrt-remote-hub.py']+=b'\n# later confirmed signed panel\n'
+        info=copy.deepcopy(self.fx.info);info['sequence']=1250006
+        info['files']={name:{'size':len(data),'sha256':refresh.sha(data)} for name,data in code.items()}
+        raw=json.dumps(info,sort_keys=True).encode();update=self.fx.state/'panel-update'
+        (update/'release.json').write_bytes(raw);(update/'release.sig').write_bytes(self.fx.key.sign(raw))
+        (update/'trusted-release.json').write_text(json.dumps({'sequence':info['sequence'],'manifest_sha256':refresh.sha(raw)}))
+        job=json.loads((update/'job.json').read_bytes())
+        job.update(id='c'*32,status='succeeded',revision=refresh.sha(code['owrt-remote-hub.py']))
+        (update/'job.json').write_text(json.dumps(job))
+        for name,data in code.items():(self.fx.app/name).write_bytes(data)
+        candidate=json.loads((self.directory/'hub-release.json').read_bytes());candidate['sequence']=1250007
+        raw=json.dumps(candidate,sort_keys=True).encode()
+        (self.directory/'hub-release.json').write_bytes(raw);(self.directory/'hub-release.sig').write_bytes(self.fx.key.sign(raw))
+        self.sign_outer()
+        return state,code
+
+    def test_refresh_completed_bridge_after_later_confirmed_signed_panel_update(self):
+        before,code=self.later_signed_panel_after_completed_bridge()
+        with self.assertRaisesRegex(ValueError,'mismatched'):self.worker.entry.verified()
+        config=self.fx.xray.read_bytes();rows=self.fx.rows()
+        result=self.worker.install(self.directory)
+        state,record=self.worker.entry.verified()
+        self.assertEqual((state['phase'],state['commit_decided'],state['selection_required']),('complete',True,False))
+        self.assertEqual(state['nodes'],before['nodes'])
+        self.assertEqual(record['job_id'],'c'*32)
+        self.assertEqual(record['sequence'],1250007)
+        self.assertEqual(self.fx.xray.read_bytes(),config);self.assertEqual(self.fx.env.read_bytes(),self.environment)
+        self.assertEqual(self.fx.rows(),rows)
+        saved=Path(result['backup'])
+        self.assertEqual(json.loads((saved/'code-release.json').read_bytes())['sequence'],1250006)
+        self.assertFalse(any('xray' in ' '.join(args) for args in self.calls))
+
+    def test_failed_refresh_of_later_signed_panel_restores_exact_code_and_historical_journals(self):
+        self.later_signed_panel_after_completed_bridge()
+        previous={path:path.read_bytes() for path in self.worker.paths()}
+        self.worker.entry.health=lambda _:False
+        with self.assertRaises(OSError):self.worker.install(self.directory)
+        for path,data in previous.items():self.assertEqual(path.read_bytes(),data,str(path))
+        state,record=self.worker.current()
+        self.assertEqual(state['phase'],'complete');self.assertEqual(record['sequence'],1250006)
+
+    def test_completed_bridge_exception_rejects_untrusted_code_signatures_and_watermarks(self):
+        self.later_signed_panel_after_completed_bridge()
+        update=self.fx.state/'panel-update'
+        for path in (self.fx.app/'owrt-remote-hub.py',update/'release.sig',update/'trusted-release.json'):
+            original=path.read_bytes()
+            path.write_bytes(original+b'corrupt')
+            with self.assertRaises((ValueError,KeyError)):self.worker.install(self.directory)
+            path.write_bytes(original)
+            self.assertEqual(self.calls,[])
 
     def test_modified_signature_or_asset_is_rejected_before_service_changes(self):
         (self.directory/'hub_fleet_api.py').write_bytes(b'# corrupted')

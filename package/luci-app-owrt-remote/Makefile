@@ -1,8 +1,8 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-owrt-remote
-PKG_VERSION:=125
-PKG_RELEASE:=9
+PKG_VERSION:=126
+PKG_RELEASE:=10
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=kzolotarev95
 PKGARCH:=all
@@ -16,7 +16,7 @@ define Package/luci-app-owrt-remote
   SUBMENU:=3. Applications
   TITLE:=OWRT Hub router agent
   URL:=https://github.com/kzolotarev95/luci-app-owrt-remote
-  DEPENDS:=+luci-base +rpcd-mod-file +uhttpd +jsonfilter +curl +ca-bundle +openssl-util +flock +coreutils-timeout +etherwake
+  DEPENDS:=+luci-base +rpcd-mod-file +uhttpd +jsonfilter +curl +ca-bundle +openssl-util +flock +coreutils-timeout +etherwake +coreutils-stat +coreutils-base64 +coreutils-sha256sum +coreutils-head +coreutils-readlink +coreutils-mktemp
 endef
 
 define Package/luci-app-owrt-remote/description

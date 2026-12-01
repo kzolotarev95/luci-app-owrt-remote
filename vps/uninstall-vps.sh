@@ -72,6 +72,7 @@ main() {
 	remove_ufw_rule 443
 	remove_ufw_rule 8088
 	remove_ufw_rule 8443
+	remove_ufw_rule 8445
 
 	remove_xray_binary
 
@@ -102,7 +103,7 @@ main() {
 		info "  $STATE_DIR"
 	fi
 	info ""
-	info "Порты ufw закрыты: 80/tcp, 443/tcp, 8088/tcp, 8443/tcp"
+	info "Порты ufw закрыты: 80/tcp, 443/tcp, 8088/tcp, 8443/tcp, 8445/tcp"
 	if [ "$REMOVE_XRAY" != "1" ]; then
 		info "Xray binary не удалялся. Чтобы удалить и его: REMOVE_XRAY=1"
 	fi
