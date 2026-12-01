@@ -161,6 +161,30 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def sdk_metadata(base):
+    """The official HTTPS index also publishes the SDK's exact SHA256.
+
+    Use that same-origin digest only if the separate sums endpoint is
+    temporarily unavailable; never accept a missing or conflicting digest.
+    """
+    index = get_text(base)
+    name = sdk_name(index)
+    try:
+        return name, checksum(get_text(base + 'sha256sums'), name)
+    except urllib.error.HTTPError as error:
+        if error.code not in {429, 500, 502, 503, 504}:
+            raise
+    values = []
+    for row in re.findall(r'<tr\b[^>]*>.*?</tr>', index, re.S | re.I):
+        if not re.search(r'<a\b[^>]*href=["\']' + re.escape(name) + r'["\']', row, re.I):
+            continue
+        values.extend(re.findall(r'<td\b[^>]*class=["\']sh["\'][^>]*>\s*([a-fA-F0-9]{64})\s*</td>', row, re.I))
+    if len(set(value.lower() for value in values)) != 1:
+        raise ValueError('missing or ambiguous SDK SHA256 in official index: ' + name)
+    print('Using SHA256 from the same official SDK index: ' + name, flush=True)
+    return name, values[0].lower()
+
+
 def download(url, path, expected):
     path = Path(path)
     if path.is_file() and sha256(path) == expected:
@@ -519,8 +543,7 @@ def build(args):
         raise ValueError("noarch script-only build cannot contain ELF binaries")
     series = ".".join(args.release.split(".")[:2])
     base = DOWNLOADS + f"{args.release}/targets/{args.target}/{args.subtarget}/"
-    name = sdk_name(get_text(base))
-    expected = checksum(get_text(base + "sha256sums"), name)
+    name, expected = sdk_metadata(base)
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="owrt-package-") as folder:

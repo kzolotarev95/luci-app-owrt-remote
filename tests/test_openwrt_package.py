@@ -56,6 +56,24 @@ class PackageTests(unittest.TestCase):
             with self.assertRaises(p.urllib.error.HTTPError):p.get_text(url)
         self.assertEqual(request.call_count,1);wait.assert_not_called()
 
+    def test_unavailable_sums_uses_exact_official_index_sdk_digest(self):
+        base='https://downloads.openwrt.org/releases/23.05.6/targets/mvebu/cortexa53/'
+        name='openwrt-sdk-23.05.6-mvebu-cortexa53_gcc-12.3.0_musl.Linux-x86_64.tar.xz'
+        digest='a'*64
+        index=f'<tr><td><a href="{name}">{name}</a></td><td class="sh">{digest}</td></tr>'
+        error=p.urllib.error.HTTPError(base+'sha256sums',503,'Backend unavailable',{},None)
+        with mock.patch.object(p,'get_text',side_effect=[index,error]):
+            self.assertEqual(p.sdk_metadata(base),(name,digest))
+        with mock.patch.object(p,'get_text',side_effect=[index+index.replace(digest,'b'*64),error]):
+            with self.assertRaisesRegex(ValueError,'ambiguous'):p.sdk_metadata(base)
+        with mock.patch.object(p,'get_text',side_effect=[index.replace(digest,'-'),error]):
+            with self.assertRaisesRegex(ValueError,'missing'):p.sdk_metadata(base)
+
+    def test_bad_checksum_file_does_not_fall_back_to_index(self):
+        index='<a href="openwrt-sdk-test.Linux-x86_64.tar.xz">SDK</a>'
+        with mock.patch.object(p,'get_text',side_effect=[index,'invalid checksum file']):
+            with self.assertRaises(ValueError):p.sdk_metadata('https://downloads.openwrt.org/releases/')
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="owrt-package-tests-")
         self.addCleanup(self.temp.cleanup)

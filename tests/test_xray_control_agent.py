@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-import test_host_policy as base
+from tests import test_host_policy as base
 
 ROOT = base.ROOT
 BUSYBOX = ROOT / '.test-output/busybox/busybox64.exe'
