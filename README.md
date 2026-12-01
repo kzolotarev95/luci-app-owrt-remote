@@ -1,12 +1,5 @@
 <div align="center">
 
-> **v126 — TLS по умолчанию:** новые подключения используют TLS и порт 8445.
-> Переходный экран «Защита роутеров» удалён. Действующие TLS-профили,
-> индивидуальные ключи, имена и настройки сохраняются.
-> **Web File Manager:** файлы и папки роутеров, загрузка, скачивание и редактор конфигов.
-> Русский, English и العربية; компактный импорт и экспорт CSV.
-> [Что изменилось и как обновиться](docs/RELEASE-v126-r10.md) · [Пакеты IPK/APK](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/tag/v126-r10).
-
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:00A3E0,45:7C3AED,100:F97316&height=210&section=header&text=OWRT%20Hub&fontSize=42&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=Remote%20LuCI%20%2B%20SSH%20access%20through%20your%20own%20VPS&descAlignY=58&descSize=16" alt="OWRT Hub" width="100%" />
 
 <p>
