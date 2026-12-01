@@ -131,10 +131,12 @@ web terminal
 
 ```text
 login:    admin
-password: admin
+password: <случайный пароль из вывода установщика>
 ```
 
-Пароль лучше поменять сразу после первого входа.
+Пароль создаётся автоматически и показывается в конце установки. По умолчанию
+это 24 случайных символа; минимальная допустимая длина — 12 символов.
+Сохраните выданный пароль для входа в Hub.
 
 <h3> VPS: поставить Hub, Xray, firewall и HTTPS одной командой</h3>
 
@@ -171,7 +173,7 @@ owrt-remote status
 
 ### Android-приложение OWRT Hub
 
-[Скачать Android APK 0.3.14-v125](https://github.com/kzolotarev95/luci-app-owrt-remote/raw/refs/heads/main/android/apk/OWRT-Hub-Android-0.3.14-v125.apk)
+[Скачать Android APK 0.3.15-v126](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v126-r10/OWRT-Hub-Android-0.3.15-v126.apk)
 
 <h2> Схема работы</h2>
 
