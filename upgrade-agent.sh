@@ -51,11 +51,11 @@ die() { log "ERROR: $1"; exit 1; }
 
 cleanup() {
     # Remove any half-written staging files so a partial install never survives.
-    if [ -f "$WORK/inventory" ]; then
-        while read -r _ _ path; do
+    if [ -f "$WORK/rollback-armed" ]; then
+        while IFS= read -r path; do
             [ -n "$path" ] || continue
             rm -f "$ROOT/$path.new"
-        done <"$WORK/inventory"
+        done <"$BACKUP/paths"
     fi
     # Restore the snapshot only if a rollback was armed and the snapshot completed.
     if [ -f "$WORK/rollback-armed" ] && [ -f "$BACKUP/complete" ]; then
@@ -81,7 +81,9 @@ cleanup() {
     fi
     rm -rf "$WORK"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 command -v openssl >/dev/null 2>&1 || die 'openssl-util is required to verify the update signature.'
 command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 || die 'curl or wget is required.'
@@ -94,16 +96,22 @@ fetch() { # url -> stdout
     fi
 }
 
-# Local installed version guard: refuse to migrate a non-v125 install.
+# Local installed version guard: this script migrates ONLY the early v125
+# 16-path updater (panel-version `125 1`, `125 2` or `125 3`). v125-r9 and
+# newer already verify signatures and follow the standard panel flow.
 if [ -s "$ROOT/usr/share/owrt-remote/panel-version" ]; then
     read -r iv ir <"$ROOT/usr/share/owrt-remote/panel-version"
     case "$iv" in ''|*[!0-9]*) iv=0 ;; esac
+    case "$ir" in ''|*[!0-9]*) ir=0 ;; esac
 else
-    iv=0
+    iv=0; ir=0
 fi
 if [ "$iv" -ge 126 ]; then
     log "Installed version is v$iv (>= 126): the signed updater is already present; nothing to do."
     rm -rf "$WORK"; exit 0
+fi
+if [ "$iv" -ne 125 ] || { [ "$ir" -ne 1 ] && [ "$ir" -ne 2 ] && [ "$ir" -ne 3 ]; }; then
+    die "Unsupported installed version v$iv-r$ir: migration applies only to v125-r1/r2/r3."
 fi
 
 log "Fetching signed manifest from pinned commit $PIN …"
@@ -147,25 +155,28 @@ while read -r digest mode path; do
 done <"$WORK/inventory"
 log 'All file hashes verified.'
 
-# --- Snapshot the current 16 files before replacement ----------------------
-mkdir -p "$BACKUP"
-: >"$BACKUP/paths"
-for path in usr/sbin/owrt-remote usr/lib/owrt-remote/wan.sh usr/lib/owrt-remote/control.sh \
-            usr/lib/owrt-remote/tachyon.sh usr/lib/owrt-remote/retire-logs.sh \
-            usr/lib/owrt-remote/panel-update.sh usr/lib/owrt-remote/panel-download.sh \
-            etc/init.d/owrt-remote etc/hotplug.d/iface/99-owrt-remote www/cgi-bin/owrt-remote \
-            www/luci-static/resources/owrt_remote_effects.js www/luci-static/resources/owrt_remote_update.js \
-            www/luci-static/resources/view/owrt_remote.js usr/share/luci/menu.d/luci-app-owrt-remote.json \
-            usr/share/rpcd/acl.d/luci-app-owrt-remote.json usr/share/owrt-remote/panel-version; do
-    printf '%s\n' "$path" >>"$BACKUP/paths"
+# --- Snapshot every destination, including files absent before migration ---
+mkdir -p "$ROOT/etc/owrt-remote"
+mkdir "$BACKUP" || die "Backup already exists or could not be created: $BACKUP"
+KEY_PATH=etc/owrt-remote/panel-update-public-key.pem
+{ awk '{print $3}' "$WORK/inventory"; printf '%s\n' "$KEY_PATH"; } >"$BACKUP/paths"
+while IFS= read -r path; do
     mkdir -p "$BACKUP/$(dirname "$path")"
-    if [ -f "$ROOT/$path" ] && [ ! -L "$ROOT/$path" ]; then
+    if [ -L "$ROOT/$path" ] || { [ -e "$ROOT/$path" ] && [ ! -f "$ROOT/$path" ]; }; then
+        die "Unsupported existing destination: $path"
+    fi
+    if [ -f "$ROOT/$path" ]; then
         cp -p "$ROOT/$path" "$BACKUP/$path"
     else
         : >"$BACKUP/$path.missing"
     fi
-done
-( cd "$BACKUP" && while IFS= read -r p; do [ -f "$p" ] || continue; sha256sum "$p"; done <paths ) >"$BACKUP/SHA256SUMS"
+done <"$BACKUP/paths"
+( cd "$BACKUP" && {
+    sha256sum paths
+    while IFS= read -r p; do
+        if [ -f "$p" ]; then sha256sum "$p"; else sha256sum "$p.missing"; fi
+    done <paths
+} ) >"$BACKUP/SHA256SUMS"
 : >"$BACKUP/complete"
 # Arm rollback only after the snapshot is durable: from here any failure, even
 # mid-replacement, restores the previous files (or aborts on a damaged snapshot).
@@ -173,14 +184,16 @@ done
 
 # --- Install the release key and all files ---------------------------------
 log 'Installing the release key and files…'
-mkdir -p "$ROOT/etc/owrt-remote"
-printf '%s\n' "$RELEASE_KEY" >"$ROOT/etc/owrt-remote/panel-update-public-key.pem"
-chmod 0644 "$ROOT/etc/owrt-remote/panel-update-public-key.pem"
+chmod 0644 "$WORK/key.pem"
+rm -f "$ROOT/$KEY_PATH.new"
+cp "$WORK/key.pem" "$ROOT/$KEY_PATH.new"
 while read -r digest mode path; do
     mkdir -p "$ROOT/$(dirname "$path")"
+    rm -f "$ROOT/$path.new"
     cp "$WORK/files/$path" "$ROOT/$path.new"
     chmod "$mode" "$ROOT/$path.new"
 done <"$WORK/inventory"
+mv -f "$ROOT/$KEY_PATH.new" "$ROOT/$KEY_PATH"
 while read -r digest mode path; do
     mv -f "$ROOT/$path.new" "$ROOT/$path"
 done <"$WORK/inventory"

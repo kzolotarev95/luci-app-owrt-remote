@@ -64,9 +64,19 @@ class RollbackTests(unittest.TestCase):
         # The snapshot is taken from the ORIGINAL content. A corrupted backup
         # keeps the SHA256SUMS entry of the original, so `sha256sum -c` fails.
         (backup / path).write_bytes(b'# CORRUPTED backup\n' if corrupt else original)
-        (backup / 'paths').write_bytes((path + '\n').encode('ascii'))
+        added = 'etc/owrt-remote/panel-update-public-key.pem'
+        (root / added).parent.mkdir(parents=True)
+        (root / added).write_bytes(b'new release key\n')
+        (backup / added).parent.mkdir(parents=True)
+        (backup / (added + '.missing')).write_bytes(b'')
+        paths = (path + '\n' + added + '\n').encode('ascii')
+        (backup / 'paths').write_bytes(paths)
         (backup / 'complete').write_bytes(b'')
-        (backup / 'SHA256SUMS').write_bytes((hashlib.sha256(original).hexdigest() + '  ' + path + '\n').encode('ascii'))
+        entries = [('paths', paths), (path, original), (added + '.missing', b'')]
+        (backup / 'SHA256SUMS').write_text(
+            ''.join(f'{hashlib.sha256(data).hexdigest()}  {name}\n' for name, data in entries),
+            encoding='ascii', newline='\n',
+        )
         (work / 'inventory').write_bytes(('x' * 64 + ' 0755 ' + path + '\n').encode('ascii'))
         (work / 'rollback-armed').write_bytes(b'')
         harness = (
@@ -88,6 +98,7 @@ class RollbackTests(unittest.TestCase):
         try:
             self.assertIn('rollback ABORTED', result.stderr)
             self.assertEqual((root / 'usr/sbin/owrt-remote').read_bytes(), b'# newly installed file\n')
+            self.assertTrue((root / 'etc/owrt-remote/panel-update-public-key.pem').exists())
             self.assertTrue((backup / 'rollback-failed.log').exists())
             self.assertIn('FAILED', (backup / 'rollback-failed.log').read_text())
         finally:
@@ -98,6 +109,7 @@ class RollbackTests(unittest.TestCase):
         try:
             self.assertIn('Previous files restored', result.stderr)
             self.assertEqual((root / 'usr/sbin/owrt-remote').read_bytes(), b'# original v125 file\n')
+            self.assertFalse((root / 'etc/owrt-remote/panel-update-public-key.pem').exists())
             self.assertFalse((backup / 'rollback-failed.log').exists())
         finally:
             temp.cleanup()
