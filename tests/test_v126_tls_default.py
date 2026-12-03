@@ -16,7 +16,7 @@ class V126HttpTests(base.HubHttpFixture):
     def test_dashboard_has_v126_and_no_transition_controls_or_polling(self):
         raw,_=self.request('/')
         body=raw.decode()
-        self.assertIn('v126',body)
+        self.assertIn('v130',body)
         for old in ('Защита роутеров','Защита удалённых роутеров','data-fleet-open','fleetDialog','/api/security-migration'):
             self.assertNotIn(old,body)
 
@@ -66,11 +66,11 @@ class TLSDefaultsTests(unittest.TestCase):
             with self.assertRaises(ValueError):hub.client_transport_settings('hub.example','none')
 
     def test_current_versions_are_synchronized(self):
-        self.assertEqual((ROOT/'files/usr/share/owrt-remote/panel-version').read_text().strip(),'126 10')
-        self.assertIn('PKG_VERSION:=126',(ROOT/'package/luci-app-owrt-remote/Makefile').read_text())
-        self.assertIn('PKG_RELEASE:=10',(ROOT/'package/luci-app-owrt-remote/Makefile').read_text())
-        self.assertEqual(hub.HUB_LOADED_VERSION,'v126')
-        self.assertEqual(hub.HUB_PACKAGE_RELEASE,10)
+        self.assertEqual((ROOT/'files/usr/share/owrt-remote/panel-version').read_text().strip(),'130 1')
+        self.assertIn('PKG_VERSION:=130',(ROOT/'package/luci-app-owrt-remote/Makefile').read_text())
+        self.assertIn('PKG_RELEASE:=1',(ROOT/'package/luci-app-owrt-remote/Makefile').read_text())
+        self.assertEqual(hub.HUB_LOADED_VERSION,'v130')
+        self.assertEqual(hub.HUB_PACKAGE_RELEASE,1)
 
 
 if __name__=='__main__':unittest.main()
