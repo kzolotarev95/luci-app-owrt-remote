@@ -96,23 +96,25 @@ fetch() { # url -> stdout
     fi
 }
 
-# Local installed version guard: this script migrates ONLY the early v125
-# 16-path updater (panel-version `125 1`, `125 2` or `125 3`). v125-r9 and
-# newer already verify signatures and follow the standard panel flow.
+# Local installed version guard: this one-time migration applies ONLY to the
+# early v125 16-path updater (panel-version `125 1`, `125 2`, `125 3`). Every
+# other version — v125-r9 and >=126 (already on the signed flow), or anything
+# unknown — is left unchanged and the script exits before any download.
 if [ -s "$ROOT/usr/share/owrt-remote/panel-version" ]; then
     read -r iv ir <"$ROOT/usr/share/owrt-remote/panel-version"
-    case "$iv" in ''|*[!0-9]*) iv=0 ;; esac
-    case "$ir" in ''|*[!0-9]*) ir=0 ;; esac
 else
     iv=0; ir=0
 fi
-if [ "$iv" -ge 126 ]; then
-    log "Installed version is v$iv (>= 126): the signed updater is already present; nothing to do."
-    rm -rf "$WORK"; exit 0
-fi
-if [ "$iv" -ne 125 ] || { [ "$ir" -ne 1 ] && [ "$ir" -ne 2 ] && [ "$ir" -ne 3 ]; }; then
-    die "Unsupported installed version v$iv-r$ir: migration applies only to v125-r1/r2/r3."
-fi
+case "$iv" in ''|*[!0-9]*) iv=0 ;; esac
+case "$ir" in ''|*[!0-9]*) ir=0 ;; esac
+case "$iv:$ir" in
+    125:1|125:2|125:3)
+        ;; # the only versions this migration is allowed to change
+    *)
+        log "Installed version v$iv-r$ir is not the early v125 set (125 1/2/3); leaving the router unchanged."
+        rm -rf "$WORK"; exit 0
+        ;;
+esac
 
 log "Fetching signed manifest from pinned commit $PIN …"
 fetch "$RAW/router-update.manifest" >"$WORK/manifest" || die 'Could not fetch router-update.manifest.'

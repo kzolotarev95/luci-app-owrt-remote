@@ -45,7 +45,7 @@ def _extract_function(source, name):
 
 @unittest.skipUnless(SH, 'POSIX shell required')
 class RollbackTests(unittest.TestCase):
-    def run_cleanup(self, corrupt=False):
+    def run_cleanup(self, corrupt=False, key_preexisting=False):
         """Return (result, tempdir, root, backup); the caller owns cleanup."""
         source = (ROOT / 'upgrade-agent.sh').read_text(encoding='utf-8').replace('\r\n', '\n')
         log = _extract_function(source, 'log')
@@ -60,19 +60,26 @@ class RollbackTests(unittest.TestCase):
         path = 'usr/sbin/owrt-remote'
         original = b'# original v125 file\n'
         installed = b'# newly installed file\n'
+        old_key = b'# old release key v125\n'
+        new_key = b'new release key\n'
         (root / path).write_bytes(installed)
         # The snapshot is taken from the ORIGINAL content. A corrupted backup
         # keeps the SHA256SUMS entry of the original, so `sha256sum -c` fails.
         (backup / path).write_bytes(b'# CORRUPTED backup\n' if corrupt else original)
         added = 'etc/owrt-remote/panel-update-public-key.pem'
         (root / added).parent.mkdir(parents=True)
-        (root / added).write_bytes(b'new release key\n')
+        (root / added).write_bytes(new_key)
         (backup / added).parent.mkdir(parents=True)
-        (backup / (added + '.missing')).write_bytes(b'')
+        if key_preexisting:
+            (backup / added).write_bytes(old_key)
+            key_entry = (added, old_key)
+        else:
+            (backup / (added + '.missing')).write_bytes(b'')
+            key_entry = (added + '.missing', b'')
         paths = (path + '\n' + added + '\n').encode('ascii')
         (backup / 'paths').write_bytes(paths)
         (backup / 'complete').write_bytes(b'')
-        entries = [('paths', paths), (path, original), (added + '.missing', b'')]
+        entries = [('paths', paths), (path, original), key_entry]
         (backup / 'SHA256SUMS').write_text(
             ''.join(f'{hashlib.sha256(data).hexdigest()}  {name}\n' for name, data in entries),
             encoding='ascii', newline='\n',
@@ -110,6 +117,16 @@ class RollbackTests(unittest.TestCase):
             self.assertIn('Previous files restored', result.stderr)
             self.assertEqual((root / 'usr/sbin/owrt-remote').read_bytes(), b'# original v125 file\n')
             self.assertFalse((root / 'etc/owrt-remote/panel-update-public-key.pem').exists())
+            self.assertFalse((backup / 'rollback-failed.log').exists())
+        finally:
+            temp.cleanup()
+
+    def test_preexisting_key_is_restored(self):
+        result, temp, root, backup = self.run_cleanup(key_preexisting=True)
+        try:
+            self.assertIn('Previous files restored', result.stderr)
+            self.assertEqual((root / 'usr/sbin/owrt-remote').read_bytes(), b'# original v125 file\n')
+            self.assertEqual((root / 'etc/owrt-remote/panel-update-public-key.pem').read_bytes(), b'# old release key v125\n')
             self.assertFalse((backup / 'rollback-failed.log').exists())
         finally:
             temp.cleanup()
