@@ -4,9 +4,11 @@ PKG_NAME:=luci-app-owrt-remote
 PKG_VERSION:=126
 PKG_RELEASE:=10
 # One-off transition release re-embeds the v125 compatibility adapter so the
-# published v125 updater can bridge to the new core. Remove this marker for
-# normal releases (v126 and every release after the transition).
-OWRT_LEGACY_BRIDGE:=1
+# published v125 updater can bridge to the new core. It is opt-in: enable it
+# only when preparing that specific artifact by setting OWRT_LEGACY_BRIDGE=1
+# in the build environment (or the dedicated workflow input). Normal releases
+# (v126 and every release after the transition) leave it unset and must not
+# embed the adapter.
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=kzolotarev95
 PKGARCH:=all

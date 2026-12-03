@@ -65,6 +65,11 @@ class BridgeTests(unittest.TestCase):
         self.payload={name:(ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n') for name in bridge.FILES}
         self.payload['owrt-remote-hub.py']=self.payload['owrt-remote-hub.py'].replace(
             b'HUB_FLEET_MIGRATION_READY = False',b'HUB_FLEET_MIGRATION_READY = True',1)
+        # The transition adapter is generated, not committed, in normal builds.
+        # Build the one-off candidate bundle in memory from the committed source.
+        _,block=generator.generated()
+        self.payload['owrt-remote-hub.py']=self.payload['owrt-remote-hub.py'].replace(
+            b'APP_NAME = "OWRT Hub"',block.encode('utf-8')+b'\n\nAPP_NAME = "OWRT Hub"',1)
         self.helpers={name:(ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n') for name in generator.HELPERS}
         self.pins={name:bridge.sha(data) for name,data in self.helpers.items()}
         self.resign()

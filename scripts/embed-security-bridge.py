@@ -8,6 +8,7 @@ import argparse
 import ast
 import base64
 import hashlib
+import os
 from pathlib import Path
 import re
 import zlib
@@ -37,7 +38,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__); parser.add_argument('--check',action='store_true')
     args=parser.parse_args()
     recipe=(ROOT/'package/luci-app-owrt-remote/Makefile').read_text()
-    transition=re.search(r'^OWRT_LEGACY_BRIDGE\s*:?=\s*(1|yes|true)\s*$',recipe,re.M) is not None
+    opt_in=os.environ.get('OWRT_LEGACY_BRIDGE','').strip().lower() in ('1','yes','true')
+    transition=opt_in or re.search(r'^OWRT_LEGACY_BRIDGE\s*:?=\s*(1|yes|true)\s*$',recipe,re.M) is not None
     if not transition:
         core=ROOT/'vps/owrt-remote-hub.py';before=core.read_text(encoding='utf-8')
         after=re.sub(re.escape(BEGIN)+r'\n.*?'+re.escape(END)+r'\n*','',before,flags=re.S)

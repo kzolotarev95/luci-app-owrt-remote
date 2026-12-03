@@ -130,6 +130,9 @@ def main():
     parser.add_argument('--report-dir',type=Path,default=ROOT/'.test-output/fleet-ci-results')
     parser.add_argument('--prepare-only',action='store_true')
     args=parser.parse_args()
+    # The fleet migration scenario always exercises the published v125 updater
+    # through the one-off compatibility bridge; opt in to its generation here.
+    os.environ['OWRT_LEGACY_BRIDGE']='1'
     (ROOT/'.test-output').mkdir(exist_ok=True)
     cache=args.cache.resolve();report=args.report_dir.resolve()/args.scenario
     report.mkdir(parents=True,exist_ok=True)

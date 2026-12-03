@@ -84,6 +84,7 @@ def main():
                 for name in ('hub_legacy_bridge.py','owrt-remote-run.sh','owrt-remote-fleet.service'):
                     add('vps/'+name,vps_bytes(name))
                 add('scripts/embed-security-bridge.py',(ROOT/'scripts/embed-security-bridge.py').read_bytes().replace(b'\r\n',b'\n'))
+                add('package/luci-app-owrt-remote/Makefile',(ROOT/'package/luci-app-owrt-remote/Makefile').read_bytes().replace(b'\r\n',b'\n'))
                 for name in ('test_legacy_security_bridge.py','test_legacy_panel_update_flow.py'):
                     add('tests/'+name,(ROOT/'tests'/name).read_bytes().replace(b'\r\n',b'\n'))
                 environment=dict(os.environ); environment['GIT_CONFIG_COUNT']='0'
@@ -202,6 +203,7 @@ def main():
                     print((result.stdout+result.stderr).decode('utf-8','replace')[-2200:],flush=True)
                     (output/'bootstrap-result.txt').write_text('UBUNTU_BOOTSTRAP_SSH_PASSWORD_AND_HOSTKEY_OK\n',encoding='utf-8')
                 if args.bridge_only:
+                    remote('cd '+stage+' && OWRT_LEGACY_BRIDGE=1 python3 scripts/embed-security-bridge.py',timeout=60)
                     print('Checking the published v125 worker, adapter, signatures and safe rollback on Linux…',flush=True)
                     names=('test_published_worker_success_waits_for_final_old_job_receipt',
                            'test_published_worker_failure_restores_legacy_hub_without_switching_a_router',
