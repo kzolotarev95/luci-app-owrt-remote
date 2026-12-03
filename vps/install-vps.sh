@@ -8,8 +8,16 @@ XRAY_INSTALL_SCRIPT_URL="${XRAY_INSTALL_SCRIPT_URL:-https://github.com/XTLS/Xray
 STATE_DIR="${OWRT_REMOTE_STATE_DIR:-/var/lib/owrt-remote}"
 HUB_LOGIN="${HUB_LOGIN:-admin}"
 HUB_PASSWORD="${HUB_PASSWORD:-}"
-RESET_LOGIN="${RESET_LOGIN:-1}"
+# 0 (по умолчанию): при обслуживании существующей установки сохранить
+#    учётные данные панели.
+# 1: принудительно сбросить логин/пароль (пароль берётся из HUB_PASSWORD
+#    или генерируется заново).
+RESET_LOGIN="${RESET_LOGIN:-0}"
 AUTO_HTTPS="${AUTO_HTTPS:-1}"
+HUB_RUN="${HUB_RUN:-/opt/owrt-remote/owrt-remote-run.sh}"
+# Маркер установленного Hub. Переопределяется в тестах, чтобы не трогать
+# реальный /opt/owrt-remote на хосте.
+HUB_INSTALL_MARKER="${HUB_INSTALL_MARKER:-/opt/owrt-remote/owrt-remote-hub.py}"
 
 if [ "$(id -u)" -eq 0 ]; then
 	SUDO=""
@@ -28,6 +36,20 @@ warn() {
 die() {
 	printf 'ERROR: %s\n' "$*" >&2
 	exit 1
+}
+
+# Генерирует случайный пароль (>= 12 символов, требование сервера Hub).
+# Никогда не выводится на экран; записывается только в root-only файл.
+generate_password() {
+	p=""
+	if command -v openssl >/dev/null 2>&1; then
+		p="$(openssl rand -base64 24 2>/dev/null | tr -d '/+=' | cut -c1-24)"
+	fi
+	if [ -z "$p" ]; then
+		p="$(tr -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c 24)"
+	fi
+	[ -n "$p" ] || die "не удалось сгенерировать пароль"
+	printf '%s\n' "$p"
 }
 
 apt_get() {
@@ -152,6 +174,7 @@ PY
 install_files() {
 	cache_bust="$(date +%s)"
 	$SUDO mkdir -p /opt/owrt-remote/static "$STATE_DIR" /etc/xray
+	$SUDO chmod 700 "$STATE_DIR"
 	$SUDO wget -O /opt/owrt-remote/owrt-remote-hub.py "$RAW_BASE/vps/owrt-remote-hub.py?v=$cache_bust" || die "не удалось загрузить Hub"
 	for component in hub_release.py hub_import.py hub_extensions.py hub_fleet_migration.py hub_fleet_api.py hub_fleet_driver.py hub_fleet_bootstrap.py update-public-key.pem log-maintenance.py router-models.json; do
 		$SUDO wget -O "/opt/owrt-remote/$component" "$RAW_BASE/vps/$component?v=$cache_bust" || die "не удалось загрузить $component"
@@ -258,15 +281,80 @@ open_firewall() {
 	fi
 }
 
+# Устанавливает/сбрасывает учётные данные панели и сохраняет пароль в
+# hub-login.txt (единственный файл с открытым паролём; hub-auth.json остаётся
+# источником данных для аутентификации). Порядок важен:
+#   1) пароль готовится во временном файле (0600) в том же каталоге, что и
+#      hub-login.txt; перед этим проверяется, что целевой путь допускает замену
+#      (не каталог — иначе mv молча переместил бы файл внутрь него);
+#   2) set-login — Hub принимает или отвергает пароль;
+#   3) атомарная замена hub-login.txt временным файлом (mv в том же каталоге).
+# При сбое подготовки или set-login временный файл удаляется, прежний
+# hub-login.txt сохраняется. При сбое финальной замены временный файл
+# остаётся (в нём уже действующий пароль) и его путь сообщается root;
+# сам пароль в stderr не выводится.
+apply_login() {
+	[ -n "$HUB_PASSWORD" ] || HUB_PASSWORD="$(generate_password)"
+	if [ -d "$STATE_DIR/hub-login.txt" ]; then
+		die "целевой путь $STATE_DIR/hub-login.txt — каталог; замена файлом невозможна"
+	fi
+	tmp="$($SUDO mktemp "$STATE_DIR/.hub-login.XXXXXX")" \
+		|| die "не удалось создать временный файл пароля"
+	$SUDO chmod 600 "$tmp" || { $SUDO rm -f "$tmp"; die "не удалось выставить права 600 на временный файл пароля"; }
+	if ! printf 'username: %s\npassword: %s\n' "$HUB_LOGIN" "$HUB_PASSWORD" | $SUDO tee "$tmp" >/dev/null; then
+		$SUDO rm -f "$tmp"
+		die "не удалось записать пароль во временный файл"
+	fi
+	if ! $SUDO "$HUB_RUN" set-login --username "$HUB_LOGIN" --password "$HUB_PASSWORD" >/dev/null; then
+		$SUDO rm -f "$tmp"
+		die "не удалось установить учётные данные панели"
+	fi
+	if ! $SUDO mv -f "$tmp" "$STATE_DIR/hub-login.txt"; then
+		die "пароль сменён, но не удалось записать $STATE_DIR/hub-login.txt. Действующий пароль сохранён во временном файле: $tmp (только root)"
+	fi
+}
+
+# Устанавливает учётные данные панели:
+#   - RESET_LOGIN=1 — принудительно перезаписывает логин/пароль;
+#   - HUB_PASSWORD задан — применяется именно он, даже если init уже создал
+#     учётку (первая установка с явным паролем);
+#   - иначе учётка создаётся самим Hub при init (load_auth) и сохраняется
+#     (пароль уже лежит в hub-login.txt).
+configure_login() {
+	auth_file="$STATE_DIR/hub-auth.json"
+	if [ "$RESET_LOGIN" = "1" ]; then
+		apply_login
+		info "Учётные данные панели сброшены (RESET_LOGIN=1)."
+		return
+	fi
+	if [ -n "$HUB_PASSWORD" ]; then
+		apply_login
+		info "Учётные данные панели установлены с паролем из HUB_PASSWORD."
+		return
+	fi
+	if [ -e "$auth_file" ]; then
+		info "Учётные данные панели созданы при инициализации. Пароль в hub-login.txt."
+		return
+	fi
+	apply_login
+}
+
+# Секреты и база должны быть недоступны другим пользователям системы.
+# Ошибка изменения прав останавливает операцию.
+state_file_permissions() {
+	$SUDO chmod 700 "$STATE_DIR" || die "не удалось выставить права 700 на $STATE_DIR"
+	[ ! -e "$STATE_DIR/hub.db" ] || $SUDO chmod 600 "$STATE_DIR/hub.db" || die "не удалось выставить права 600 на $STATE_DIR/hub.db"
+	[ ! -e "$STATE_DIR/hub-login.txt" ] || $SUDO chmod 600 "$STATE_DIR/hub-login.txt" || die "не удалось выставить права 600 на $STATE_DIR/hub-login.txt"
+	[ ! -e "$STATE_DIR/hub-auth.json" ] || $SUDO chmod 600 "$STATE_DIR/hub-auth.json" || die "не удалось выставить права 600 на $STATE_DIR/hub-auth.json"
+}
+
 start_hub() {
-	$SUDO /opt/owrt-remote/owrt-remote-run.sh init >/tmp/owrt-remote-init.log 2>&1 || {
+	$SUDO "$HUB_RUN" init >/tmp/owrt-remote-init.log 2>&1 || {
 		cat /tmp/owrt-remote-init.log >&2
 		die "не смог создать базу Hub"
 	}
-	if [ "$RESET_LOGIN" = "1" ]; then
-		[ -n "$HUB_PASSWORD" ] || HUB_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
-		$SUDO /opt/owrt-remote/owrt-remote-run.sh set-login --username "$HUB_LOGIN" --password "$HUB_PASSWORD" >/dev/null
-	fi
+	configure_login
+	state_file_permissions
 	$SUDO systemctl daemon-reload
 	$SUDO systemctl enable --now owrt-remote
 	$SUDO systemctl restart owrt-remote
@@ -335,7 +423,11 @@ print_result() {
 	info ""
 	info "Вход:"
 	info "  login:    $HUB_LOGIN"
-	info "  password: $HUB_PASSWORD"
+	if [ -s "$STATE_DIR/hub-login.txt" ]; then
+		info "  password: сохранён в $STATE_DIR/hub-login.txt (только root)"
+	else
+		info "  password: из переменной HUB_PASSWORD (в консоль не выводится)"
+	fi
 	info ""
 	info "Проверка на VPS:"
 	info "  sudo systemctl status owrt-remote --no-pager -l"
@@ -355,16 +447,33 @@ print_result() {
 	info "============================================================"
 }
 
-require_new_installation() {
-	if [ -e /opt/owrt-remote/owrt-remote-hub.py ] || [ -e "$STATE_DIR/hub.db" ]; then
-		die "Hub уже установлен. Используйте обновление через панель; повторная установка не заменяет согласованный переход роутеров. Файлы не изменены."
+hub_installed() {
+	[ -e "$HUB_INSTALL_MARKER" ] || [ -e "$STATE_DIR/hub.db" ]
+}
+
+# Обслуживание уже установленного Hub: без скачивания файлов, без перезаписи
+# systemd-юнитов, без правки firewall и без перезапуска HTTPS. Применяет права
+# файлов состояния; учётные данные меняются только при RESET_LOGIN=1. Ошибки
+# изменения прав останавливают операцию.
+service_existing_hub() {
+	info "Hub уже установлен — обслуживаю существующую установку."
+	state_file_permissions
+	if [ "$RESET_LOGIN" = "1" ]; then
+		apply_login
+		info "Учётные данные панели сброшены (RESET_LOGIN=1)."
+	else
+		info "Учётные данные панели сохранены. Для сброса задайте RESET_LOGIN=1."
 	fi
+	info "Обслуживание завершено: файлы Hub, systemd-юниты, firewall и HTTPS не изменялись."
 }
 
 main() {
-	require_new_installation
-	info "Ставлю $APP_NAME..."
 	[ -z "$HUB_PASSWORD" ] || [ "${#HUB_PASSWORD}" -ge 12 ] || die 'HUB_PASSWORD должен содержать минимум 12 символов; файлы Hub не изменены'
+	if hub_installed; then
+		service_existing_hub
+		return
+	fi
+	info "Ставлю $APP_NAME..."
 	info "Installer: $INSTALLER_VERSION"
 	install_packages
 	need_cmd curl
@@ -385,4 +494,7 @@ main() {
 	print_result "$host"
 }
 
+if [ "${OWRT_REMOTE_LIB_ONLY:-0}" = "1" ]; then
+	return 0 2>/dev/null || exit 0
+fi
 main "${1:-}"
