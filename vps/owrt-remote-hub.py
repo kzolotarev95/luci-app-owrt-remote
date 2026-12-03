@@ -97,7 +97,6 @@ RAW_REPO_BASE = os.environ.get("RAW_REPO_BASE", "https://raw.githubusercontent.c
 # changed and what was fixed; it is shown before any technical metadata.
 HUB_UPDATE_NOTES = (
     "v130: агент роутера получает транспорт VLESS Reality в дополнение к TLS.\n"
-    "Новый миграционный скрипт upgrade-agent.sh переводит установки 2.0.1-beta на v130.\n"
     "Прежние TLS-подключения, ключи и настройки сохраняются."
 )
 
