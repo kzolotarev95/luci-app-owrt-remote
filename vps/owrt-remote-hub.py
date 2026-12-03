@@ -96,11 +96,9 @@ RAW_REPO_BASE = os.environ.get("RAW_REPO_BASE", "https://raw.githubusercontent.c
 # Russian, user-facing notes for this build. Keep this text focused on what
 # changed and what was fixed; it is shown before any technical metadata.
 HUB_UPDATE_NOTES = (
-    "v126: TLS по умолчанию на отдельном порту Hub 8445; переходный экран удалён.\n"
-    "Исправлены проверка фактического порта UFW и управление собственным Xray Hub.\n"
-    "Web File Manager: загрузка, скачивание, редактор, операции с папками и сохранение SSH-пароля.\n"
-    "Русский, English и العربية на страницах Hub; переключатель только на входе и дашборде.\n"
-    "Компактный импорт и экспорт CSV, исправления WAN, окон и загрузки интерфейса."
+    "v130: агент роутера получает транспорт VLESS Reality в дополнение к TLS.\n"
+    "Новый миграционный скрипт upgrade-agent.sh переводит установки 2.0.1-beta на v130.\n"
+    "Прежние TLS-подключения, ключи и настройки сохраняются."
 )
 
 APP_DIR = Path(__file__).resolve().parent
