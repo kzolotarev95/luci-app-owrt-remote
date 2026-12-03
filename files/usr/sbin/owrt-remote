@@ -684,8 +684,14 @@ render_client_config() (
 	local transport_security transport_tls
 	transport_security="$(uci_get transport_security tls)"
 	transport_tls=''
+	reality_server_name="$(uci_get reality_server_name "$vps_host")"
+	reality_public_key="$(uci_get reality_public_key '')"
+	reality_short_id="$(uci_get reality_short_id '')"
+	reality_fingerprint="$(uci_get reality_fingerprint firefox)"
+	reality_spider_x="$(uci_get reality_spider_x /)"
 	case "$transport_security" in
 		tls) transport_tls=", \"tlsSettings\": {\"serverName\": \"$(json_escape "$(uci_get tls_server_name "$vps_host")")\", \"allowInsecure\": false, \"minVersion\": \"1.2\"}" ;;
+		reality) transport_tls=", \"realitySettings\": {\"serverName\": \"$(json_escape "$reality_server_name")\", \"publicKey\": \"$(json_escape "$reality_public_key")\", \"shortId\": \"$(json_escape "$reality_short_id")\", \"fingerprint\": \"$(json_escape "$reality_fingerprint")\", \"spiderX\": \"$(json_escape "$reality_spider_x")\"}" ;;
 		none) die 'OWRT Hub v126 поддерживает только TLS. Примените TLS-конфигурацию из Hub.' ;;
 		*) die 'Неподдерживаемая защита транспорта' ;;
 	esac
