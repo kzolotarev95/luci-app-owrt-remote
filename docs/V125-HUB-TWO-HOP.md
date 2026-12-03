@@ -76,6 +76,15 @@ health-check), но берёт bundle явно. Статически путь к
 текущем окружении, поэтому работоспособность `--bundle` в этом PR не подтверждена
 и остаётся блокером.
 
+Согласованность компонентов `--bundle` проверена статически: `sign-hub-release.py`
+собирает ровно те 9 файлов (`owrt-remote-hub.py`, `mobile_api.py`,
+`log-maintenance.py`, `router-models.json`, `hub_import.py`, `hub_fleet_migration.py`,
+`hub_fleet_api.py`, `hub_fleet_driver.py`, `hub_fleet_bootstrap.py`), что перечислены
+в `vps/hub_release.py:FILES` и которые `prepare()` читает из каталога bundle; тот же
+список загружается в релиз workflow (`hub-signed-release.yml`, секция `files:`).
+Sequence `1260017` берётся из `vps/hub-release-sequence`. То есть bundle от
+`workflow_dispatch` подходит для `--bundle` без переупаковки.
+
 ## Закреплённый маршрут (точные ревизии)
 
 | Шаг | Переход | Ревизия/тег |
