@@ -33,6 +33,8 @@ def main():
     parser.add_argument('--bootstrap-only',action='store_true',help='Focused repeat of the SSH/payload suite, without repeating the completed driver/maintenance suites')
     parser.add_argument('--bridge-only',action='store_true',help='Focused published-v125 adapter/signature/rollback contract, with disposable system calls')
     parser.add_argument('--panel-only',action='store_true',help='Repeat only the real owner HTTP check/start flow of the published v125 updater')
+    parser.add_argument('--candidate-commit',type=str,
+                        help='Package vps/ files from this commit (e.g. fd2afe1) instead of the working tree')
     parser.add_argument('--xray-sha256',required=True)
     args=parser.parse_args()
     if args.panel_only: args.bridge_only=True
@@ -65,17 +67,22 @@ def main():
             def add(name,blob,mode=0o600):
                 info=tarfile.TarInfo(name); info.size=len(blob); info.mode=mode
                 archive.addfile(info,io.BytesIO(blob))
+            def vps_bytes(name):
+                if args.candidate_commit:
+                    return subprocess.check_output(['git','show',args.candidate_commit+':vps/'+name],
+                                                   cwd=ROOT).replace(b'\r\n',b'\n')
+                return (ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n')
             for name in ('owrt-remote-hub.py','hub_fleet_migration.py','hub_fleet_api.py','hub_fleet_driver.py',
                          'hub_release.py','hub_import.py','hub_extensions.py','mobile_api.py','router-models.json',
                          'hub_fleet_bootstrap.py','hub_fleet_entry.py',
                          'log-maintenance.py','update-public-key.pem'):
-                add('vps/'+name,(ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n'))
+                add('vps/'+name,vps_bytes(name))
             add('tests/__init__.py',b'')
             for name in ('hub_http_fixture.py','test_fleet_driver.py','test_log_maintenance.py'):
                 add('tests/'+name,(ROOT/'tests'/name).read_bytes().replace(b'\r\n',b'\n'))
             if args.bridge_only:
                 for name in ('hub_legacy_bridge.py','owrt-remote-run.sh','owrt-remote-fleet.service'):
-                    add('vps/'+name,(ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n'))
+                    add('vps/'+name,vps_bytes(name))
                 add('scripts/embed-security-bridge.py',(ROOT/'scripts/embed-security-bridge.py').read_bytes().replace(b'\r\n',b'\n'))
                 for name in ('test_legacy_security_bridge.py','test_legacy_panel_update_flow.py'):
                     add('tests/'+name,(ROOT/'tests'/name).read_bytes().replace(b'\r\n',b'\n'))

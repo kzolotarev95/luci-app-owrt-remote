@@ -3,6 +3,10 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-app-owrt-remote
 PKG_VERSION:=126
 PKG_RELEASE:=10
+# One-off transition release re-embeds the v125 compatibility adapter so the
+# published v125 updater can bridge to the new core. Remove this marker for
+# normal releases (v126 and every release after the transition).
+OWRT_LEGACY_BRIDGE:=1
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=kzolotarev95
 PKGARCH:=all

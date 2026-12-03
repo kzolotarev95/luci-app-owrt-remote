@@ -37,13 +37,13 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__); parser.add_argument('--check',action='store_true')
     args=parser.parse_args()
     recipe=(ROOT/'package/luci-app-owrt-remote/Makefile').read_text()
-    version=int(re.search(r'^PKG_VERSION:=(\d+)$',recipe,re.M)[1])
-    if version>=126:
+    transition=re.search(r'^OWRT_LEGACY_BRIDGE\s*:?=\s*(1|yes|true)\s*$',recipe,re.M) is not None
+    if not transition:
         core=ROOT/'vps/owrt-remote-hub.py';before=core.read_text(encoding='utf-8')
         after=re.sub(re.escape(BEGIN)+r'\n.*?'+re.escape(END)+r'\n*','',before,flags=re.S)
-        if args.check and after!=before:raise SystemExit('v126 must not embed the retired transition adapter')
+        if args.check and after!=before:raise SystemExit('Normal release must not embed the retired transition adapter')
         if not args.check:core.write_text(after,encoding='utf-8',newline='\n')
-        print('V126: retired transition adapter absent; signed maintenance component retained')
+        print('Normal release: transition adapter absent; signed maintenance component retained')
         return
     source,block=generated()
     bridge=ROOT/'vps/hub_legacy_bridge.py'; core=ROOT/'vps/owrt-remote-hub.py'
