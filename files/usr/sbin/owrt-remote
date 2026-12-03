@@ -686,7 +686,7 @@ render_client_config() (
 	transport_tls=''
 	case "$transport_security" in
 		tls) transport_tls=", \"tlsSettings\": {\"serverName\": \"$(json_escape "$(uci_get tls_server_name "$vps_host")")\", \"allowInsecure\": false, \"minVersion\": \"1.2\"}" ;;
-		none) die 'OWRT Hub v126 поддерживает только TLS. Примените TLS-конфигурацию из Hub.' ;;
+		none) die 'OWRT Hub v127 поддерживает только TLS. Примените TLS-конфигурацию из Hub.' ;;
 		*) die 'Неподдерживаемая защита транспорта' ;;
 	esac
 	local wan_sockopt wan_xray_device
