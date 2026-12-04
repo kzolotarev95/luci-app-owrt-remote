@@ -14,7 +14,6 @@ class ReverseRealityTests(unittest.TestCase):
         settings = mock.patch.multiple(
             hub, REALITY_SNI="status.example.test", REALITY_PRIVATE_KEY="fixture-private",
             REALITY_PUBLIC_KEY="fixture-public", REALITY_SHORT_ID="a1b2",
-            REALITY_PROXY_PROTOCOL=True,
         )
         settings.start()
         self.addCleanup(settings.stop)
@@ -31,7 +30,7 @@ class ReverseRealityTests(unittest.TestCase):
         listeners = {i["port"]: i for i in config["inbounds"] if i["protocol"] == "vless"}
         self.assertEqual(listeners[8445]["streamSettings"]["security"], "tls")
         self.assertEqual(listeners[8443]["listen"], "127.0.0.1")
-        self.assertTrue(listeners[8443]["streamSettings"]["sockopt"]["acceptProxyProtocol"])
+        self.assertNotIn("sockopt", listeners[8443]["streamSettings"])
         self.assertEqual(hub.reverse_listener_ports(config), [8445])
 
         script = hub.make_openwrt_config(reality, "https://hub.example.test")

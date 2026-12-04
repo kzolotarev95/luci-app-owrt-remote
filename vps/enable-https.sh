@@ -319,7 +319,6 @@ stream {
 		listen 443;
 		listen [::]:443;
 		ssl_preread on;
-		proxy_protocol on;
 		proxy_pass \$owrt_remote_backend;
 	}
 }
@@ -332,11 +331,9 @@ enable_nginx_tls() {
 	key_path="$3"
 	hsts_line=""
 	panel_listen='listen 443 ssl;'
-	panel_real_ip=''
 	if [ -n "$REALITY_HOST" ]; then
 		write_reality_nginx
-		panel_listen='listen 127.0.0.1:8444 ssl proxy_protocol;'
-		panel_real_ip='set_real_ip_from 127.0.0.1; real_ip_header proxy_protocol;'
+		panel_listen='listen 127.0.0.1:8444 ssl;'
 	fi
 	[ -f "$cert_path" ] || die "не найден сертификат: $cert_path"
 	[ -f "$key_path" ] || die "не найден ключ: $key_path"
@@ -353,7 +350,6 @@ enable_nginx_tls() {
 Environment=OWRT_REMOTE_EXTRA_PORTS=
 Environment=OWRT_REMOTE_BIND=127.0.0.1
 Environment=OWRT_REMOTE_PUBLIC_URL=https://$host
-Environment=OWRT_REMOTE_REALITY_PROXY_PROTOCOL=${REALITY_HOST:+1}
 Environment=OWRT_REMOTE_TLS_CERT=
 Environment=OWRT_REMOTE_TLS_KEY=
 Environment=OWRT_REMOTE_TLS_PORTS=
@@ -389,7 +385,6 @@ server {
 
 server {
 	$panel_listen
-	$panel_real_ip
 	server_name $host;
 
 	ssl_certificate $cert_path;

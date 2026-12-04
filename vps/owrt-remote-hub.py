@@ -256,7 +256,6 @@ ONLINE_AFTER_SECONDS = max(75, int(os.environ.get("OWRT_REMOTE_ONLINE_AFTER", "1
 DEFAULT_VLESS_PORT = int(os.environ.get("OWRT_REMOTE_VLESS_PORT", "8445"))
 
 REALITY_LISTEN_PORT = 8443
-REALITY_PROXY_PROTOCOL = os.environ.get("OWRT_REMOTE_REALITY_PROXY_PROTOCOL") == "1"
 DEFAULT_REVERSE_TRANSPORT = os.environ.get("OWRT_REMOTE_REVERSE_TRANSPORT", "tls")
 REALITY_TARGET = os.environ.get("OWRT_REMOTE_REALITY_TARGET", "127.0.0.1:9443")
 REALITY_SNI = os.environ.get("OWRT_REMOTE_REALITY_SNI", "")
@@ -5031,7 +5030,7 @@ def server_transport_settings(security=''):
     if security == 'reality':
         if not (REALITY_SNI and REALITY_PRIVATE_KEY):
             raise ValueError('Нужны OWRT_REMOTE_REALITY_SNI и OWRT_REMOTE_REALITY_PRIVATE_KEY')
-        settings = {'security': 'reality', 'realitySettings': {
+        return {'security': 'reality', 'realitySettings': {
             'show': False, 'xver': 0,
             'dest': REALITY_TARGET,
             'serverNames': [REALITY_SNI],
@@ -5039,9 +5038,6 @@ def server_transport_settings(security=''):
             'maxTimeDiff': 0,
             'shortIds': [REALITY_SHORT_ID],
         }}
-        if REALITY_PROXY_PROTOCOL:
-            settings['sockopt'] = {'acceptProxyProtocol': True}
-        return settings
     cert = os.environ.get('OWRT_REMOTE_REVERSE_TLS_CERT') or os.environ.get('OWRT_REMOTE_TLS_CERT') or '/etc/owrt-remote/tls/fullchain.pem'
     key = os.environ.get('OWRT_REMOTE_REVERSE_TLS_KEY') or os.environ.get('OWRT_REMOTE_TLS_KEY') or '/etc/owrt-remote/tls/privkey.pem'
     if not Path(cert).is_file() or not Path(key).is_file():
