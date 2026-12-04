@@ -254,6 +254,17 @@ ACME_WEBROOT = STATE_DIR / "acme-webroot"
 # take longer than the old 75-second window while the reverse tunnel remains usable.
 ONLINE_AFTER_SECONDS = max(75, int(os.environ.get("OWRT_REMOTE_ONLINE_AFTER", "180")))
 DEFAULT_VLESS_PORT = int(os.environ.get("OWRT_REMOTE_VLESS_PORT", "8445"))
+
+REALITY_LISTEN_PORT = 8443
+REALITY_PROXY_PROTOCOL = os.environ.get("OWRT_REMOTE_REALITY_PROXY_PROTOCOL") == "1"
+DEFAULT_REVERSE_TRANSPORT = os.environ.get("OWRT_REMOTE_REVERSE_TRANSPORT", "tls")
+REALITY_TARGET = os.environ.get("OWRT_REMOTE_REALITY_TARGET", "127.0.0.1:9443")
+REALITY_SNI = os.environ.get("OWRT_REMOTE_REALITY_SNI", "")
+REALITY_PRIVATE_KEY = os.environ.get("OWRT_REMOTE_REALITY_PRIVATE_KEY", "")
+REALITY_PUBLIC_KEY = os.environ.get("OWRT_REMOTE_REALITY_PUBLIC_KEY", "")
+REALITY_SHORT_ID = os.environ.get("OWRT_REMOTE_REALITY_SHORT_ID", "")
+REALITY_FINGERPRINT = os.environ.get("OWRT_REMOTE_REALITY_FINGERPRINT", "firefox")
+REALITY_SPIDER_X = os.environ.get("OWRT_REMOTE_REALITY_SPIDER_X", "/")
 REQUEST_QUEUE_SIZE = int(os.environ.get("OWRT_REMOTE_REQUEST_QUEUE_SIZE", "128"))
 ROUTER_PROXY_LIMIT = max(1, int(os.environ.get("OWRT_REMOTE_ROUTER_PROXY_LIMIT", "4")))
 PROXY_TIMEOUT = float(os.environ.get("OWRT_REMOTE_PROXY_TIMEOUT", "25"))
@@ -4444,7 +4455,8 @@ def upsert_router(conn, values, commit=True):
             payload,
         )
     if not current:
-        conn.execute("update routers set transport_security='tls',heartbeat_requires_identity=1 where id=?", (router_id,))
+        conn.execute("update routers set transport_security=?,heartbeat_requires_identity=1 where id=?",
+                     ('reality' if DEFAULT_REVERSE_TRANSPORT == 'reality' else 'tls', router_id,))
     if commit:
         conn.commit()
     return get_router(conn, router_id)
@@ -4889,7 +4901,7 @@ def make_server_xray_config(rows, listen_host="0.0.0.0", listen_port=DEFAULT_VLE
             return listeners[port]
         value = {
             "tag": "owrt-remote-vless" if not listeners else f"owrt-remote-vless-port-{port}",
-            "listen": listen_host,
+            "listen": "127.0.0.1" if security == "reality" else listen_host,
             "port": port,
             "protocol": "vless",
             "settings": {
@@ -4912,7 +4924,10 @@ def make_server_xray_config(rows, listen_host="0.0.0.0", listen_port=DEFAULT_VLE
         entry_port = int(row["entry_port"] or 0)
         if entry_port <= 0:
             continue
-        clients = listener(dict(row).get('vless_port') or listen_port,dict(row).get('transport_security') or '')['settings']['clients']
+        profile = dict(row)
+        security = profile.get('transport_security') or ''
+        port = REALITY_LISTEN_PORT if security == 'reality' else profile.get('vless_port') or listen_port
+        clients = listener(port, security)['settings']['clients']
         ssh_entry_port = int(row["ssh_entry_port"] or 0)
         reverse_out = f"reverse-{router_id}"
         ssh_reverse_out = f"{reverse_out}-ssh"
@@ -5011,8 +5026,22 @@ def make_server_xray_config(rows, listen_host="0.0.0.0", listen_port=DEFAULT_VLE
 
 
 def server_transport_settings(security=''):
-    if security not in {'','none','tls'}:raise ValueError('Неизвестный транспорт Xray')
-    if security=='none': raise ValueError('v126 поддерживает только TLS.')
+    if security not in {'','none','tls','reality'}:raise ValueError('Неизвестный транспорт Xray')
+    if security=='none': raise ValueError('Hub поддерживает TLS и Reality.')
+    if security == 'reality':
+        if not (REALITY_SNI and REALITY_PRIVATE_KEY):
+            raise ValueError('Нужны OWRT_REMOTE_REALITY_SNI и OWRT_REMOTE_REALITY_PRIVATE_KEY')
+        settings = {'security': 'reality', 'realitySettings': {
+            'show': False, 'xver': 0,
+            'dest': REALITY_TARGET,
+            'serverNames': [REALITY_SNI],
+            'privateKey': REALITY_PRIVATE_KEY,
+            'maxTimeDiff': 0,
+            'shortIds': [REALITY_SHORT_ID],
+        }}
+        if REALITY_PROXY_PROTOCOL:
+            settings['sockopt'] = {'acceptProxyProtocol': True}
+        return settings
     cert = os.environ.get('OWRT_REMOTE_REVERSE_TLS_CERT') or os.environ.get('OWRT_REMOTE_TLS_CERT') or '/etc/owrt-remote/tls/fullchain.pem'
     key = os.environ.get('OWRT_REMOTE_REVERSE_TLS_KEY') or os.environ.get('OWRT_REMOTE_TLS_KEY') or '/etc/owrt-remote/tls/privkey.pem'
     if not Path(cert).is_file() or not Path(key).is_file():
@@ -5020,9 +5049,25 @@ def server_transport_settings(security=''):
     return {'security': 'tls', 'tlsSettings': {'minVersion': '1.2', 'certificates': [{'certificateFile': cert, 'keyFile': key}]}}
 
 
+def client_vless_port(row):
+    if dict(row).get('transport_security') == 'reality':
+        return 443
+    return row_int_value(row, "vless_port", DEFAULT_VLESS_PORT)
+
+
 def client_transport_settings(host,security=''):
-    if security not in {'','none','tls'}:raise ValueError('Неизвестный транспорт Xray')
-    if security=='none': raise ValueError('v126 поддерживает только TLS.')
+    if security not in {'','none','tls','reality'}:raise ValueError('Неизвестный транспорт Xray')
+    if security=='none': raise ValueError('Hub поддерживает TLS и Reality.')
+    if security == 'reality':
+        if not (REALITY_SNI and REALITY_PUBLIC_KEY):
+            raise ValueError('Нужны OWRT_REMOTE_REALITY_SNI и OWRT_REMOTE_REALITY_PUBLIC_KEY')
+        return {'network': 'tcp', 'security': 'reality', 'realitySettings': {
+            'serverName': REALITY_SNI,
+            'publicKey': REALITY_PUBLIC_KEY,
+            'shortId': REALITY_SHORT_ID,
+            'fingerprint': REALITY_FINGERPRINT,
+            'spiderX': REALITY_SPIDER_X,
+        }}
     return {'network': 'tcp', 'security': 'tls', 'tlsSettings': {
         'serverName': os.environ.get('OWRT_REMOTE_REVERSE_TLS_SERVER_NAME') or os.environ.get('OWRT_REMOTE_TLS_SERVER_NAME') or host,
         'allowInsecure': False, 'minVersion': '1.2'}}
@@ -5058,7 +5103,7 @@ def make_router_xray_config(row):
                 "protocol": "vless",
                 "settings": {
                     "address": row["vps_host"],
-                    "port": int(row["vless_port"]),
+                    "port": client_vless_port(row),
                     "id": row["vless_uuid"],
                     "encryption": row["vless_encryption"],
                     "flow": row["vless_flow"],
@@ -5071,7 +5116,7 @@ def make_router_xray_config(row):
                 "protocol": "vless",
                 "settings": {
                     "address": row["vps_host"],
-                    "port": int(row["vless_port"]),
+                    "port": client_vless_port(row),
                     "id": row["ssh_vless_uuid"],
                     "encryption": row["vless_encryption"],
                     "flow": row["vless_flow"],
@@ -5132,6 +5177,8 @@ def reverse_listener_ports(config):
         port = inbound.get('port')
         if inbound.get('protocol') != 'vless' or type(port) is not int or not 1 <= port <= 65535:
             raise ValueError('Некорректный слушатель Reverse TLS Hub')
+        if inbound.get('listen') in {'127.0.0.1', '::1'}:
+            continue
         ports.add(port)
     return sorted(ports)
 
@@ -5354,6 +5401,7 @@ def build_openwrt_config_payload(row, hub_url, vps_host_override="", public_url_
     if not effective_vps_host:
         effective_vps_host = vps_host_name(effective_public_url) or vps_host_name(hub_url) or "127.0.0.1"
     transport=client_transport_settings(effective_vps_host,dict(row).get('transport_security') or '')
+    reality_settings = transport.get('realitySettings') or {}
     payload = {
         "id": row_str_value(row, "id"),
         "hub_token": router_agent_token(row),
@@ -5363,8 +5411,13 @@ def build_openwrt_config_payload(row, hub_url, vps_host_override="", public_url_
         "vps_host": effective_vps_host,
         "transport_security": transport['security'],
         "tls_server_name": transport.get('tlsSettings', {}).get('serverName', effective_vps_host),
+        "reality_server_name": reality_settings.get('serverName', ''),
+        "reality_public_key": reality_settings.get('publicKey', ''),
+        "reality_short_id": reality_settings.get('shortId', ''),
+        "reality_fingerprint": reality_settings.get('fingerprint', ''),
+        "reality_spider_x": reality_settings.get('spiderX', '/'),
         "vps_host_mode": router_reported_connection(row, legacy_mode="manual")[0],
-        "vps_port": row_int_value(row, "vless_port", DEFAULT_VLESS_PORT),
+        "vps_port": client_vless_port(row),
         "vless_uuid": row_str_value(row, "vless_uuid"),
         "vless_encryption": row_str_value(row, "vless_encryption", "none"),
         "vless_flow": row_str_value(row, "vless_flow", ""),
@@ -5401,6 +5454,11 @@ def build_openwrt_config_lines(payload, mode="manual"):
         f"uci set owrtremote.main.vps_port='{payload['vps_port']}'",
         f"uci set owrtremote.main.transport_security='{payload['transport_security']}'",
         f"uci set owrtremote.main.tls_server_name='{sh_quote(payload['tls_server_name'])}'",
+        f"uci set owrtremote.main.reality_server_name='{sh_quote(payload['reality_server_name'])}'",
+        f"uci set owrtremote.main.reality_public_key='{sh_quote(payload['reality_public_key'])}'",
+        f"uci set owrtremote.main.reality_short_id='{sh_quote(payload['reality_short_id'])}'",
+        f"uci set owrtremote.main.reality_fingerprint='{sh_quote(payload['reality_fingerprint'])}'",
+        f"uci set owrtremote.main.reality_spider_x='{sh_quote(payload['reality_spider_x'])}'",
         f"uci set owrtremote.main.allow_insecure_transport='{'1' if payload['transport_security'] == 'none' else '0'}'",
         f"uci set owrtremote.main.vless_uuid='{sh_quote(payload['vless_uuid'])}'",
         f"uci set owrtremote.main.vless_encryption='{sh_quote(payload['vless_encryption'])}'",
