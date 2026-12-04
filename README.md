@@ -15,7 +15,7 @@
   <img alt="VPS" src="https://img.shields.io/badge/VPS-hub-7C3AED?style=flat-square">
   <img alt="Xray" src="https://img.shields.io/badge/Xray-reverse-F97316?style=flat-square">
   <img alt="Nginx" src="https://img.shields.io/badge/Nginx-HTTPS-22C55E?style=flat-square&logo=nginx&logoColor=white">
-  <img alt="Build" src="https://img.shields.io/badge/Build-v126--r10-A855F7?style=flat-square">
+  <img alt="Build" src="https://img.shields.io/badge/Build-v130--r2-A855F7?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square">
 </p>
 
@@ -166,7 +166,11 @@ owrt-remote status
 
 ### Android-приложение OWRT Hub
 
-[Скачать Android APK 0.3.15-v126](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v126-r10/OWRT-Hub-Android-0.3.15-v126.apk)
+OWRT Hub для Android 8.0+. Версия приложения — 0.3.15; публикуется в релизе [v130-r2](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/tag/v130-r2).
+
+[Скачать Android APK 0.3.15-v126](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v130-r2/OWRT-Hub-Android-0.3.15-v126.apk)
+
+`OWRT-Hub-Android-0.3.15-v126.apk` — приложение для телефона (Android 8.0+). `luci-app-owrt-remote_130-r2_openwrt-25.12_noarch.apk` из того же релиза — пакет для роутера OpenWrt 25.12; на телефон его не устанавливайте.
 
 <h2> Схема работы</h2>
 
