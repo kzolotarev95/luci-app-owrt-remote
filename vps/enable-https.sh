@@ -131,6 +131,7 @@ EOF
 	$SUDO tee /etc/nginx/sites-available/owrt-remote >/dev/null <<EOF
 server {
 	listen 80 default_server;
+	listen [::]:80 default_server;
 	server_name $host _;
 
 	location /.well-known/acme-challenge/ {
@@ -371,6 +372,7 @@ EOF
 	$SUDO tee /etc/nginx/sites-available/owrt-remote >/dev/null <<EOF
 server {
 	listen 80 default_server;
+	listen [::]:80 default_server;
 	server_name $host _;
 
 	location /.well-known/acme-challenge/ {

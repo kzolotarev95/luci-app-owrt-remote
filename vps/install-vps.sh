@@ -226,6 +226,15 @@ install_log_limits() {
 	rm -f "$maintenance_candidate"
 }
 
+install_owrt_account() {
+	if getent passwd owrt >/dev/null; then
+		return
+	fi
+	getent group owrt >/dev/null || $SUDO groupadd --system owrt
+	$SUDO useradd --system --gid owrt --home-dir /nonexistent \
+		--no-create-home --shell /usr/sbin/nologin owrt
+}
+
 install_xray_service() {
 	xray_bin="$(command -v xray || command -v /usr/local/bin/xray || command -v /usr/bin/xray || true)"
 	[ -n "$xray_bin" ] || return 0
@@ -440,6 +449,7 @@ main() {
 	install_xray_binary
 	install_files
 	install_python_deps_v2
+	install_owrt_account
 	install_xray_service
 	open_firewall
 	start_hub
