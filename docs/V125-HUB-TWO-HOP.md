@@ -1,8 +1,10 @@
 # Обновление ранних v125 Hub на v126-r10 — двухшаговый маршрут (PR №43)
 
-Статус: **обновлено 2026-12-04; маршрут ожидает проверки** (VM-прогон `--bundle` и
-повторная публикация артефактов не выполнены). Описывает маршрут VPS-части (Hub),
-не роутерный агент (тот — в PR №47 / `docs/V125-ROUTER-UPGRADE.md`).
+Статус: **обновлено 2026-12-04; VM-прогон `--bundle` выполнен** — установка
+`v125-r9 → v126-r10` и откат подтверждены в отдельной Ubuntu VM (см. «Результаты
+VM-прогона»). Осталось: перепубликация артефактов и слияние (после ревью).
+Описывает маршрут VPS-части (Hub), не роутерный агент (тот — в PR №47 /
+`docs/V125-ROUTER-UPGRADE.md`).
 
 ## Точка отказа (обнаружена при проверке)
 
@@ -80,19 +82,59 @@
 без сетевого `latest` уже есть: `scripts/install-hub-v126.py install --bundle
 <каталог> --expected-ip <IPv4>`. Он использует тот же установленный verifier/ключ
 и тот же `HubUpdateManager.start()` (та же проверка подписи, анти-rollback и
-health-check), но берёт bundle явно. Статически путь корректен (см.
-`scripts/install-hub-v126.py`); **VM-прогон ожидается** — QEMU/образ отсутствуют в
-текущем окружении, поэтому работоспособность `--bundle` в этом PR не подтверждена
-и остаётся блокером.
-
-Согласованность компонентов `--bundle` проверена статически: `sign-hub-release.py`
-собирает ровно те 9 файлов (`owrt-remote-hub.py`, `mobile_api.py`,
-`log-maintenance.py`, `router-models.json`, `hub_import.py`, `hub_fleet_migration.py`,
-`hub_fleet_api.py`, `hub_fleet_driver.py`, `hub_fleet_bootstrap.py`), что перечислены
-в `vps/hub_release.py:FILES` и которые `prepare()` читает из каталога bundle; тот же
-список загружается в релиз workflow (`hub-signed-release.yml`, секция `files:`).
-Sequence `1260017` берётся из `vps/hub-release-sequence`. То есть bundle от
+health-check), но берёт bundle явно. Согласованность компонентов `--bundle`
+проверена: `sign-hub-release.py` собирает ровно те 9 файлов, что перечислены в
+`vps/hub_release.py:FILES` и которые `prepare()` читает из каталога bundle;
+sequence `1260017` берётся из `vps/hub-release-sequence`. Bundle от
 `workflow_dispatch` подходит для `--bundle` без переупаковки.
+
+## Результаты VM-прогона `--bundle` (выполнен 2026-12-04)
+
+Стенд: отдельная Ubuntu 24.04.5 VM (QEMU/KVM на локальной WSL2, 2 vCPU / 2 GiB
+RAM, root SSH). mos-VPS не подходит (1.9 GiB RAM, QEMU не установлен), поэтому
+прогон выполнен на локальной WSL2 — это не влияет на проверяемый код (тот же
+verifier, тот же `HubUpdateManager.start()`, та же БД).
+
+Исходный Hub и комплект:
+
+| Объект | Значение |
+|---|---|
+| Исходный Hub (v125-r9) | `fd2afe1` (`HUB_LOADED_VERSION=v125`, `RELEASE=9`; code-revision `ec133ddfb5b2…860f7c60d`) |
+| Комплект v126-r10 | `017c16c` (`source_revision=017c16cbe85d…9dd70e41d`, `sequence=1260017`) |
+| Тестовый ключ (public SHA-256) | `d7a68b0ca4603e8cb61d32a434abe30b589c307b103875bad6ad54971bcacb72` |
+
+Команда запуска (внутри VM, root):
+
+```sh
+/opt/owrt-remote/venv/bin/python scripts/install-hub-v126.py install \
+  --bundle /tmp/bundle --expected-ip 10.0.2.15
+```
+
+До обновления в VM созданы: карточка роутера `pilot-test-router` и контрольная
+запись в таблице `pilot_control` (`sentinel = v125-r9-before-update`); вход
+`admin` подтверждён (`verify_login=True`), heartbeat записан (`last_seen`
+обновлён). Доверие к тестовому ключу включено только внутри VM: штатный
+`update-public-key.pem` сохранён в `update-public-key.pem.prod-bak`, в
+`/opt/owrt-remote/update-public-key.pem` подставлен тестовый ключ.
+
+Результаты:
+
+- **Установка:** `V126_HUB_INSTALLED={"sequence":1260017,"revision":"28ff823fa44c…5c977c"}`;
+  `revision` равен SHA-256 `owrt-remote-hub.py` из bundle. После — `HUB_LOADED_VERSION=v126`,
+  `RELEASE=10`; вход прежней учёткой `True`; карточка и контрольная запись сохранены;
+  heartbeat свежий (`last_seen` обновлён).
+- **Откат (явный):** `install-hub-v126.py rollback --backup /root/owrt-hub-v126-before-…`
+  → `V126_HUB_ROLLED_BACK`; code-revision вернулась к `ec133ddfb5b2…`.
+- **Откат при сбое (контролируемый):** подпись `hub-release.sig` испорчена →
+  `V126_HUB_FAILED=ValueError: Подпись релиза не прошла проверку; файлы не заменены`;
+  Hub остался на v125-r9, вход/heartbeat/данные целы.
+- **Возврат к снимку:** qcow2-снимок `v125-r9-base` → чистый v125-r9, штатный ключ
+  `bd6259df2cc1…8902d91e`, карточка + контрольная запись + heartbeat целы.
+
+Вывод: `install-hub-v126.py install --bundle` доводит `v125-r9` до подписанного
+`v126-r10` и не ломает Hub при сбое подписи; явный откат и снимок возвращают
+прежнюю ревизию с сохранением данных. Патч `OWRT_RELEASE_SOURCE` для закреплённого
+маршрута **не требуется** (достаточно `--bundle` + перепубликация артефактов).
 
 ## Закреплённый маршрут (точные ревизии)
 
@@ -120,8 +162,8 @@ VM-тест второго шага использует `c461dfc` (дерево
 
 ## Открытые блокеры
 
-- [ ] VM-прогон `install-hub-v126.py --bundle` (QEMU/образ недоступны в текущем
-      окружении). Если он достаточен, патч `OWRT_RELEASE_SOURCE` не нужен.
+- [x] VM-прогон `install-hub-v126.py --bundle` — **выполнен** (см. «Результаты
+      VM-прогона»); патч `OWRT_RELEASE_SOURCE` не нужен.
 - [ ] Перепубликация подписанных Hub-артефактов v126-r10 через `workflow_dispatch`
       на ветке `fix/v126-r10-tls-test-import` (HEAD `b6877490…`; источник подписи —
       дерево `017c16c`, подтверждено; публикацию исторических артефактов
