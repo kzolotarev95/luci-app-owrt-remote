@@ -17,7 +17,7 @@
 
 Для большого парка настройте ручной резерв на пилотных и критичных роутерах. Для повседневной работы используйте штатные туннели в карточках Hub.
 
-В командах замените `192.168.1.1` на LAN-адрес роутера, `vps.example.com` на адрес своего VPS, `admin` на своего SSH-пользователя на VPS. `22081` — свободный порт на VPS. Для каждого дополнительного роутера выберите другой порт и отдельный ключ.
+В командах замените `192.168.1.1` на LAN-адрес роутера, `vps.example.com` на адрес своего VPS. Примеры для входа на VPS используют `root`. `22081` — свободный порт на VPS. Для каждого дополнительного роутера выберите другой порт и отдельный ключ.
 
 ### 1.1. На роутере — создайте ключ
 
@@ -44,15 +44,15 @@ cat /root/.ssh/owrt-vps-tunnel.pub
 Второй терминал на компьютере:
 
 ```sh
-ssh admin@vps.example.com
+ssh root@vps.example.com
 ```
 
-Внутри SSH-сессии VPS на Debian/Ubuntu с OpenSSH:
+Внутри SSH-сессии VPS под `root` на Debian/Ubuntu с OpenSSH:
 
 ```sh
-sudo adduser --disabled-password --gecos "" owrt-tunnel
-sudo install -d -o owrt-tunnel -g owrt-tunnel -m 700 /home/owrt-tunnel/.ssh
-sudoedit /home/owrt-tunnel/.ssh/authorized_keys
+adduser --disabled-password --gecos "" owrt-tunnel
+install -d -o owrt-tunnel -g owrt-tunnel -m 700 /home/owrt-tunnel/.ssh
+nano /home/owrt-tunnel/.ssh/authorized_keys
 ```
 
 Вставьте одну строку. Замените фрагмент `ssh-ed25519 AAAA... owrt-vps-tunnel` на полную публичную строку с роутера:
@@ -64,11 +64,11 @@ restrict,port-forwarding,permitlisten="127.0.0.1:22081",command="/bin/false" ssh
 Сохраните файл:
 
 ```sh
-sudo chown owrt-tunnel:owrt-tunnel /home/owrt-tunnel/.ssh/authorized_keys
-sudo chmod 600 /home/owrt-tunnel/.ssh/authorized_keys
+chown owrt-tunnel:owrt-tunnel /home/owrt-tunnel/.ssh/authorized_keys
+chmod 600 /home/owrt-tunnel/.ssh/authorized_keys
 ```
 
-Для выделенного пользователя ограничьте форвардинг обратным TCP-форвардингом (`AllowTcpForwarding remote` в блоке `Match User owrt-tunnel`), а порт — интерфейсом loopback (`GatewayPorts no`). Если меняли настройки SSH, проверьте их через `sudo sshd -t` перед перечитыванием службы. Оставьте текущую административную сессию открытой и проверьте отдельный вход после изменений. Порт 22081 в firewall открывать не нужно. [Ограничения ключей OpenSSH](https://man.openbsd.org/sshd.8#AUTHORIZED_KEYS_FILE_FORMAT) · [Настройки SSH-сервера](https://man.openbsd.org/sshd_config)
+Для выделенного пользователя ограничьте форвардинг обратным TCP-форвардингом (`AllowTcpForwarding remote` в блоке `Match User owrt-tunnel`), а порт — интерфейсом loopback (`GatewayPorts no`). Если меняли настройки SSH, проверьте их через `sshd -t` перед перечитыванием службы. Оставьте текущую административную сессию открытой и проверьте отдельный вход после изменений. Порт 22081 в firewall открывать не нужно. [Ограничения ключей OpenSSH](https://man.openbsd.org/sshd.8#AUTHORIZED_KEYS_FILE_FORMAT) · [Настройки SSH-сервера](https://man.openbsd.org/sshd_config)
 
 ### 1.3. На роутере — запустите туннель
 
@@ -100,10 +100,10 @@ ss -ltn | grep ':22081'
 В третьем терминале на компьютере:
 
 ```sh
-ssh -J admin@vps.example.com -p 22081 root@127.0.0.1
+ssh -J root@vps.example.com -p 22081 root@127.0.0.1
 ```
 
-`admin` используется для входа на VPS, `root` — на роутер. Для подключения через VPS административному пользователю нужен доступ к SSH-форвардингу на `127.0.0.1:22081`. При первом входе сверьте отпечаток SSH-сервера роутера с тем, который проверили по LAN. После входа выполните:
+Здесь два разных входа. `root@vps.example.com` — на VPS, а `root@127.0.0.1` — на роутер через туннель. Если на VPS вход под root отключён, укажите своего SSH-пользователя в командах подключения к VPS и выполняйте административные команды на VPS через `sudo`. Для подключения через VPS административному пользователю нужен доступ к SSH-форвардингу на `127.0.0.1:22081`. При первом входе сверьте отпечаток SSH-сервера роутера с тем, который проверили по LAN. После входа выполните:
 
 ```sh
 hostname
