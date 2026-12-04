@@ -33,8 +33,15 @@ def main():
     parser.add_argument('--bootstrap-only',action='store_true',help='Focused repeat of the SSH/payload suite, without repeating the completed driver/maintenance suites')
     parser.add_argument('--bridge-only',action='store_true',help='Focused published-v125 adapter/signature/rollback contract, with disposable system calls')
     parser.add_argument('--panel-only',action='store_true',help='Repeat only the real owner HTTP check/start flow of the published v125 updater')
+    parser.add_argument('--candidate-commit',type=str,
+                        help='Package vps/ files from this commit (e.g. fd2afe1) instead of the working tree')
+    parser.add_argument('--two-hop',action='store_true',
+                        help='Also run the signed v125-r9 -> v126-r10 hop-2 test with login/DB/heartbeat checks')
     parser.add_argument('--xray-sha256',required=True)
     args=parser.parse_args()
+    if args.two_hop:
+        args.bridge_only=True
+        if not args.candidate_commit: args.candidate_commit='fd2afe1'
     if args.panel_only: args.bridge_only=True
     if args.bridge_only and (args.bootstrap_tests or args.bootstrap_only): raise SystemExit('Choose one focused VM suite')
     if args.bootstrap_only: args.bootstrap_tests=True
@@ -47,7 +54,8 @@ def main():
     data=args.xray_archive.read_bytes()
     if hashlib.sha256(data).hexdigest()!=args.xray_sha256: raise SystemExit('Xray fixture checksum mismatch')
     with zipfile.ZipFile(io.BytesIO(data)) as archive: binary=archive.read('xray')
-    output=ROOT/('.test-output/fleet-legacy-panel-ubuntu' if args.panel_only else
+    output=ROOT/('.test-output/fleet-two-hop-ubuntu' if args.two_hop else
+                 '.test-output/fleet-legacy-panel-ubuntu' if args.panel_only else
                  '.test-output/fleet-legacy-bridge-ubuntu' if args.bridge_only else
                  '.test-output/fleet-bootstrap-ssh-ubuntu' if args.bootstrap_only else
                  '.test-output/fleet-bootstrap-ubuntu' if args.bootstrap_tests else '.test-output/fleet-server-ubuntu')
@@ -65,17 +73,22 @@ def main():
             def add(name,blob,mode=0o600):
                 info=tarfile.TarInfo(name); info.size=len(blob); info.mode=mode
                 archive.addfile(info,io.BytesIO(blob))
+            def vps_bytes(name):
+                if args.candidate_commit:
+                    return subprocess.check_output(['git','show',args.candidate_commit+':vps/'+name],
+                                                   cwd=ROOT).replace(b'\r\n',b'\n')
+                return (ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n')
             for name in ('owrt-remote-hub.py','hub_fleet_migration.py','hub_fleet_api.py','hub_fleet_driver.py',
                          'hub_release.py','hub_import.py','hub_extensions.py','mobile_api.py','router-models.json',
                          'hub_fleet_bootstrap.py','hub_fleet_entry.py',
                          'log-maintenance.py','update-public-key.pem'):
-                add('vps/'+name,(ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n'))
+                add('vps/'+name,vps_bytes(name))
             add('tests/__init__.py',b'')
             for name in ('hub_http_fixture.py','test_fleet_driver.py','test_log_maintenance.py'):
                 add('tests/'+name,(ROOT/'tests'/name).read_bytes().replace(b'\r\n',b'\n'))
             if args.bridge_only:
                 for name in ('hub_legacy_bridge.py','owrt-remote-run.sh','owrt-remote-fleet.service'):
-                    add('vps/'+name,(ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n'))
+                    add('vps/'+name,vps_bytes(name))
                 add('scripts/embed-security-bridge.py',(ROOT/'scripts/embed-security-bridge.py').read_bytes().replace(b'\r\n',b'\n'))
                 for name in ('test_legacy_security_bridge.py','test_legacy_panel_update_flow.py'):
                     add('tests/'+name,(ROOT/'tests'/name).read_bytes().replace(b'\r\n',b'\n'))
@@ -89,6 +102,15 @@ def main():
                     raise SystemExit('Immutable published v125 fixture changed')
                 add('tests/fixtures/published-v125.py',source)
                 add('tests/fixtures/published-v125.sha256',hashlib.sha256(source).hexdigest().encode())
+            if args.two_hop:
+                for commit in ('fd2afe1','c461dfc'):
+                    for name in ('owrt-remote-hub.py','mobile_api.py','log-maintenance.py','router-models.json',
+                                 'hub_import.py','hub_fleet_migration.py','hub_fleet_api.py','hub_fleet_driver.py',
+                                 'hub_fleet_bootstrap.py','hub_release.py'):
+                        add('fixtures/'+commit+'/'+name,
+                            subprocess.check_output(['git','show',commit+':vps/'+name],cwd=ROOT).replace(b'\r\n',b'\n'))
+                add('tests/test_two_hop_v126.py',(ROOT/'tests/test_two_hop_v126.py').read_bytes().replace(b'\r\n',b'\n'))
+                add('scripts/install-hub-v126.py',(ROOT/'scripts/install-hub-v126.py').read_bytes().replace(b'\r\n',b'\n'))
             if args.bootstrap_tests:
                 add('tests/test_fleet_bootstrap.py',(ROOT/'tests/test_fleet_bootstrap.py').read_bytes().replace(b'\r\n',b'\n'))
                 add('tests/test_fleet_worker.py',(ROOT/'tests/test_fleet_worker.py').read_bytes().replace(b'\r\n',b'\n'))
@@ -207,6 +229,11 @@ def main():
                     result=remote('cd '+stage+' && python3 -W ignore::SyntaxWarning -m unittest '+suite+' -v',timeout=900,stream=True)
                     print((result.stdout+result.stderr).decode('utf-8','replace')[-2200:],flush=True)
                     (output/'bridge-result.txt').write_text('UBUNTU_LEGACY_BRIDGE_CONTRACT_OK\n',encoding='utf-8')
+                if args.two_hop:
+                    print('Checking signed v125-r9 -> v126-r10 update preserves login, DB and heartbeat…',flush=True)
+                    result=remote('cd '+stage+' && python3 -W ignore::SyntaxWarning -m unittest tests.test_two_hop_v126 -v',timeout=600,stream=True)
+                    print((result.stdout+result.stderr).decode('utf-8','replace')[-2200:],flush=True)
+                    (output/'two-hop-result.txt').write_text('UBUNTU_TWO_HOP_V126_OK\n',encoding='utf-8')
                 if not args.bootstrap_only and not args.bridge_only:
                     print('Checking log maintenance under actual Linux permissions and locks…',flush=True)
                     result=remote('cd '+stage+' && python3 -m unittest tests.test_log_maintenance -v',timeout=240)
@@ -214,7 +241,8 @@ def main():
                     (output/'maintenance-result.txt').write_text('UBUNTU_MAINTENANCE_TESTS_OK\n',encoding='utf-8')
                 remote('test ! -e /etc/systemd/system/owrt-fleet-fixture.service'+
                        ('; if command -v nginx >/dev/null; then nginx -t; fi' if not args.bootstrap_only and not args.bridge_only else ''))
-                marker=('UBUNTU_LEGACY_BRIDGE_CONTRACT_OK' if args.bridge_only else
+                marker=('UBUNTU_TWO_HOP_V126_OK' if args.two_hop else
+                        'UBUNTU_LEGACY_BRIDGE_CONTRACT_OK' if args.bridge_only else
                         'UBUNTU_BOOTSTRAP_SSH_ONLY_OK' if args.bootstrap_only else 'UBUNTU_FLEET_SERVER_XRAY_SYSTEMD_OK')
                 (output/'result.txt').write_text(marker+'\n',encoding='utf-8')
                 print(marker,flush=True)
