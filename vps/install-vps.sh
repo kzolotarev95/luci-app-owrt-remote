@@ -226,9 +226,48 @@ install_log_limits() {
 	rm -f "$maintenance_candidate"
 }
 
+install_owrt_account() {
+	if getent passwd owrt >/dev/null; then
+		return
+	fi
+	getent group owrt >/dev/null || $SUDO groupadd --system owrt
+	$SUDO useradd --system --gid owrt --home-dir /nonexistent \
+		--no-create-home --shell /usr/sbin/nologin owrt
+}
+
 install_xray_service() {
 	xray_bin="$(command -v xray || command -v /usr/local/bin/xray || command -v /usr/bin/xray || true)"
 	[ -n "$xray_bin" ] || return 0
+	getent group xray >/dev/null || $SUDO groupadd --system xray
+	id -u xray >/dev/null 2>&1 || $SUDO useradd --system --gid xray --no-create-home --shell /usr/sbin/nologin xray
+	$SUDO tee /opt/owrt-remote/prepare-xray-runtime.py >/dev/null <<'PY'
+import grp
+import json
+import os
+from pathlib import Path
+import pwd
+import tempfile
+
+source = Path("/etc/xray/owrt-remote.json")
+target = Path("/run/owrt-remote-xray/owrt-remote.json")
+config = json.loads(source.read_bytes())
+for inbound in config.get("inbounds", []):
+    tls = inbound.get("streamSettings", {}).get("tlsSettings", {})
+    for certificate in tls.get("certificates", []):
+        for name in ("certificate", "key"):
+            filename = certificate.pop(name + "File", None)
+            if filename:
+                certificate[name] = Path(filename).read_text(encoding="ascii").splitlines()
+
+fd, temporary = tempfile.mkstemp(dir=target.parent)
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as output:
+        json.dump(config, output)
+        os.fchown(output.fileno(), pwd.getpwnam("xray").pw_uid, grp.getgrnam("xray").gr_gid)
+    os.replace(temporary, target)
+finally:
+    Path(temporary).unlink(missing_ok=True)
+PY
 	$SUDO tee /etc/systemd/system/owrt-remote-xray.service >/dev/null <<EOF
 [Unit]
 Description=OpenWrt Remote Xray Reverse
@@ -237,9 +276,38 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=$xray_bin run -config /etc/xray/owrt-remote.json
+# Drop до не-root (аудит v130r2, 2026-12-04). Конфиг 0600 root копируется в /run
+# root-ExecStartPre (+), процесс читает только свою private-копию под xray:xray.
+User=xray
+Group=xray
+RuntimeDirectory=owrt-remote-xray
+RuntimeDirectoryMode=0700
+ExecStartPre=+/usr/bin/python3 /opt/owrt-remote/prepare-xray-runtime.py
+ExecStart=$xray_bin run -config /run/owrt-remote-xray/owrt-remote.json
 Restart=on-failure
 RestartSec=3
+# --- systemd hardening (аудит v130r2, 2026-12-04) ---
+# Все inbounds >1024 (8443 + 18xxx/19xxx), поэтому CAP_NET_BIND_SERVICE не нужен.
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 
 [Install]
 WantedBy=multi-user.target
@@ -251,9 +319,13 @@ open_firewall() {
 	if command -v ufw >/dev/null 2>&1; then
 		$SUDO ufw allow 80/tcp >/dev/null 2>&1 || true
 		$SUDO ufw allow 443/tcp >/dev/null 2>&1 || true
-		$SUDO ufw allow 8088/tcp >/dev/null 2>&1 || true
+		# Панель слушает только 127.0.0.1:8088 и отдаётся через nginx на 443.
+		# Публичный порт 8088 не открываем (аудит v130r2).
 		# Use the actual Hub listeners. A hardcoded 8443 rule left updated
 		# 8445 clients blocked even though Xray's local TLS test succeeded.
+		# Run regardless of Reality: the audit opens only non-loopback VLESS
+		# listeners (TLS on 8445) and skips the loopback Reality listener
+		# (127.0.0.1:8443), so a mixed TLS+Reality Hub keeps its TLS agents.
 		$SUDO /opt/owrt-remote/owrt-remote-run.sh reverse-firewall --apply || die "не удалось открыть фактический порт Reverse TLS Hub"
 	fi
 }
@@ -308,11 +380,11 @@ enable_https() {
 		return 0
 	fi
 	info "Включаю HTTPS/SSL..."
-	if $SUDO env RAW_URL="$RAW_BASE" /opt/owrt-remote/enable-https.sh "$host"; then
+	if $SUDO env RAW_URL="$RAW_BASE" /opt/owrt-remote/enable-https.sh "$host" "${OWRT_REMOTE_REALITY_SNI:-}"; then
 		HTTPS_OK=1
 		return 0
 	fi
-	warn "HTTPS не включился автоматически. HTTP-панель уже работает, после проверки firewall можно запустить enable-https.sh вручную."
+	warn "HTTPS не включился автоматически. Проверьте локальный Hub и запустите enable-https.sh вручную."
 	return 0
 }
 
@@ -331,7 +403,6 @@ print_result() {
 	else
 		info "  http://$host/       (порт 80 не ответил, проверь firewall или занятый порт)"
 	fi
-	info "  http://$host:8088/"
 	info ""
 	info "Вход:"
 	info "  login:    $HUB_LOGIN"
@@ -342,11 +413,14 @@ print_result() {
 	info "  sudo ss -lntp | grep -E ':(80|443|8088|8445)'"
 	info "  curl -sS http://127.0.0.1:8088/health"
 	if [ "${HTTPS_OK:-0}" = "1" ]; then
-		info "  curl -k https://127.0.0.1/health"
+		info "  curl -k --resolve $host:443:127.0.0.1 https://$host/health"
 	fi
 	info ""
 	info "Если снаружи не открывается, открой в firewall VPS-провайдера:"
-	info "  80/tcp, 443/tcp, 8088/tcp, 8445/tcp"
+	info "  80/tcp, 443/tcp"
+	if [ -z "${OWRT_REMOTE_REALITY_SNI:-}" ]; then
+		info "  8445/tcp для Reverse TLS по умолчанию"
+	fi
 	if [ "${HTTPS_OK:-0}" != "1" ]; then
 		info ""
 		info "Включить HTTPS вручную:"
@@ -376,6 +450,7 @@ main() {
 	install_xray_binary
 	install_files
 	install_python_deps_v2
+	install_owrt_account
 	install_xray_service
 	open_firewall
 	start_hub
