@@ -5,6 +5,7 @@ APP_NAME="OWRT Hub"
 STATE_DIR="${OWRT_REMOTE_STATE_DIR:-/var/lib/owrt-remote}"
 ACME_WEBROOT="$STATE_DIR/acme-webroot"
 HOSTNAME_ARG="${1:-${HTTPS_HOST:-}}"
+REALITY_HOST="${2:-${OWRT_REMOTE_REALITY_SNI:-}}"
 EMAIL="${EMAIL:-}"
 STAGING="${STAGING:-0}"
 TLS_CERT_MODE=""
@@ -91,7 +92,11 @@ EOF
 		$SUDO chmod +x /usr/sbin/policy-rc.d
 		policy_created=1
 	fi
-	if ! apt_get install -y nginx; then
+	set -- nginx
+	if [ -n "$REALITY_HOST" ]; then
+		set -- "$@" libnginx-mod-stream
+	fi
+	if ! apt_get install -y "$@"; then
 		if [ "$policy_created" = "1" ]; then
 			$SUDO rm -f /usr/sbin/policy-rc.d
 		fi
@@ -126,6 +131,7 @@ EOF
 	$SUDO tee /etc/nginx/sites-available/owrt-remote >/dev/null <<EOF
 server {
 	listen 80 default_server;
+	listen [::]:80 default_server;
 	server_name $host _;
 
 	location /.well-known/acme-challenge/ {
@@ -134,21 +140,7 @@ server {
 	}
 
 	location / {
-		proxy_pass http://127.0.0.1:8088;
-		proxy_http_version 1.1;
-		proxy_set_header Host \$http_host;
-		proxy_set_header X-Real-IP \$remote_addr;
-		proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-		proxy_set_header X-Forwarded-Proto http;
-		proxy_set_header X-Forwarded-Host \$http_host;
-		proxy_set_header X-Forwarded-Port \$server_port;
-		proxy_set_header Upgrade \$http_upgrade;
-		proxy_set_header Connection \$owrt_remote_connection_upgrade;
-		proxy_read_timeout 3600s;
-		proxy_send_timeout 3600s;
-		proxy_connect_timeout 30s;
-		proxy_buffering off;
-		proxy_request_buffering off;
+		return 404;
 	}
 }
 EOF
@@ -159,7 +151,7 @@ EOF
 start_nginx_http_bootstrap() {
 	host="$1"
 	write_nginx_http_bootstrap_config "$host"
-	$SUDO nginx -t
+	$SUDO nginx -t || die "nginx: конфигурация не прошла проверку"
 	$SUDO systemctl enable --now nginx
 	$SUDO systemctl restart nginx
 }
@@ -296,11 +288,54 @@ EOF
 	TLS_KEY_PATH="$key_path"
 }
 
+write_reality_nginx() {
+	$SUDO mkdir -p /var/www/owrt-remote-status
+	if [ ! -e /var/www/owrt-remote-status/index.html ]; then
+		$SUDO tee /var/www/owrt-remote-status/index.html >/dev/null <<'EOF'
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Service status</title>
+<h1>Service status</h1><p>Operational.</p></html>
+EOF
+	fi
+	$SUDO tee /etc/nginx/conf.d/owrt-remote-status.conf >/dev/null <<EOF
+server {
+	listen 127.0.0.1:9443 ssl;
+	server_name $REALITY_HOST;
+	ssl_certificate /etc/letsencrypt/live/$REALITY_HOST/fullchain.pem;
+	ssl_certificate_key /etc/letsencrypt/live/$REALITY_HOST/privkey.pem;
+	ssl_protocols TLSv1.2 TLSv1.3;
+	server_tokens off;
+	root /var/www/owrt-remote-status;
+}
+EOF
+	# Debian/Ubuntu includes modules-enabled at nginx's top level.
+	$SUDO tee /etc/nginx/modules-enabled/99-owrt-remote-stream.conf >/dev/null <<EOF
+stream {
+	map \$ssl_preread_server_name \$owrt_remote_backend {
+		$host 127.0.0.1:8444;
+		default 127.0.0.1:8443;
+	}
+
+	server {
+		listen 443;
+		listen [::]:443;
+		ssl_preread on;
+		proxy_pass \$owrt_remote_backend;
+	}
+}
+EOF
+}
+
 enable_nginx_tls() {
 	host="$1"
 	cert_path="$2"
 	key_path="$3"
 	hsts_line=""
+	panel_listen='listen 443 ssl;'
+	if [ -n "$REALITY_HOST" ]; then
+		write_reality_nginx
+		panel_listen='listen 127.0.0.1:8444 ssl;'
+	fi
 	[ -f "$cert_path" ] || die "не найден сертификат: $cert_path"
 	[ -f "$key_path" ] || die "не найден ключ: $key_path"
 	if [ "$TLS_CERT_MODE" = "letsencrypt" ]; then
@@ -314,6 +349,7 @@ enable_nginx_tls() {
 	$SUDO tee /etc/systemd/system/owrt-remote.service.d/https.conf >/dev/null <<EOF
 [Service]
 Environment=OWRT_REMOTE_EXTRA_PORTS=
+Environment=OWRT_REMOTE_BIND=127.0.0.1
 Environment=OWRT_REMOTE_PUBLIC_URL=https://$host
 Environment=OWRT_REMOTE_TLS_CERT=
 Environment=OWRT_REMOTE_TLS_KEY=
@@ -336,6 +372,7 @@ EOF
 	$SUDO tee /etc/nginx/sites-available/owrt-remote >/dev/null <<EOF
 server {
 	listen 80 default_server;
+	listen [::]:80 default_server;
 	server_name $host _;
 
 	location /.well-known/acme-challenge/ {
@@ -349,7 +386,7 @@ server {
 }
 
 server {
-	listen 443 ssl;
+	$panel_listen
 	server_name $host;
 
 	ssl_certificate $cert_path;
@@ -367,10 +404,10 @@ $hsts_line
 		proxy_http_version 1.1;
 		proxy_set_header Host \$http_host;
 		proxy_set_header X-Real-IP \$remote_addr;
-		proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+		proxy_set_header X-Forwarded-For \$remote_addr;
 		proxy_set_header X-Forwarded-Proto https;
 		proxy_set_header X-Forwarded-Host \$http_host;
-		proxy_set_header X-Forwarded-Port \$server_port;
+		proxy_set_header X-Forwarded-Port 443;
 		proxy_set_header Upgrade \$http_upgrade;
 		proxy_set_header Connection \$owrt_remote_connection_upgrade;
 		proxy_read_timeout 3600s;
@@ -399,17 +436,17 @@ EOF
 		$SUDO ufw allow 443/tcp >/dev/null 2>&1 || true
 	fi
 
-	$SUDO systemctl daemon-reload
-	$SUDO systemctl restart owrt-remote
-	$SUDO nginx -t
-	$SUDO systemctl enable --now nginx
-	$SUDO systemctl restart nginx
+	$SUDO nginx -t || die "nginx: конфигурация не прошла проверку"
+	$SUDO systemctl daemon-reload || die "systemd: не удалось перечитать службы"
+	$SUDO systemctl restart owrt-remote || die "не удалось перезапустить Hub"
+	$SUDO systemctl enable --now nginx || die "не удалось запустить nginx"
+	$SUDO systemctl restart nginx || die "не удалось перезапустить nginx"
 }
 
 check_https() {
 	i=1
 	while [ "$i" -le 20 ]; do
-		if curl -kfsS --max-time 3 https://127.0.0.1/health >/dev/null 2>&1; then
+		if curl -kfsS --max-time 3 --resolve "$host:443:127.0.0.1" "https://$host/health" >/dev/null 2>&1; then
 			return 0
 		fi
 		sleep 1
@@ -422,6 +459,16 @@ main() {
 	host="$(detect_host)"
 	[ -n "$host" ] || die "не смог определить IP/домен. Запусти: sh -s -- YOUR_DOMAIN_OR_IP"
 
+	printf '%s\n' "$host" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.-]*$' || die "Некорректный адрес панели"
+	if [ -n "$REALITY_HOST" ]; then
+		for domain in "$host" "$REALITY_HOST"; do
+			printf '%s\n' "$domain" | grep -Eq '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*$' ||
+				die "Для SNI нужны два доменных имени"
+		done
+		[ "$host" != "$REALITY_HOST" ] || die "SNI Reality и домен панели должны различаться"
+	elif [ -f /etc/nginx/modules-enabled/99-owrt-remote-stream.conf ]; then
+		die "Укажите домен Reality вторым аргументом для действующей SNI-конфигурации"
+	fi
 	info "Включаю HTTPS для $APP_NAME..."
 	info "Адрес: $host"
 	require_hub_files
@@ -435,6 +482,10 @@ main() {
 	if ! check_nginx_http_bootstrap; then
 		die "временный HTTP на 80 порту не отвечает локально. Проверь, не занят ли порт 80 другим сервисом"
 	fi
+	if [ -n "$REALITY_HOST" ]; then
+		(issue_cert "$REALITY_HOST" && use_letsencrypt_cert "$REALITY_HOST") ||
+			die "Не получен сертификат для $REALITY_HOST"
+	fi
 	if issue_cert "$host" && use_letsencrypt_cert "$host"; then
 		info "Let's Encrypt сертификат получен."
 	else
@@ -444,7 +495,7 @@ main() {
 	enable_nginx_tls "$host" "$TLS_CERT_PATH" "$TLS_KEY_PATH"
 	if ! check_https; then
 		$SUDO systemctl status owrt-remote --no-pager -l || true
-		die "HTTPS не ответил на https://127.0.0.1/health"
+		die "HTTPS не ответил на https://$host/health"
 	fi
 
 	info ""
@@ -457,11 +508,10 @@ main() {
 	info "Панель:"
 	info "  https://$host/"
 	info "  http://$host/"
-	info "  http://$host:8088/"
 	info ""
 	info "Проверь:"
 	info "  sudo ss -lntp | grep -E ':(80|443|8088)'"
-	info "  curl -k https://127.0.0.1/health"
+	info "  curl -k --resolve $host:443:127.0.0.1 https://$host/health"
 	info "============================================================"
 }
 
