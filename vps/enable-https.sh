@@ -11,6 +11,8 @@ STAGING="${STAGING:-0}"
 TLS_CERT_MODE=""
 TLS_CERT_PATH=""
 TLS_KEY_PATH=""
+SNAPSHOT_DIR=""
+HTTPS_FINAL_OK=0
 
 if [ "$(id -u)" -eq 0 ]; then
 	SUDO=""
@@ -29,6 +31,46 @@ warn() {
 die() {
 	printf 'ERROR: %s\n' "$*" >&2
 	exit 1
+}
+
+snapshot_nginx_state() {
+	SNAPSHOT_DIR="$STATE_DIR/nginx-rollback-$(date +%Y%m%d-%H%M%S)-$$"
+	$SUDO mkdir -p "$SNAPSHOT_DIR"
+	if [ -d /etc/nginx ]; then
+		$SUDO tar -C /etc/nginx -cf "$SNAPSHOT_DIR/nginx-config.tar" .
+	fi
+	if systemctl is-active --quiet nginx 2>/dev/null; then
+		printf 'active\n' | $SUDO tee "$SNAPSHOT_DIR/nginx-was-active" >/dev/null
+	fi
+}
+
+restore_nginx_state() {
+	[ -n "${SNAPSHOT_DIR:-}" ] || return 0
+	[ -f "$SNAPSHOT_DIR/nginx-config.tar" ] || return 0
+	warn "Возвращаю сохранённую конфигурацию nginx (откат)..."
+	$SUDO tar -C /etc/nginx -xf "$SNAPSHOT_DIR/nginx-config.tar"
+	if $SUDO nginx -t >/dev/null 2>&1; then
+		if [ -f "$SNAPSHOT_DIR/nginx-was-active" ]; then
+			$SUDO systemctl enable nginx >/dev/null 2>&1 || true
+		fi
+		$SUDO systemctl restart nginx >/dev/null 2>&1 || true
+		info "Конфигурация nginx восстановлена."
+	else
+		warn "nginx не прошёл проверку после отката; проверь конфигурацию вручную"
+	fi
+}
+
+cleanup_on_exit() {
+	if [ "${HTTPS_FINAL_OK:-0}" != "1" ]; then
+		restore_nginx_state
+	fi
+}
+
+has_working_https_vhost() {
+	# Действующим считаем любой серверный блок, уже терминирующий TLS для
+	# панели (listen 443 ssl, либо loopback-порт 8444 за SNI-маршрутизацией).
+	grep -rEl '^[[:space:]]*listen[[:space:]].*ssl' \
+		/etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null | grep -q .
 }
 
 apt_get() {
@@ -471,14 +513,26 @@ main() {
 	fi
 	info "Включаю HTTPS для $APP_NAME..."
 	info "Адрес: $host"
+	trap cleanup_on_exit EXIT
 	require_hub_files
+	snapshot_nginx_state
 	install_certbot
 	install_nginx
 	if is_ipv4 "$host" && ! certbot --help all 2>/dev/null | grep -q -- '--ip-address'; then
 		die "этот certbot не умеет IP-сертификаты. Нужен свежий certbot 5.4+ через snap."
 	fi
 	ensure_hub_http
-	start_nginx_http_bootstrap "$host"
+	# Не заменяем действующий HTTPS-vhost до получения сертификата: временная
+	# HTTP-конфигурация нужна только там, где HTTPS ещё не поднят. Иначе отказ
+	# Certbot оставляет панель без HTTPS (возврат делает cleanup_on_exit).
+	if has_working_https_vhost; then
+		info "Действующий HTTPS-vhost найден; сохраняю его до получения сертификата."
+		$SUDO nginx -t || die "nginx: действующая конфигурация не проходит проверку"
+		$SUDO systemctl enable --now nginx >/dev/null 2>&1 || true
+		$SUDO systemctl restart nginx || die "не удалось перезапустить nginx с действующей конфигурацией"
+	else
+		start_nginx_http_bootstrap "$host"
+	fi
 	if ! check_nginx_http_bootstrap; then
 		die "временный HTTP на 80 порту не отвечает локально. Проверь, не занят ли порт 80 другим сервисом"
 	fi
@@ -497,6 +551,7 @@ main() {
 		$SUDO systemctl status owrt-remote --no-pager -l || true
 		die "HTTPS не ответил на https://$host/health"
 	fi
+	HTTPS_FINAL_OK=1
 
 	info ""
 	info "============================================================"

@@ -323,9 +323,10 @@ open_firewall() {
 		# Публичный порт 8088 не открываем (аудит v130r2).
 		# Use the actual Hub listeners. A hardcoded 8443 rule left updated
 		# 8445 clients blocked even though Xray's local TLS test succeeded.
-		if [ -z "${OWRT_REMOTE_REALITY_SNI:-}" ]; then
-			$SUDO /opt/owrt-remote/owrt-remote-run.sh reverse-firewall --apply || die "не удалось открыть фактический порт Reverse TLS Hub"
-		fi
+		# Run regardless of Reality: the audit opens only non-loopback VLESS
+		# listeners (TLS on 8445) and skips the loopback Reality listener
+		# (127.0.0.1:8443), so a mixed TLS+Reality Hub keeps its TLS agents.
+		$SUDO /opt/owrt-remote/owrt-remote-run.sh reverse-firewall --apply || die "не удалось открыть фактический порт Reverse TLS Hub"
 	fi
 }
 
