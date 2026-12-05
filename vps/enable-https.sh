@@ -3,7 +3,7 @@ set -u
 
 APP_NAME="OWRT Hub"
 STATE_DIR="${OWRT_REMOTE_STATE_DIR:-/var/lib/owrt-remote}"
-ACME_WEBROOT="$STATE_DIR/acme-webroot"
+ACME_WEBROOT="${OWRT_REMOTE_ACME_WEBROOT:-/opt/owrt-remote/acme-webroot}"
 HOSTNAME_ARG="${1:-${HTTPS_HOST:-}}"
 EMAIL="${EMAIL:-}"
 STAGING="${STAGING:-0}"
@@ -173,7 +173,7 @@ require_hub_files() {
 
 ensure_hub_http() {
 	$SUDO mkdir -p "$ACME_WEBROOT/.well-known/acme-challenge"
-	$SUDO chmod 755 "$STATE_DIR" "$ACME_WEBROOT" "$ACME_WEBROOT/.well-known" "$ACME_WEBROOT/.well-known/acme-challenge" 2>/dev/null || true
+	$SUDO chmod 755 "$ACME_WEBROOT" "$ACME_WEBROOT/.well-known" "$ACME_WEBROOT/.well-known/acme-challenge" 2>/dev/null || true
 	if ! curl -fsS --max-time 3 http://127.0.0.1:8088/health >/dev/null 2>&1; then
 		$SUDO systemctl restart owrt-remote
 	fi
