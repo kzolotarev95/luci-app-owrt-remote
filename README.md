@@ -168,10 +168,6 @@ owrt-remote status
 
 OWRT Hub для Android 8.0+. Версия приложения — 0.3.15; публикуется в релизе [v130-r2](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/tag/v130-r2).
 
-[Скачать Android APK 0.3.15-v126](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v130-r2/OWRT-Hub-Android-0.3.15-v126.apk)
-
-`OWRT-Hub-Android-0.3.15-v126.apk` — приложение для телефона (Android 8.0+). `luci-app-owrt-remote_130-r2_openwrt-25.12_noarch.apk` из того же релиза — пакет для роутера OpenWrt 25.12; на телефон его не устанавливайте.
-
 <h2> Схема работы</h2>
 
 </div>
