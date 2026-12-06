@@ -17,7 +17,7 @@ class LocalSignedPortFixTests(unittest.TestCase):
         directory=self.root/'bundle';directory.mkdir()
         files={**self.release_files,'owrt-remote-hub.py':base.NEW}
         for name,value in files.items():(directory/name).write_bytes(value)
-        raw=json.dumps({'schema':1,'sequence':1,'files':{name:{'size':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+        raw=json.dumps({'schema':1,'sequence':2010003,'files':{name:{'size':len(data),'sha256':hashlib.sha256(data).hexdigest()}
             for name,data in files.items()}}).encode()
         (directory/'hub-release.json').write_bytes(raw)
         (directory/'hub-release.sig').write_bytes(self.signing_key.sign(raw))
@@ -48,7 +48,7 @@ class LocalSignedPortFixTests(unittest.TestCase):
 
     def test_local_older_signed_sequence_stops_before_worker(self):
         directory=self.bundle()
-        (self.directory/'trusted-release.json').write_text(json.dumps({'sequence':2,'manifest_sha256':'a'*64}))
+        (self.directory/'trusted-release.json').write_text(json.dumps({'sequence':2010004,'manifest_sha256':'a'*64}))
         with self.assertRaisesRegex(ValueError,'older than'):self.prepare_local(directory)
         self.assertEqual(self.target.read_bytes(),base.SOURCE)
 

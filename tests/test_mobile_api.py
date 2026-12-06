@@ -551,7 +551,7 @@ class MobileUpdateTests(unittest.TestCase):
         verifier=importlib.util.module_from_spec(spec);spec.loader.exec_module(verifier)
         files={name:(ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n') for name in verifier.FILES}
         files['owrt-remote-hub.py']=self.new
-        body=json.dumps({'schema':1,'sequence':1,'files':{name:{'size':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+        body=json.dumps({'schema':1,'sequence':2010003,'files':{name:{'size':len(data),'sha256':hashlib.sha256(data).hexdigest()}
             for name,data in files.items()}}).encode()
         (self.directory/'release.json').write_bytes(body);(self.directory/'release.sig').write_bytes(key.sign(body))
         for name,data in files.items():
@@ -559,7 +559,7 @@ class MobileUpdateTests(unittest.TestCase):
             if name not in ('owrt-remote-hub.py','mobile_api.py'):self.target.with_name(name).write_bytes(data)
         def verify(raw,signature,public_key):
             key.public_key().verify(signature,raw);return json.loads(raw)
-        patcher=mock.patch.object(hub,'signed_release_module',return_value=SimpleNamespace(verify=verify,verify_files=verifier.verify_files))
+        patcher=mock.patch.object(hub,'signed_release_module',return_value=SimpleNamespace(verify=verify,verify_files=verifier.verify_files,RETIRED_LEGACY_SEQUENCE=verifier.RETIRED_LEGACY_SEQUENCE))
         patcher.start();self.addCleanup(patcher.stop)
 
     def test_update_preserves_newer_native_features_in_confirmed_candidate(self):

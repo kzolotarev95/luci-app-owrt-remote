@@ -88,7 +88,8 @@ class UpdateTests(unittest.TestCase):
             self.signing_key.public_key().verify(signature, body)
             return json.loads(body)
         mock.patch.object(hub, 'signed_release_module', return_value=SimpleNamespace(
-            verify=verify, verify_files=verifier.verify_files)).start()
+            verify=verify, verify_files=verifier.verify_files,
+            RETIRED_LEGACY_SEQUENCE=verifier.RETIRED_LEGACY_SEQUENCE)).start()
         def candidate(manager, revision=''):
             request = hub.urllib.request.Request(manager.source + '/vps/owrt-remote-hub.py')
             with hub.urllib.request.urlopen(request, timeout=15) as response:
@@ -96,7 +97,7 @@ class UpdateTests(unittest.TestCase):
                     raise ValueError('HTTPS required')
                 data = response.read(hub.HUB_UPDATE_LIMIT + 1)
             files = {**self.release_files, 'owrt-remote-hub.py': data}
-            body = json.dumps({'schema':1, 'sequence':1, 'files':{name:{'size':len(value),
+            body = json.dumps({'schema':1, 'sequence':2010003, 'files':{name:{'size':len(value),
                 'sha256':hashlib.sha256(value).hexdigest()} for name,value in files.items()}}).encode()
             manager.signed_release = (files, body, self.signing_key.sign(body), json.loads(body))
             return data
