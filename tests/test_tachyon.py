@@ -39,7 +39,9 @@ class StateTests(unittest.TestCase):
             hub.upsert_router(self.conn, dict(id=rid, entry_port=port))
 
     def beat(self, rid='a', tachyon=None):
-        return hub.heartbeat(self.conn, dict(id=rid, xray='running', tachyon=tachyon))
+        row = hub.get_router(self.conn, rid)
+        return hub.heartbeat(self.conn, dict(id=rid, xray='running', tachyon=tachyon,
+            agent_identity=hub.router_agent_identity(row)))
 
     def test_independent_install_stop_remove_reinstall_and_network_recovery(self):
         a = self.beat(tachyon=detected())
@@ -398,8 +400,9 @@ class ProxyTests(unittest.TestCase):
             thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
             self.addCleanup(self.close, server, thread)
         with self.app.conn() as conn:
-            hub.upsert_router(conn, {'id': 'main', 'entry_port': 18880})
-            hub.heartbeat(conn, {'id': 'main', 'tachyon': detected()})
+            main = hub.upsert_router(conn, {'id': 'main', 'entry_port': 18880})
+            hub.heartbeat(conn, {'id': 'main', 'tachyon': detected(),
+                                 'agent_identity': hub.router_agent_identity(main)})
             conn.execute("update routers set tachyon_entry_port=? where id='main'", (self.backend.server_port,))
             hub.upsert_router(conn, {'id': 'absent'})
 

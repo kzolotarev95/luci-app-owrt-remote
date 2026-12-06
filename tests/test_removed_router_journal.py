@@ -22,7 +22,10 @@ class RemovedJournalHttpTests(base.HubHttpFixture):
             conn.execute('insert into router_logs values (?, ?)', ('main', marker))
             conn.execute("update routers set notes='Keep my notes' where id='main'")
         before = self.app.db_path.stat().st_size
-        self.request('/api/heartbeat', {'id':'main','xray':'stopped','xray_control':1}, cookie=False, agent=True)
+        with self.app.conn() as conn:
+            identity = hub.router_agent_identity(hub.get_router(conn, 'main'))
+        self.request('/api/heartbeat', {'id':'main','xray':'stopped','xray_control':1,
+                                        'agent_identity': identity}, cookie=False, agent=True)
         with self.app.conn() as conn:
             self.assertFalse(conn.execute("select 1 from sqlite_master where name='router_logs'").fetchone())
             self.assertEqual(conn.execute("select notes from routers where id='main'").fetchone()[0], 'Keep my notes')

@@ -123,6 +123,9 @@ class HubFixture:
             with self.app.conn() as conn:
                 row = hub.get_router(conn, payload['id'])
             headers['Authorization'] = 'Bearer ' + hub.router_agent_token(row, self.app.agent_token)
+            # A current (v126-r10+) agent proves its VLESS identity on every
+            # heartbeat; a freshly upserted router requires it.
+            payload = {**payload, 'agent_identity': hub.router_agent_identity(row)}
         body = None
         if payload is not None:
             headers["Content-Type"] = "application/json"

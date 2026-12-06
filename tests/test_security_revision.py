@@ -101,6 +101,22 @@ class SecurityTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {'OWRT_REMOTE_REVERSE_TLS_SERVER_NAME': 'hub.example'}, clear=True):
             self.assertEqual(hub.client_transport_settings('192.0.2.1')['tlsSettings']['serverName'], 'hub.example')
 
+    def test_missing_reverse_tls_certificate_names_files_and_fix(self):
+        # rc=3's upstream cause «Нужен сертификат reverse TLS» must tell the
+        # operator exactly which file is missing and how to fix it, while the
+        # mandatory check stays in place.
+        with mock.patch.dict(os.environ, {
+                'OWRT_REMOTE_REVERSE_TLS_CERT': '/tmp/missing-cert.pem',
+                'OWRT_REMOTE_REVERSE_TLS_KEY': '/tmp/missing-key.pem'}, clear=True):
+            with self.assertRaises(ValueError) as error:
+                hub.server_transport_settings()
+        message = str(error.exception)
+        self.assertIn('сертификат /tmp/missing-cert.pem', message)
+        self.assertIn('приватный ключ /tmp/missing-key.pem', message)
+        self.assertIn('OWRT_REMOTE_REVERSE_TLS_CERT', message)
+        self.assertIn('OWRT_REMOTE_REVERSE_TLS_KEY', message)
+        self.assertIn('hub.env', message)
+
     def test_third_party_logrotate_rules_remain_verbatim_and_never_enter_pruning(self):
         custom = '/etc/csqtt/csqtt.log {\n weekly\n rotate 30\n copytruncate\n}\n'
         generated, paths = maintenance.retention_config(custom)

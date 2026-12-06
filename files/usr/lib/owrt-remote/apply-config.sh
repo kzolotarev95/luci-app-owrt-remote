@@ -107,7 +107,7 @@ if [ "$provision" = 0 ]; then
 	"$service" enable
 	"$service" restart
 	committed=1
-	owrt-remote heartbeat
+	owrt-remote heartbeat rebind
 	exit
 fi
 

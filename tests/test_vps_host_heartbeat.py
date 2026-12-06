@@ -29,8 +29,11 @@ class HostCommands(base.HubHttpFixture):
             self.assertIn("uci set owrtremote.main.vless_uuid='" + row['vless_uuid'] + "'", config)
 
     def beat(self, router='main', result=None, **extra):
+        with self.app.conn() as conn:
+            identity = hub.router_agent_identity(hub.get_router(conn, router))
         payload = {'id': router, 'xray': 'stopped', 'xray_control': 1, 'vps_host_control': 1,
-                   'vps_host': 'old.example', 'vps_host_mode': 'manual', **extra}
+                   'vps_host': 'old.example', 'vps_host_mode': 'manual',
+                   'agent_identity': identity, **extra}
         if result:
             payload['xray_control_result'] = result
         raw, _ = self.request('/api/heartbeat', payload, cookie=False, agent=True)

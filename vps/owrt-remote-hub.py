@@ -4632,6 +4632,7 @@ def heartbeat(conn, payload):
         # instance with the same ID. New config carries a new VLESS identity.
         router = row_to_router(row)
         router['_heartbeat_ignored'] = True
+        router['_heartbeat_ignored_reason'] = 'deleted_router' if router_deleted(row) else 'identity_mismatch'
         conn.commit()
         return router
     ts = now_ts()
@@ -4659,6 +4660,7 @@ def heartbeat(conn, payload):
     if ignored and row:
         router = row_to_router(row)
         router['_heartbeat_ignored'] = True
+        router['_heartbeat_ignored_reason'] = 'stale_or_duplicate_heartbeat'
         return router
     if ordered:
         if order.get('boot') and order['boot'] != boot:
@@ -4743,6 +4745,7 @@ def heartbeat(conn, payload):
     if not changed.rowcount:
         router = row_to_router(get_router(conn, router_id))
         router['_heartbeat_ignored'] = True
+        router['_heartbeat_ignored_reason'] = 'router_deleted_or_identity_changed'
         return router
     old_tachyon = router_tachyon(row)
     old_endpoint = old_tachyon.get('port', 0) if old_tachyon.get('installed') and old_tachyon.get('mode') == 'standalone' else 0
@@ -4755,6 +4758,7 @@ def heartbeat(conn, payload):
             conn.commit()
             router = row_to_router(get_router(conn, router_id))
             router['_heartbeat_ignored'] = True
+            router['_heartbeat_ignored_reason'] = 'identity_changed_during_heartbeat'
             return router
         current_entry = current['tachyon_entry_port']
         if not current_entry:
@@ -5042,7 +5046,17 @@ def server_transport_settings(security=''):
     cert = os.environ.get('OWRT_REMOTE_REVERSE_TLS_CERT') or os.environ.get('OWRT_REMOTE_TLS_CERT') or '/etc/owrt-remote/tls/fullchain.pem'
     key = os.environ.get('OWRT_REMOTE_REVERSE_TLS_KEY') or os.environ.get('OWRT_REMOTE_TLS_KEY') or '/etc/owrt-remote/tls/privkey.pem'
     if not Path(cert).is_file() or not Path(key).is_file():
-        raise ValueError('Нужен сертификат reverse TLS: OWRT_REMOTE_REVERSE_TLS_CERT/KEY')
+        missing = []
+        if not Path(cert).is_file():
+            missing.append('сертификат ' + cert)
+        if not Path(key).is_file():
+            missing.append('приватный ключ ' + key)
+        raise ValueError(
+            'Не найден ' + ' и '.join(missing) + '. '
+            'Укажи OWRT_REMOTE_REVERSE_TLS_CERT и OWRT_REMOTE_REVERSE_TLS_KEY в hub.env '
+            '(или устаревшие OWRT_REMOTE_TLS_CERT/KEY), затем перезапусти owrt-remote на VPS. '
+            'Либо выполни vps/enable-https.sh — он выпустит сертификат Let\'s Encrypt и пропишет эти переменные в systemd drop-in.'
+        )
     return {'security': 'tls', 'tlsSettings': {'minVersion': '1.2', 'certificates': [{'certificateFile': cert, 'keyFile': key}]}}
 
 
@@ -5295,6 +5309,16 @@ def cmd_reverse_firewall(args):
     print('REVERSE_FIREWALL=' + json.dumps(audit))
     if audit['missing']:
         raise ValueError('В UFW нет правила для Reverse TLS Hub: ' + ', '.join(map(str, audit['missing'])))
+
+
+def agent_facing_xray_error(operation):
+    """Обобщённое сообщение об ошибке Xray для аутентифицированного агента.
+
+    Агент роутера не владелец: heartbeat-ответ не должен раскрывать абсолютные
+    пути cert/key. Подробности (в т.ч. пути) остаются в журнале Hub и в
+    owner-facing /api/xray/reload|restart.
+    """
+    return 'Не удалось %s Xray на VPS; проверь журнал Hub.' % operation
 
 
 def reload_vps_xray(db_path=DB_PATH):
@@ -23698,10 +23722,13 @@ exit 127
                 with self.app.conn() as conn:
                     router = heartbeat(conn, payload)
                     heartbeat_ignored = router.pop('_heartbeat_ignored', False)
+                    ignored_reason = router.pop('_heartbeat_ignored_reason', '')
                     xray_command = None if heartbeat_ignored else xray_control_exchange(conn, router['id'], payload)
                     if heartbeat_ignored:
                         # A retired agent must not receive the new instance's
                         # tunnel credentials in the heartbeat response.
+                        if ignored_reason:
+                            self.log_message("heartbeat ignored for %s: %s", router['id'], ignored_reason)
                         router = {'id': router['id'], 'deleted': bool(router.get('deleted_at')), 'online': False}
                     else:
                         router.update(row_to_router(get_router(conn, router['id'])))
@@ -23713,14 +23740,14 @@ exit 127
                         xray_reload = reload_vps_xray(self.app.db_path)
                     except Exception as exc:
                         self.log_message("heartbeat xray reload error: %s", exc)
-                        xray_reload = {"error": str(exc)}
+                        xray_reload = {"error": agent_facing_xray_error("обновить конфигурацию")}
                 xray_restart = None
                 if not heartbeat_ignored and payload.get("event") == "wan-reconnect":
                     try:
                         xray_restart = maybe_restart_vps_xray_after_wan_reconnect(router["id"])
                     except Exception as exc:
                         self.log_message("wan reconnect xray restart error: %s", exc)
-                        xray_restart = {"error": str(exc)}
+                        xray_restart = {"error": agent_facing_xray_error("перезапустить")}
                 self.send_json(
                     200,
                     {

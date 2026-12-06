@@ -119,7 +119,30 @@ class RouterDeletionTests(HubHttpFixture):
         self.assertFalse((self.media / 'main').exists())
 
     def test_existing_active_router_accepts_legacy_agents(self):
+        # A router registered before the v126 identity handshake keeps
+        # heartbeat_requires_identity=0 and must keep accepting legacy agents
+        # that do not send agent_identity (backward compatibility).
+        with self.app.conn() as conn:
+            conn.execute("update routers set heartbeat_requires_identity=0 where id='main'")
         self.assertFalse(self.beat()['heartbeat_ignored'])
+
+    def test_ignored_heartbeat_classifies_reason_not_hidden(self):
+        # The client's rc=3 «Hub ignored the report» must be diagnosable: the
+        # Hub records which check rejected the heartbeat instead of dropping it
+        # silently. A stale-config agent after recreate/re-restore hits the
+        # identity check, while a tombstone is reported as deleted.
+        self.delete()
+        fresh = self.create()
+        with self.app.conn() as conn:
+            stale = hub.heartbeat(conn, {'id': 'main',
+                'agent_identity': hub.router_agent_identity(self.old)})
+            self.assertTrue(stale['_heartbeat_ignored'])
+            self.assertEqual(stale['_heartbeat_ignored_reason'], 'identity_mismatch')
+            hub.delete_router(conn, 'main')
+            tombstone = hub.heartbeat(conn, {'id': 'main',
+                'agent_identity': hub.router_agent_identity(fresh)})
+            self.assertTrue(tombstone['_heartbeat_ignored'])
+            self.assertEqual(tombstone['_heartbeat_ignored_reason'], 'deleted_router')
 
     def test_recreate_always_rotates_credentials_even_if_old_values_are_submitted(self):
         self.delete()
