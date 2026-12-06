@@ -54,7 +54,7 @@ differences between the published agent and the previous local heartbeat
 transport fix. The agent itself is not replaced.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-wan-dns-fix.ps1" -Router "root@192.168.2.1" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-wan-dns-fix.ps1" -Router "root@192.168.2.1" -Action Install
 ```
 
 The installer saves the first backup at
@@ -64,7 +64,7 @@ It does not restart Xray or regenerate configuration/routing. Installation
 verification/reload failures restore the file from that attempt.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-wan-dns-fix.ps1" -Router "root@192.168.2.1" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-wan-dns-fix.ps1" -Router "root@192.168.2.1" -Action Rollback
 ```
 
 Rollback restores the entire saved `wan.sh`; use it before installing later

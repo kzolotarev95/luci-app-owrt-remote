@@ -65,7 +65,7 @@ wan_reconcile_xray
         request = json.loads(requests[0])
         self.assertEqual(set(request["instances"]), {"xray"})
         self.assertEqual(request["instances"]["xray"]["command"], ["/usr/sbin/owrt-remote", "run"])
-        self.assertEqual(request["instances"]["xray"]["respawn"], ["3600", "5", "5"])
+        self.assertEqual(request["instances"]["xray"]["respawn"], ["3600", "15", "0"])
         self.assertFalse(self.directory.joinpath("owrt-remote-xray-recovery").exists())
         self.assertNotIn("secret-test-token", result.stderr)
 

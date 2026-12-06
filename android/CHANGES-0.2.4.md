@@ -24,7 +24,7 @@
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-android-note-delete.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Install
 ```
 
 Резервная копия: `/root/owrt-remote-backup-before-android-note-delete-024-v123`.
@@ -34,7 +34,7 @@ health и защиту API. На старом API удаление скрыто;
 Откат VPS из той же копии:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Rollback
 ```
 
 Установите `OWRT-Hub-Android-0.2.4-v123.apk` поверх 0.2.3 на телефоне.

@@ -18,13 +18,13 @@ Android использует штатный `LinearGradient` в отдельно
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-router-name-gradient.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Install
 ```
 
 Откат:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Rollback
 ```
 
 Резервная копия: `/root/owrt-remote-backup-before-router-name-gradient-v125`.

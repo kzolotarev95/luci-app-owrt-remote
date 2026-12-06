@@ -122,13 +122,13 @@ storage. Из вывода удаляются пароль и строки с и
 ## Установка локальной версии на VPS из Windows PowerShell
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-router-updates.ps1" -Vps "root@193.233.82.38" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-router-updates.ps1" -Vps "root@203.0.113.50" -Action Install
 ```
 
 Откат Hub (уже установленные на роутеры версии не откатываются этой командой):
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-router-updates.ps1" -Vps "root@193.233.82.38" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-router-updates.ps1" -Vps "root@203.0.113.50" -Action Rollback
 ```
 
 Резервная копия: `/opt/owrt-remote/owrt-remote-hub.py.bak-before-router-reboot-all-v121`.

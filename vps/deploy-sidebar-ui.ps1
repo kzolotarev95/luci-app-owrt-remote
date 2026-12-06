@@ -1,5 +1,5 @@
 param(
-    [ValidateNotNullOrEmpty()][string]$Vps = 'root@132.243.19.232',
+    [ValidateNotNullOrEmpty()][string]$Vps = 'root@203.0.113.52',
     [ValidateSet('Install', 'Rollback')][string]$Action = 'Install',
     [switch]$PrepareOnly
 )

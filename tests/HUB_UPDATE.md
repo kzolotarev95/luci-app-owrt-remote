@@ -23,7 +23,7 @@
 Для локальной установки изменения кнопки и скрытия блока актуальной версии:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-update-status-ui.ps1" -Vps "root@193.233.82.38" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-update-status-ui.ps1" -Vps "root@203.0.113.50" -Action Install
 ```
 
 Скрипт сохраняет отдельную резервную копию `owrt-remote-hub.py.bak-before-update-status-ui-v121`.
@@ -99,7 +99,7 @@ API доступен только владельцу, POST требует CSRF-�
 Подготовить тест из Windows 11 PowerShell:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\test-hub-self-update.ps1" -Vps "root@193.233.82.38" -Action Prepare
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\test-hub-self-update.ps1" -Vps "root@203.0.113.50" -Action Prepare
 ```
 
 Для повторного теста вместо двух отдельных команд `Restore` и `Prepare`
@@ -108,7 +108,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\
 второй шаг не выполняется; исходная резервная копия не перезаписывается.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\test-hub-self-update.ps1" -Vps "root@193.233.82.38" -Action Retest
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\test-hub-self-update.ps1" -Vps "root@203.0.113.50" -Action Retest
 ```
 
 После `SELF_UPDATE_LOCAL_TEST_READY`:
@@ -129,7 +129,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\
 запущенной через `/health` сборки:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\test-hub-self-update.ps1" -Vps "root@193.233.82.38" -Action Status
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\test-hub-self-update.ps1" -Vps "root@203.0.113.50" -Action Status
 ```
 
 Успешный итог — `SELF_UPDATE_LOCAL_TEST_PASSED`.
@@ -145,7 +145,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\
 После проверки вернуть файл, который работал до подготовки теста:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\test-hub-self-update.ps1" -Vps "root@193.233.82.38" -Action Restore
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\test-hub-self-update.ps1" -Vps "root@203.0.113.50" -Action Restore
 ```
 
 Ожидается `SELF_UPDATE_LOCAL_TEST_RESTORED`. Скрипт проверяет резервную копию
@@ -160,7 +160,7 @@ Hub, проверяет `/health`, затем удаляет только соз
 ## Локальная установка с Windows 11
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-hub-self-update.ps1" -Vps "root@193.233.82.38" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-hub-self-update.ps1" -Vps "root@203.0.113.50" -Action Install
 ```
 
 После `HUB_SELF_UPDATE_V121_Install_OK` обновить страницу через Ctrl+F5.
@@ -168,7 +168,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\
 Откат локальной установки:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-hub-self-update.ps1" -Vps "root@193.233.82.38" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-hub-self-update.ps1" -Vps "root@203.0.113.50" -Action Rollback
 ```
 
 Используется резервная копия

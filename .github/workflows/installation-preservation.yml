@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'vps/enable-https.sh'
+      - 'vps/install.sh'
       - 'vps/install-vps.sh'
       - 'vps/deploy-log-maintenance.ps1'
       - 'vps/fleet-preparation-diagnostics.py'
@@ -28,4 +29,6 @@ jobs:
           python -m unittest tests.test_installation_preservation -v
           python -m py_compile scripts/bridge-update-diagnostics.py scripts/recover-incomplete-legacy-update.py vps/fleet-preparation-diagnostics.py
           sh -n vps/enable-https.sh
+          sh -n vps/install.sh
           sh -n vps/install-vps.sh
+          python -m unittest tests.test_vps_installer -v

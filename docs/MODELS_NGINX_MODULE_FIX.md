@@ -45,7 +45,7 @@ Certbot. [Состав пакета Ubuntu](https://packages.ubuntu.com/noble/am
 PowerShell Windows 11; укажите SSH-адрес именно нужного VPS:
 
 ```powershell
-$Vps = 'root@13.143.167.219'
+$Vps = 'root@203.0.113.51'
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-models-nginx-fix.ps1'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps $Vps -Action Install
 ```

@@ -71,7 +71,7 @@ opkg/APK остаются источником `package_version`; при нед�
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-tachyon-node-lifecycle-fix.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Install
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Router root@192.168.2.1 -Action Install
 ```
 
@@ -85,7 +85,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Router root@192.16
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Router root@192.168.2.1 -Action Rollback
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Rollback
 ```
 
 Откат файлов не возвращает данные нод, которые пользователь уже удалил.

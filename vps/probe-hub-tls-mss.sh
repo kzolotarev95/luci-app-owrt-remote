@@ -5,7 +5,7 @@ set -eu
 command -v systemctl >/dev/null && command -v systemd-run >/dev/null && command -v nft >/dev/null && command -v flock >/dev/null || {
     echo 'MSS_PROBE_STOPPED=required_vps_tools_missing';exit 1;
 }
-ip -o -4 addr show scope global | grep -Fq '132.243.19.232/' || {
+ip -o -4 addr show scope global | grep -Fq '203.0.113.52/' || {
     echo 'MSS_PROBE_STOPPED=wrong_vps';exit 1;
 }
 python3 - <<'PY'

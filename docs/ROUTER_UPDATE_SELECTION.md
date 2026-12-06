@@ -36,7 +36,7 @@
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-router-update-selection.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Install
 ```
 
 Установщик сохраняет исходник Hub и модуль мобильного API в
@@ -48,7 +48,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.16
 Откат файлов из этой резервной копии:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Rollback
 ```
 
 Проверки: `tests/test_router_updates.py` (выбор, индивидуальные пароли, ключи,

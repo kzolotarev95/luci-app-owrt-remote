@@ -228,7 +228,7 @@ def main():
     args = parser.parse_args()
     if os.geteuid() != 0 or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9._-]{0,63}', args.router_id) or not 1024 <= args.port <= 65535:
         raise ValueError('Invalid repair context')
-    if '132.243.19.232/' not in run(['ip', '-o', '-4', 'addr', 'show', 'scope', 'global']).decode():
+    if '203.0.113.52/' not in run(['ip', '-o', '-4', 'addr', 'show', 'scope', 'global']).decode():
         raise ValueError('Wrong VPS')
     os.umask(0o077)
     with (ROOT / 'security-migration/worker.lock').open('a+b') as lock:

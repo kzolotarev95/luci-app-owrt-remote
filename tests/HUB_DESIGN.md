@@ -32,7 +32,7 @@
 Установка на VPS из PowerShell Windows 11:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-hub-design.ps1" -Vps "root@138.124.79.58" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-hub-design.ps1" -Vps "root@203.0.113.54" -Action Install
 ```
 
 После установки обновить страницу и открыть «Эффекты → Дизайн».

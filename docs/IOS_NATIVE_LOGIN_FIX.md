@@ -54,12 +54,12 @@ WebKit на Windows не является физическим iPhone. Прич�
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-ios-native-login.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Install
 ```
 
 Отдельная резервная копия:
 `/root/owrt-remote-backup-before-ios-native-login-v125`.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Rollback
 ```

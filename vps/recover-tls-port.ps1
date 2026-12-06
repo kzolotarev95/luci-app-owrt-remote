@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet('root@132.243.19.232','132.243.19.232')][string]$Vps,
+    [ValidateSet('root@203.0.113.52','203.0.113.52')][string]$Vps,
     [ValidateSet('Install','Rollback')][string]$Action='Install',
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')][string]$RouterId='node-3',
     [ValidateRange(1024,65535)][int]$TlsPort=8445,

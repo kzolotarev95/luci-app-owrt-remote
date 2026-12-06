@@ -104,8 +104,17 @@ class ReverseFirewallTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'изменены'):self.cli(rollback=str(backup))
 
     def test_fresh_installer_uses_config_derived_ports_and_checks_errors(self):
-        source=(ROOT/'vps/install-vps.sh').read_text(encoding='utf-8')
+        source=(ROOT/'vps/install.sh').read_text(encoding='utf-8')
         block=source.split('open_firewall() {',1)[1].split('\n}',1)[0]
         self.assertIn('reverse-firewall --apply || die',block)
         self.assertNotIn('ufw allow 8443',block)
         self.assertNotIn('ufw allow 8445',block)
+
+    def test_installer_provisions_reverse_firewall_even_with_reality_sni(self):
+        # A mixed TLS+Reality Hub still needs its public TLS port opened in UFW.
+        # The Reality listener is loopback and the audit already skips it, so
+        # the installer must not skip reverse-firewall when Reality SNI is set.
+        source=(ROOT/'vps/install.sh').read_text(encoding='utf-8')
+        block=source.split('open_firewall() {',1)[1].split('\n}',1)[0]
+        self.assertIn('reverse-firewall --apply || die',block)
+        self.assertNotIn('if [ -z "${OWRT_REMOTE_REALITY_SNI',block)

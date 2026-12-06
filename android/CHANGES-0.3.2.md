@@ -34,7 +34,7 @@ APK устанавливается поверх предыдущей верси�
 по USB телефона с USB-отладкой:
 
 ```powershell
-$Repo = 'C:\Users\k.zolotarev95\Documents\openwrt overlay'
+$Repo = 'C:\Users\developer\Documents\openwrt overlay'
 $Adb = Join-Path $Repo '.test-output\android-build-tools\sdk\platform-tools\adb.exe'
 & $Adb -d install -r (Join-Path $Repo 'artifacts\android\OWRT-Hub-Android-0.3.2-v125.apk')
 # Откат на сохранённую предыдущую APK:

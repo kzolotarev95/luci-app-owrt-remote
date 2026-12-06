@@ -327,7 +327,7 @@ class OtherResourceTests(unittest.TestCase):
         self.assertIn("loadRouters({automatic: true})", page)
 
     def test_vps_terminal_contains_sqlite_fd_leak_command(self):
-        quick = hub.vps_quick_commands_html("193.233.82.38")
+        quick = hub.vps_quick_commands_html("203.0.113.50")
         self.assertIn("Сделать тест на утечку соединений SQLite панели Hub.", quick)
         self.assertIn("PID=$(pgrep -f &#x27;/opt/owrt-remote/owrt-remote-hub.py&#x27; | head -1)", quick)
         self.assertIn("HUBDB=$(ls -l /proc/$PID/fd", quick)

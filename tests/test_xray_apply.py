@@ -66,6 +66,34 @@ class XrayApplyPostTests(unittest.TestCase):
         self.assertIn('import',operations)
         self.assertNotIn('restart',operations)
 
+    def test_remote_provision_restores_previous_uci_if_hub_ignores_heartbeat(self):
+        config = self.root / 'provision.conf'
+        values = dict(enabled='1', router_id='test-router', hub_url='https://hub.example',
+                      hub_token='test-token', vless_uuid='test-uuid', vps_host='hub.example',
+                      vps_port='443', reality_public_key='example')
+        config.write_text(''.join(f"uci set owrtremote.main.{name}='{value}'\n"
+                                  for name, value in values.items()))
+        target = self.root / 'xray.json'
+        target.write_text('previous')
+        self.tool('uci', '#!/bin/sh\ncase "$1" in\n'
+                  'export) echo saved;;\n'
+                  '-q) printf "%s\n" "$TEST_ROOT/xray.json";;\n'
+                  '*) printf "%s\n" "$1" >>"$TEST_ROOT/operations";;\nesac\n')
+        self.tool('ubus', '#!/bin/sh\necho "{}"\n')
+        self.tool('jsonfilter', '#!/bin/sh\necho true\n')
+        self.tool('sleep', '#!/bin/sh\nexit 0\n')
+        self.tool('owrt-remote', '#!/bin/sh\ncase "$1" in\n'
+                  'render-client) echo candidate >"$TEST_ROOT/xray.json";;\n'
+                  'heartbeat) exit 3;;\nesac\n')
+        result = subprocess.run([SH, self.env['CONFIG_APPLIER'], '--provision', str(config), 'test-router'],
+                                capture_output=True, timeout=20, env=self.env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(target.read_text(), 'previous')
+        operations = (self.root / 'operations').read_text().splitlines()
+        self.assertIn('import', operations)
+        self.assertNotIn('enable', operations)
+        self.assertEqual(operations.count('restart'), 2)
+
     def test_wrong_key_and_missing_post_proof_do_not_change_config(self):
         self.post("uci set owrtremote.main.router_name='Router'\n",authenticated=False)
         self.assertFalse((self.root/'operations').exists())

@@ -42,7 +42,7 @@ TLS/REALITY этим исправлением не добавляются; дл�
 ## Установка локального исправления
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-xray-compat-fix.ps1" -Router "root@192.168.2.1" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-xray-compat-fix.ps1" -Router "root@192.168.2.1" -Action Install
 ```
 
 Скрипт сохраняет агент и CGI в
@@ -55,7 +55,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\
 бинарник, boot-кэш и настройки сохраняются:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-xray-compat-fix.ps1" -Router "root@192.168.2.1" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-xray-compat-fix.ps1" -Router "root@192.168.2.1" -Action Rollback
 ```
 
 ## Проверки
@@ -107,8 +107,8 @@ UUID, reverse tags и серверная конфигурация остаютс
 предыдущий JSON и код. Совместимый бинарник и boot-кэш сохраняются.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-xray-reverse-fix.ps1" -Router "root@192.168.2.1" -Action Install
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-xray-reverse-fix.ps1" -Router "root@192.168.2.1" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-xray-reverse-fix.ps1" -Router "root@192.168.2.1" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-xray-reverse-fix.ps1" -Router "root@192.168.2.1" -Action Rollback
 ```
 
 На VPS обновляется генератор клиентского JSON. Сам Xray и его серверный
@@ -116,8 +116,8 @@ JSON не заменяются. Проверяется SHA-256 реально з
 локальный `/health?panel-update=1`; при ошибке возвращается предыдущий Hub.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-xray-reverse-vps.ps1" -Vps "root@138.124.79.58" -Action Install
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-xray-reverse-vps.ps1" -Vps "root@138.124.79.58" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-xray-reverse-vps.ps1" -Vps "root@203.0.113.54" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-xray-reverse-vps.ps1" -Vps "root@203.0.113.54" -Action Rollback
 ```
 
 ## Установка APK на OpenWrt 25
@@ -150,8 +150,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\
 Это завершает необходимый для открытия панели шаг прерванного `install.sh`:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-xray-apk-fix.ps1" -Router "root@192.168.2.1" -Action Install
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-xray-apk-fix.ps1" -Router "root@192.168.2.1" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-xray-apk-fix.ps1" -Router "root@192.168.2.1" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-xray-apk-fix.ps1" -Router "root@192.168.2.1" -Action Rollback
 ```
 
 Резервная копия агента: `/root/owrt-remote-backup-before-xray-apk-v121`.

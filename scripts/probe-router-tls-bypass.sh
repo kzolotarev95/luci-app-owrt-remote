@@ -35,7 +35,7 @@ if netstat -lnt 2>/dev/null | awk -v port=":$port" '$4 ~ (port "$") {found=1} EN
     echo 'PROBE_STOPPED=temporary_port_busy';exit 1
 fi
 cat >"$scratch/config.json" <<JSON
-{"log":{"loglevel":"warning","access":"none","error":""},"inbounds":[{"listen":"127.0.0.1","port":$port,"protocol":"http","settings":{}}],"outbounds":[{"protocol":"freedom","settings":{"redirect":"132.243.19.232:8444","finalRules":[{"action":"allow","network":"tcp","port":8444}]},"streamSettings":{"sockopt":{"mark":2097152,"interface":"$device"}}}]}
+{"log":{"loglevel":"warning","access":"none","error":""},"inbounds":[{"listen":"127.0.0.1","port":$port,"protocol":"http","settings":{}}],"outbounds":[{"protocol":"freedom","settings":{"redirect":"203.0.113.52:8444","finalRules":[{"action":"allow","network":"tcp","port":8444}]},"streamSettings":{"sockopt":{"mark":2097152,"interface":"$device"}}}]}
 JSON
 timeout 8 "$binary" run -test -config "$scratch/config.json" >"$scratch/validation" 2>&1 || {
     echo 'PROBE_STOPPED=temporary_config_invalid';exit 1;

@@ -9,6 +9,25 @@ hub = base.hub
 
 
 class HostCommands(base.HubHttpFixture):
+    def test_agent_config_requires_the_token_for_the_requested_router(self):
+        with self.app.conn() as conn:
+            row = hub.get_router(conn, 'main')
+            token = hub.router_agent_token(row, self.app.agent_token)
+        for router_id, status in [('main', 200), ('other', 401)]:
+            url = f'http://127.0.0.1:{self.server.server_port}/api/agent/config?id={router_id}'
+            request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + token})
+            if status == 401:
+                with self.assertRaises(urllib.error.HTTPError) as rejected:
+                    urllib.request.urlopen(request, timeout=5)
+                self.assertEqual(rejected.exception.code, 401)
+                rejected.exception.close()
+                continue
+            with urllib.request.urlopen(request, timeout=5) as response:
+                config = response.read().decode()
+                self.assertEqual(response.headers['Cache-Control'], 'no-store')
+            self.assertIn("uci set owrtremote.main.router_id='main'", config)
+            self.assertIn("uci set owrtremote.main.vless_uuid='" + row['vless_uuid'] + "'", config)
+
     def beat(self, router='main', result=None, **extra):
         payload = {'id': router, 'xray': 'stopped', 'xray_control': 1, 'vps_host_control': 1,
                    'vps_host': 'old.example', 'vps_host_mode': 'manual', **extra}

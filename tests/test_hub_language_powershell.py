@@ -21,12 +21,12 @@ class LanguagePowerShellTests(unittest.TestCase):
             result=subprocess.run(command,env=env,capture_output=True,timeout=30)
             self.assertEqual(result.returncode,0,result.stderr.decode(errors='replace'))
             args=[base64.b64decode(line).decode() for line in (self.root/'ssh.txt').read_text().splitlines()]
-            self.assertEqual(args[:4],['-T','-o','ConnectTimeout=10','root@13.143.167.219'])
+            self.assertEqual(args[:4],['-T','-o','ConnectTimeout=10','root@203.0.113.51'])
             self.assertEqual(len(args),5)
             match=re.fullmatch(r'printf %s ([A-Za-z0-9+/=]+) \| base64 -d > (/tmp/owrt-hub-language-[a-f0-9]{32}/launch.sh) && sh \2',args[-1])
             self.assertIsNotNone(match)
             remote=base64.b64decode(match[1]).decode()
-            self.assertIn('/install.py '+action.lower()+' --expected-ip 13.143.167.219',remote)
+            self.assertIn('/install.py '+action.lower()+' --expected-ip 203.0.113.51',remote)
             if action=='Install':self.assertIn('if [ "$result" -eq 0 ]; then systemd-run',remote)
             if action=='Rollback':self.assertIn('--backup /root/owrt-hub-v126-before-20261201-000000-12345678',remote)
 

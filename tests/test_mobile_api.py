@@ -812,7 +812,7 @@ systemctl() {
 
 
     def test_installer_extracts_exact_helper_and_preserves_previous_file_on_bad_checksum(self):
-        installer = (ROOT / "vps/install-vps.sh").read_text(encoding="utf-8")
+        installer = (ROOT / "vps/install.sh").read_text(encoding="utf-8")
         extraction = installer.split(" <<'PY'\n", 1)[1].split("\nPY", 1)[0]
         source = self.root / "downloaded-hub.py"
         source.write_bytes((ROOT / "vps/owrt-remote-hub.py").read_bytes())

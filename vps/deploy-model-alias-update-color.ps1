@@ -5,7 +5,7 @@ param(
     [switch]$PrepareOnly
 )
 $ErrorActionPreference = 'Stop'
-if (-not $Vps -and -not $Router) { $Vps = 'root@13.143.167.219' }
+if (-not $Vps -and -not $Router) { $Vps = 'root@203.0.113.51' }
 if ($Vps) {
     & (Join-Path $PSScriptRoot 'deploy-native-mobile-api.ps1') -Vps $Vps -Action $Action `
         -BackupName 'owrt-remote-backup-before-model-alias-v125' -PrepareOnly:$PrepareOnly

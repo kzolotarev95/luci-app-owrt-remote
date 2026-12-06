@@ -34,7 +34,7 @@ usage() {
   owrt-remote stop-xray
   owrt-remote render-client [--stdout]
   owrt-remote run
-  owrt-remote heartbeat
+  owrt-remote heartbeat [rebind]
   owrt-remote heartbeat-loop
   owrt-remote heartbeat-diagnostics
   owrt-remote tachyon-status
@@ -692,7 +692,7 @@ render_client_config() (
 	case "$transport_security" in
 		tls) transport_tls=", \"tlsSettings\": {\"serverName\": \"$(json_escape "$(uci_get tls_server_name "$vps_host")")\", \"allowInsecure\": false, \"minVersion\": \"1.2\"}" ;;
 		reality) transport_tls=", \"realitySettings\": {\"serverName\": \"$(json_escape "$reality_server_name")\", \"publicKey\": \"$(json_escape "$reality_public_key")\", \"shortId\": \"$(json_escape "$reality_short_id")\", \"fingerprint\": \"$(json_escape "$reality_fingerprint")\", \"spiderX\": \"$(json_escape "$reality_spider_x")\"}" ;;
-		none) die 'OWRT Hub v130 поддерживает TLS или Reality. Примените TLS-конфигурацию из Hub.' ;;
+		none) die 'OWRT Hub v201 поддерживает TLS или Reality. Примените TLS-конфигурацию из Hub.' ;;
 		*) die 'Неподдерживаемая защита транспорта' ;;
 	esac
 	local wan_sockopt wan_xray_device
@@ -1233,6 +1233,12 @@ send_heartbeat() {
 			printf '%s\n' "$diagnostic" >"$dir/last"
 			mv -f "$dir/last" "${TMPDIR:-/tmp}/owrt-remote-heartbeat-last"
 			if [ "$rc" = 0 ] && grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' "$response"; then
+				if grep -Eq '"heartbeat_ignored"[[:space:]]*:[[:space:]]*true' "$response"; then
+					printf '%s\n' "endpoint=$safe_endpoint; rc=3; reason=heartbeat_ignored; HTTP=$http" >"$dir/last"
+					mv -f "$dir/last" "${TMPDIR:-/tmp}/owrt-remote-heartbeat-last"
+					log 'Heartbeat: Hub проигнорировал отчёт. Проверь актуальность конфигурации устройства и повтори heartbeat rebind.'
+					return 3
+				fi
 				fallback_base="$(heartbeat_base_from_endpoint "$endpoint")"
 				if ! heartbeat_apply_hub_update "$response" "$fallback_base"; then
 					log 'Heartbeat: Hub ответил, но обновление настроек не применилось'
@@ -1327,7 +1333,7 @@ wan_recover_xray() {
 	if [ "$last" -gt 0 ] && [ "$now" -ge "$last" ] && [ $((now-last)) -lt 300 ]; then return 0; fi
 	printf '%s\n' "$now" >"${TMPDIR:-/tmp}/owrt-remote-xray-recovery.last"
 	log 'Xray: WAN доступен, туннель остановлен; запрошен повторный запуск отдельного instance'
-	ubus call service add '{"name":"owrt-remote","instances":{"xray":{"command":["/usr/sbin/owrt-remote","run"],"env":{"OWRT_REMOTE_SERVICE_LOG":"1"},"respawn":["3600","5","5"],"stdout":true,"stderr":true}}}' >/dev/null || {
+	ubus call service add '{"name":"owrt-remote","instances":{"xray":{"command":["/usr/sbin/owrt-remote","run"],"env":{"OWRT_REMOTE_SERVICE_LOG":"1"},"respawn":["3600","15","0"],"stdout":true,"stderr":true}}}' >/dev/null || {
 		log 'ОШИБКА: procd не принял запрос восстановления Xray; Heartbeat продолжает работать'
 		return 1
 	}
@@ -1424,16 +1430,17 @@ heartbeat_self_heal() {
 }
 
 heartbeat_loop() {
-	local interval
+	local interval rc
 	interval="$(safe_num "$(uci_get heartbeat_interval 30)" 30)"
 	[ "$interval" -lt 10 ] && interval=10
 	log "Heartbeat: цикл запущен; интервал=${interval}s"
 	while :; do
-		if send_heartbeat >/dev/null 2>&1; then
-			heartbeat_mark_ok
-		else
-			heartbeat_self_heal
-		fi
+		rc=0
+		send_heartbeat >/dev/null 2>&1 || rc=$?
+		case "$rc" in
+			0|3) heartbeat_mark_ok ;;
+			*) heartbeat_self_heal ;;
+		esac
 		sleep "$(heartbeat_sleep_interval "$interval")"
 	done
 }

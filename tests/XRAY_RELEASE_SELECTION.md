@@ -74,7 +74,7 @@ rc и отдельные stdout/stderr. При ошибке эти сведен�
 Подставить доступный SSH-адрес удалённого роутера вместо `АДРЕС_РОУТЕРА`:
 
 ```powershell
-$Fix = "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-xray-release-fix.ps1"
+$Fix = "C:\Users\developer\Documents\openwrt overlay\vps\deploy-xray-release-fix.ps1"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Router "root@АДРЕС_РОУТЕРА" -Action Install
 ```
 

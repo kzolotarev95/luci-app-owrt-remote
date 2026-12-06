@@ -1,5 +1,5 @@
 param(
-    [ValidatePattern('^(root@)?[A-Za-z0-9][A-Za-z0-9.-]*$')][string]$Vps = 'root@13.143.167.219',
+    [ValidatePattern('^(root@)?[A-Za-z0-9][A-Za-z0-9.-]*$')][string]$Vps = 'root@203.0.113.51',
     [ValidateRange(1,65535)][int]$Port = 22,
     [ValidateSet('Install','Status','Rollback')][string]$Action = 'Status',
     [string]$SigningKey = (Join-Path $env:USERPROFILE '.codex\owrt-release-signing\hub-ed25519.pem'),

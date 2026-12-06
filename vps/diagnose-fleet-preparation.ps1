@@ -1,5 +1,5 @@
 param(
-    [ValidatePattern('^(root@)?[A-Za-z0-9][A-Za-z0-9.-]*$')][string]$Vps='root@13.143.167.219',
+    [ValidatePattern('^(root@)?[A-Za-z0-9][A-Za-z0-9.-]*$')][string]$Vps='root@203.0.113.51',
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')][string]$RouterId='main',
     [ValidateRange(1,65535)][int]$Port=22,
     [switch]$AllWaiting

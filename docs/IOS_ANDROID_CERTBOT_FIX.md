@@ -28,7 +28,7 @@ SHA256: `49d0dc3b4526f4897a39096d5e1ec3de99ce2a419a99639d96f58e79ba05f5c2`.
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-ios-android-certbot-fix.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Install
 ```
 
 Скрипт проверяет и устанавливает Hub/мобильный API, затем отдельно устанавливает
@@ -37,7 +37,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.16
 настройки обслуживания сохраняются в его подкаталоге `maintenance`.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Rollback
 ```
 
 Откат восстанавливает исходники и настройки обслуживания; уже удалённые по

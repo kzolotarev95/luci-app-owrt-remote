@@ -52,7 +52,7 @@ Xray загружается отдельно существующим агент
 Пример для OpenWrt 24.10 и основного роутера `192.168.2.1`:
 
 ```powershell
-$Repo = "C:\Users\k.zolotarev95\Documents\openwrt overlay"
+$Repo = "C:\Users\developer\Documents\openwrt overlay"
 $Package = Join-Path $Repo "artifacts\openwrt-packages\24.10\luci-app-owrt-remote_123-r1_openwrt-24.10_all.ipk"
 ssh root@192.168.2.1 'sysupgrade -b /root/owrt-before-package.tar.gz'
 if ($LASTEXITCODE -ne 0) { throw 'Резервная копия не создана' }
@@ -108,7 +108,7 @@ ssh root@192.168.2.1 'tar -xzf /root/owrt-before-package.tar.gz -C / etc/config/
 Локальный IPK без SDK можно собрать и проверить на Windows с Python 3.11+:
 
 ```powershell
-Set-Location "C:\Users\k.zolotarev95\Documents\openwrt overlay"
+Set-Location "C:\Users\developer\Documents\openwrt overlay"
 python scripts/openwrt_package.py local-ipk --output artifacts/remote-local.ipk
 python scripts/openwrt_package.py verify artifacts/remote-local.ipk
 ```

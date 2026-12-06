@@ -46,7 +46,7 @@
 Windows PowerShell 5.1, роутер пользователя:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-wan-recovery-fix.ps1" -Router "root@192.168.2.1" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-wan-recovery-fix.ps1" -Router "root@192.168.2.1" -Action Install
 ```
 
 Скрипт обновляет агент и WAN helper парой, сохраняет первую копию в
@@ -68,7 +68,7 @@ ssh root@192.168.2.1 'owrt-remote status; owrt-remote heartbeat-diagnostics; log
 Откат к коду до первого применения:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-wan-recovery-fix.ps1" -Router "root@192.168.2.1" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-wan-recovery-fix.ps1" -Router "root@192.168.2.1" -Action Rollback
 ```
 
 Для роутера друга нужен его собственный доступный SSH-адрес, VPN или человек

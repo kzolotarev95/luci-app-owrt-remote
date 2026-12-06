@@ -41,7 +41,7 @@ hotplug выбирается резервный. DNS и отдельная та�
 Установка из PowerShell Windows 11 (при необходимости заменить IP):
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-wan-multi.ps1" -Router "root@192.168.2.1" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-wan-multi.ps1" -Router "root@192.168.2.1" -Action Install
 ```
 
 Скрипт устанавливает CGI, LuCI, агент, WAN helper и hotplug вместе. До замены
@@ -56,7 +56,7 @@ VPS обновлять не требуется. Старый `deploy-wan-interfa
 Откат файлов и сохранённых перед установкой настроек:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-wan-multi.ps1" -Router "root@192.168.2.1" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-wan-multi.ps1" -Router "root@192.168.2.1" -Action Rollback
 ```
 
 Успех отката подтверждает `WAN_MULTI_ROUTER_Rollback_OK`. Восстанавливаются

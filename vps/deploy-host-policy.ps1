@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true)][ValidateSet('Router', 'Vps')][string]$Target,
     [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$Machine,
     [ValidateSet('Install', 'Rollback')][string]$Action = 'Install',
-    [string]$PinnedVpsHost = '193.233.82.38',
+    [string]$PinnedVpsHost = '203.0.113.50',
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$WanInterface = 'wan',
     [switch]$PreserveConnectionSettings,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$BackupName = 'host-policy-v121',

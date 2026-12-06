@@ -18,7 +18,7 @@ if not SH and os.name == "nt":
     SH = str(candidate) if candidate.exists() else None
 
 HEADER = "Server:\t\t8.8.8.8\nAddress:\t8.8.8.8:53\n\n"
-GOOD = HEADER + "Non-authoritative answer:\nName:\tbronsvn.developer.li\nAddress: 132.243.19.232\n"
+GOOD = HEADER + "Non-authoritative answer:\nName:\tbronsvn.developer.li\nAddress: 203.0.113.52\n"
 MOCKS = r'''
 safe_id() { printf '%s' "$1"; }
 wan_dns_server() { printf '%s' "${TEST_DNS:-8.8.8.8}"; }
@@ -62,7 +62,7 @@ class WanDnsTests(unittest.TestCase):
         return subprocess.run(args + [script.as_posix()], capture_output=True, encoding="utf-8",
                               env={**process_env, "TEST_ROOT": self.root.as_posix(), "TEST_RC": str(rc), **env}, timeout=15)
 
-    def save_cache(self, timestamp=1799999699, ip="132.243.19.231"):
+    def save_cache(self, timestamp=1799999699, ip="203.0.113.53"):
         self.cache.write_text(f"{timestamp} {ip}\n", encoding="ascii", newline="\n")
 
     def test_explicit_a_query_for_both_reported_resolvers_and_no_false_warning(self):
@@ -70,35 +70,35 @@ class WanDnsTests(unittest.TestCase):
             with self.subTest(dns=dns):
                 result = self.run_shell(TEST_DNS=dns)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout, "132.243.19.232")
+                self.assertEqual(result.stdout, "203.0.113.52")
                 self.assertEqual(result.stderr, "")
         self.assertEqual(self.root.joinpath("queries").read_text().splitlines(),
                          [f"-type=A -timeout=3 -retry=1 bronsvn.developer.li {dns}" for dns in ("8.8.8.8", "8.8.4.4")])
 
     def test_busybox_and_numbered_address_formats(self):
-        for address in ("Address: 132.243.19.232", "Address 1: 132.243.19.232", "Address 1: 132.243.19.232 bronsvn.developer.li"):
+        for address in ("Address: 203.0.113.52", "Address 1: 203.0.113.52", "Address 1: 203.0.113.52 bronsvn.developer.li"):
             with self.subTest(address=address):
                 self.cache.unlink(missing_ok=True)
                 result = self.run_shell(HEADER + "Name: bronsvn.developer.li\n" + address + "\n")
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout, "132.243.19.232")
+                self.assertEqual(result.stdout, "203.0.113.52")
 
     def test_cname_chain_case_and_trailing_dot(self):
-        reply = HEADER + "BrOnSvN.Developer.Li. canonical name = edge.example.\nedge.example canonical name = origin.example.\nName: origin.example\nAddress: 132.243.19.232\n"
+        reply = HEADER + "BrOnSvN.Developer.Li. canonical name = edge.example.\nedge.example canonical name = origin.example.\nName: origin.example\nAddress: 203.0.113.52\n"
         result = self.run_shell(reply)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "132.243.19.232")
+        self.assertEqual(result.stdout, "203.0.113.52")
 
     def test_host_containing_diagnostic_words_is_not_an_error(self):
         host = "timeout-servfail-refused.example"
         result = self.run_shell(GOOD.replace("bronsvn.developer.li", host),
                                 commands="wan_resolve_host " + host)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "132.243.19.232")
+        self.assertEqual(result.stdout, "203.0.113.52")
         self.assertEqual(result.stderr, "")
 
     def test_unrelated_name_and_unscoped_address_are_not_answers(self):
-        for reply in (HEADER + "Address: 132.243.19.232\n", HEADER + "Name: other.example\nAddress: 132.243.19.232\n"):
+        for reply in (HEADER + "Address: 203.0.113.52\n", HEADER + "Name: other.example\nAddress: 203.0.113.52\n"):
             with self.subTest(reply=reply):
                 result = self.run_shell(reply)
                 self.assertNotEqual(result.returncode, 0)
@@ -126,7 +126,7 @@ class WanDnsTests(unittest.TestCase):
     def test_malformed_empty_and_invalid_ipv4_are_parse_errors(self):
         for reply in ("", "unexpected output\n", HEADER + "*** Can't find bronsvn.developer.li: Parse error\n",
                       *(HEADER + f"Name: bronsvn.developer.li\nAddress: {ip}\n" for ip in
-                        ("999.243.19.232", "132.243.19", "132.243.19.232.evil", "0132.243.19.232", "", "-1.2.3.4"))):
+                        ("999.203.113.52", "203.0.113", "203.0.113.52.evil", "0203.0.113.52", "", "-1.2.3.4"))):
             with self.subTest(reply=reply):
                 result = self.run_shell(reply)
                 self.assertNotEqual(result.returncode, 0)
@@ -147,12 +147,12 @@ class WanDnsTests(unittest.TestCase):
 
     def test_fake_ip_is_rejected_and_later_valid_a_is_used(self):
         for ip in ("198.18.0.1", "198.19.255.255"):
-            result = self.run_shell(GOOD.replace("132.243.19.232", ip))
+            result = self.run_shell(GOOD.replace("203.0.113.52", ip))
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("reason=rejected_address", result.stderr)
-        result = self.run_shell(GOOD.replace("132.243.19.232", "198.18.0.1") + "Address: 132.243.19.232\n")
+        result = self.run_shell(GOOD.replace("203.0.113.52", "198.18.0.1") + "Address: 203.0.113.52\n")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "132.243.19.232")
+        self.assertEqual(result.stdout, "203.0.113.52")
         self.assertEqual(result.stderr, "")
 
     def test_success_refreshes_stale_cache_without_warning(self):
@@ -160,13 +160,13 @@ class WanDnsTests(unittest.TestCase):
         result = self.run_shell()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
-        self.assertEqual(self.cache.read_text(), "1800000000 132.243.19.232\n")
+        self.assertEqual(self.cache.read_text(), "1800000000 203.0.113.52\n")
 
     def test_recent_valid_cache_skips_lookup(self):
         self.save_cache(1799999701)
         result = self.run_shell("", 1)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "132.243.19.231")
+        self.assertEqual(result.stdout, "203.0.113.53")
         self.assertFalse(self.root.joinpath("queries").exists())
 
     def test_last_success_fallback_preserves_age_and_logs_exact_failure(self):
@@ -177,15 +177,15 @@ class WanDnsTests(unittest.TestCase):
                 before = self.cache.read_bytes()
                 result = self.run_shell(reply, rc)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout, "132.243.19.231")
+                self.assertEqual(result.stdout, "203.0.113.53")
                 self.assertIn("WAN DNS unavailable", result.stderr)
                 self.assertIn("reason=" + reason, result.stderr)
                 self.assertEqual(self.cache.read_bytes(), before)
 
     def test_expired_corrupt_future_and_ipv6_cache_are_never_fallback(self):
-        for timestamp, ip in ((1799996400, "132.243.19.231"), (1800000001, "132.243.19.231"),
-                              ("invalid", "132.243.19.231"), ("08", "132.243.19.231"),
-                              ("999999999999999999999999", "132.243.19.231"),
+        for timestamp, ip in ((1799996400, "203.0.113.53"), (1800000001, "203.0.113.53"),
+                              ("invalid", "203.0.113.53"), ("08", "203.0.113.53"),
+                              ("999999999999999999999999", "203.0.113.53"),
                               (1799999999, "2001:db8::1"), (1799999999, "999.1.1.1"),
                               (1799999999, "198.18.0.1"), (1799999999, "198.19.255.255")):
             with self.subTest(timestamp=timestamp, ip=ip):

@@ -1,6 +1,6 @@
 [CmdletBinding(DefaultParameterSetName = 'Vps')]
 param(
-    [Parameter(ParameterSetName = 'Vps')][ValidateNotNullOrEmpty()][string]$Vps = 'root@13.143.167.219',
+    [Parameter(ParameterSetName = 'Vps')][ValidateNotNullOrEmpty()][string]$Vps = 'root@203.0.113.51',
     [Parameter(Mandatory = $true, ParameterSetName = 'Router')][ValidateNotNullOrEmpty()][string]$Router,
     [ValidateSet('Install', 'Rollback')][string]$Action = 'Install',
     [switch]$PrepareOnly

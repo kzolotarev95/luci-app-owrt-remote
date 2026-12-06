@@ -49,7 +49,7 @@ Cookie получает согласованные `Max-Age` и `Expires`, со�
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-ios-session-fix.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Install
 ```
 
 Резервная копия серверных файлов:
@@ -57,5 +57,5 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.16
 Установка не удаляет и не сбрасывает существующие сессии.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Rollback
 ```

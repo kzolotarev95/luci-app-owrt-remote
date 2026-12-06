@@ -1,5 +1,5 @@
 param(
-    [ValidateNotNullOrEmpty()][string]$Vps = 'root@13.143.167.219',
+    [ValidateNotNullOrEmpty()][string]$Vps = 'root@203.0.113.51',
     [ValidateSet('Install', 'Rollback')][string]$Action = 'Install',
     [ValidatePattern('^owrt-remote-backup-[A-Za-z0-9_-]{1,96}$')]
     [string]$BackupName = 'owrt-remote-backup-before-logrotate-custom-v125',

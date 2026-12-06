@@ -10,7 +10,7 @@ import sys
 import tempfile
 import time
 
-HOST = '132.243.19.232'
+HOST = '203.0.113.52'
 BACKEND_PORT = 8444
 TEST_PORT = 8445
 DURATION = 180
@@ -206,7 +206,7 @@ def main():
                     check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
                 rule = ('table inet owrt_hub_tcp_front_probe {\n chain new_connections {\n'
                         ' type nat hook prerouting priority dstnat; policy accept;\n'
-                        ' ip daddr 132.243.19.232 tcp dport 8444 counter redirect to :8445\n }\n}\n')
+                        ' ip daddr 203.0.113.52 tcp dport 8444 counter redirect to :8445\n }\n}\n')
                 subprocess.run([nft_binary, '-f', '-'], input=rule.encode(), check=True,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
             except BaseException:

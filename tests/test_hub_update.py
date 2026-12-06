@@ -121,6 +121,17 @@ class UpdateTests(unittest.TestCase):
         (self.directory / 'release.json').write_bytes(encoded)
         (self.directory / 'release.sig').write_bytes(self.signing_key.sign(encoded))
 
+    def test_default_sources_are_the_standalone_repository(self):
+        # The Hub must never fall back to the upstream account: install
+        # snippets and the signed release channel are served from the
+        # standalone repository that publishes this branch.
+        self.assertEqual(hub.RAW_REPO_BASE,
+                         'https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main')
+        self.assertEqual(self.manager.source,
+                         'https://github.com/kzolotarev95/luci-app-owrt-remote/releases/latest/download')
+        self.assertNotIn('Blackorange0110', hub.RAW_REPO_BASE + self.manager.source)
+        self.assertNotIn('Blackorange0110', (ROOT / 'files/usr/lib/owrt-remote/panel-update.sh').read_text(encoding='utf-8'))
+
     def test_check_uses_own_repository_even_when_version_is_unchanged(self):
         for source in ('https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main',
                        'https://gitverse.ru/api/repos/kzolotarev95/luci-app-owrt-remote/raw/branch/main'):

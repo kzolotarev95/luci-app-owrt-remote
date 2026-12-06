@@ -63,7 +63,7 @@ class SetupPreservationTests(unittest.TestCase):
             self.assertEqual(self.execute(source, 'require_hub_files', root).returncode, 23)
 
     def test_fresh_installer_refuses_existing_core_or_database_before_changes(self):
-        source = (ROOT / 'vps/install-vps.sh').read_text(encoding='utf-8')
+        source = (ROOT / 'vps/install.sh').read_text(encoding='utf-8')
         for name in ['app/owrt-remote-hub.py', 'state/hub.db']:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)

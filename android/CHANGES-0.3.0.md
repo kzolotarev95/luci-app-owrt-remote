@@ -67,7 +67,7 @@ python .\android\build-support\sync-router-photos.py --check
 С USB-отладкой и единственным подключённым телефоном:
 
 ```powershell
-$Repo = 'C:\Users\k.zolotarev95\Documents\openwrt overlay'
+$Repo = 'C:\Users\developer\Documents\openwrt overlay'
 $Adb = Join-Path $Repo '.test-output\android-build-tools\sdk\platform-tools\adb.exe'
 & $Adb -d install -r (Join-Path $Repo 'android\app\build\outputs\apk\debug\app-debug.apk')
 # Откат локальной debug-сборки на предыдущую APK с тем же ключом:

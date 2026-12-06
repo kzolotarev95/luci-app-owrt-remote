@@ -18,7 +18,7 @@ import subprocess
 import time
 from urllib.parse import urlsplit
 
-VPS = '132.243.19.232'
+VPS = '203.0.113.52'
 HOST = 'bronsvn.developer.li'
 PORT = 8444
 CAPTURE_SECONDS = 20
@@ -183,7 +183,7 @@ def configuration():
         emit('ROUTER_REGISTRY', {'id': row['id'], 'port': row.get('vless_port'),
             'transport': row.get('transport_security'),
             'host_matches_friend': row.get('vps_host') in (HOST, VPS),
-            'host_points_to_own_vps': row.get('vps_host') in ('13.143.167.219', 'owrtzks95.duckdns.org'),
+            'host_points_to_own_vps': row.get('vps_host') in ('203.0.113.51', 'owrtzks95.duckdns.org'),
             'http_identity_in_listener': any(c.get('id') == row.get('vless_uuid') for c in clients),
             'ssh_identity_in_listener': any(c.get('id') == row.get('ssh_vless_uuid') for c in clients)})
     for version in ('TLSv1_2', 'TLSv1_3'):

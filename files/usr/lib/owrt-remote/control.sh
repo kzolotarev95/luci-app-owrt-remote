@@ -138,7 +138,7 @@ xray_control_execute() {
     fi
     rm -f "$CONTROL_STATE/stopped" || return 1
     if [ "$action" = start ] && xray_running; then printf 'Xray уже запущен.\n'; return 0; fi
-    ubus call service add '{"name":"owrt-remote","instances":{"xray":{"command":["/usr/sbin/owrt-remote","run"],"env":{"OWRT_REMOTE_SERVICE_LOG":"1"},"respawn":["3600","5","5"],"stdout":true,"stderr":true}}}' >/dev/null || return 1
+    ubus call service add '{"name":"owrt-remote","instances":{"xray":{"command":["/usr/sbin/owrt-remote","run"],"env":{"OWRT_REMOTE_SERVICE_LOG":"1"},"respawn":["3600","15","0"],"stdout":true,"stderr":true}}}' >/dev/null || return 1
     attempt=0
     while [ "$attempt" -lt 20 ]; do
         sleep 1

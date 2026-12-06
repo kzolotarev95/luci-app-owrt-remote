@@ -25,13 +25,13 @@
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-tachyon-detection-fix.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.19.232 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.52 -Action Install
 ```
 
 Установить агент на удалённый node-12 через существующий SSH-туннель VPS:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.19.232 -RouterId node-12 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.52 -RouterId node-12 -Action Install
 ```
 
 SSH отдельно запрашивает пароль VPS и пароль выбранного роутера; они могут
@@ -45,7 +45,7 @@ read-only и подключается через ProxyJump. Туннель не 
 Проверить node-12 отдельно, без переустановки и без изменения файлов:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.19.232 -RouterId node-12 -Action Status
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.52 -RouterId node-12 -Action Status
 ```
 
 Ожидается `TACHYON_CHECK_OK: node-12`. Команда показывает версию, режим, порт,
@@ -63,8 +63,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Router root@192.16
 Откат удалённого роутера и затем VPS:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.19.232 -RouterId node-12 -Action Rollback
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.19.232 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.52 -RouterId node-12 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.52 -Action Rollback
 ```
 
 В рамках исправления не меняются настройки и пакет самого Tachyon.
@@ -154,7 +154,7 @@ Tachyon сохраняется.
 
 ~~~powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-tachyon.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.19.232 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.52 -Action Install
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Router root@192.168.2.1 -Action Install
 ~~~
 
@@ -167,7 +167,7 @@ Heartbeat либо ревизию работающего Hub. База и кон
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Router root@192.168.2.1 -Action Rollback
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.19.232 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.52 -Action Rollback
 ~~~
 
 Копия на каждом устройстве: /root/owrt-remote-backup-before-tachyon-integration-v121.
@@ -242,7 +242,7 @@ Tachyon возвращал ответ HTTP-стенда Админки. Посл
 
 ~~~powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-tachyon-route-fix.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.19.232 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.52 -Action Install
 ~~~
 
 Скрипт сохраняет текущие файлы Hub и Xray, дополняет только настройки
@@ -255,7 +255,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.1
 Откат именно этого исправления:
 
 ~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.19.232 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.52 -Action Rollback
 ~~~
 
 Оба файла восстанавливаются из
@@ -285,13 +285,13 @@ vps/diagnose-tachyon-vps.ps1 и tests/test_tachyon_route_deploy.py.
 
 ~~~powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-tachyon-layout.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.19.232 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.52 -Action Install
 ~~~
 
 Откат:
 
 ~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@132.243.19.232 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.52 -Action Rollback
 ~~~
 
 Установка меняет только файл Hub и перезапускает его веб-службу. Копия:

@@ -19,6 +19,20 @@ Restart=on-failure
 RestartPreventExitStatus=78
 RestartSec=5
 Nice=10
+# --- systemd hardening (аудит v130r2, 2026-12-04) ---
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/owrt-remote /opt/owrt-remote /etc/xray
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target

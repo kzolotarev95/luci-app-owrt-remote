@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black Orange — System Status</title>
+<meta name="description" content="Current operational status of Black Orange services.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="alternate icon" href="/favicon.ico">
+<style>
+  :root { --bg:#0f1115; --panel:#171a20; --line:#262b33; --text:#e6e8eb; --muted:#9aa3ae; --green:#2ecc71; --amber:#f5a623; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+  .wrap { max-width:880px; margin:0 auto; padding:40px 24px 64px; }
+  header { display:flex; align-items:center; gap:14px; padding-bottom:24px; border-bottom:1px solid var(--line); }
+  .mark { width:40px; height:40px; border-radius:10px; background:linear-gradient(135deg,#ff7a18,#ff3d6e); display:flex; align-items:center; justify-content:center; font-weight:700; color:#fff; font-size:18px; }
+  h1 { font-size:20px; font-weight:600; }
+  .sub { color:var(--muted); font-size:13px; }
+  .banner { margin:28px 0; padding:16px 20px; border-radius:12px; background:#10291b; border:1px solid #1c4a2c; display:flex; align-items:center; gap:12px; }
+  .dot { width:12px; height:12px; border-radius:50%; background:var(--green); box-shadow:0 0 0 4px rgba(46,204,113,.15); }
+  .banner b { color:#7fe3a4; }
+  section { margin-top:28px; }
+  h2 { font-size:15px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:12px; }
+  .row { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; background:var(--panel); border:1px solid var(--line); border-radius:10px; margin-bottom:10px; }
+  .svc { font-weight:500; }
+  .st { font-size:13px; color:#7fe3a4; display:flex; align-items:center; gap:8px; }
+  .st .p { width:8px; height:8px; border-radius:50%; background:var(--green); }
+  .meta { color:var(--muted); font-size:13px; margin-top:24px; }
+  footer { margin-top:48px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
+  footer a { color:var(--muted); text-decoration:none; margin-right:16px; }
+  footer a:hover { color:var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark">BO</div>
+    <div>
+      <h1>Black Orange</h1>
+      <div class="sub">System Status</div>
+    </div>
+  </header>
+
+  <div class="banner">
+    <span class="dot"></span>
+    <span><b>All Systems Operational</b> — no incidents reported in the last 90 days.</span>
+  </div>
+
+  <section>
+    <h2>Services</h2>
+    <div class="row"><span class="svc">Website</span><span class="st"><span class="p"></span>Operational</span></div>
+    <div class="row"><span class="svc">API</span><span class="st"><span class="p"></span>Operational</span></div>
+    <div class="row"><span class="svc">Dashboard</span><span class="st"><span class="p"></span>Operational</span></div>
+    <div class="row"><span class="svc">Email Relay</span><span class="st"><span class="p"></span>Operational</span></div>
+    <div class="row"><span class="svc">Content Delivery</span><span class="st"><span class="p"></span>Operational</span></div>
+  </section>
+
+  <section>
+    <h2>Uptime</h2>
+    <div class="row"><span class="svc">Last 90 days</span><span class="st"><span class="p"></span>99.98%</span></div>
+  </section>
+
+  <p class="meta">Status page refreshed automatically. <a href="/history.html">View incident history</a>.</p>
+
+  <footer>
+    <a href="/">Status</a>
+    <a href="/history.html">History</a>
+    <a href="/sitemap.xml">Sitemap</a>
+    <span>© 2026 Black Orange Ltd.</span>
+  </footer>
+</div>
+</body>
+</html>

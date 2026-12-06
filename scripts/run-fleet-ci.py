@@ -97,6 +97,10 @@ def copy_source(source,directory):
         target=directory/'tests/fixtures/published-v125'/name
         target.parent.mkdir(parents=True,exist_ok=True)
         if result.returncode:
+            # Historical fixture pin, intentionally not the standalone repo: these
+            # published v125 artefacts live only in the commit that shipped them,
+            # and the standalone repository never contained that commit. The
+            # download is still checked against the recorded SHA-256 above.
             download('https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/'+
                      constants['REFERENCE']+'/'+name,digest,target,4194304)
         else:

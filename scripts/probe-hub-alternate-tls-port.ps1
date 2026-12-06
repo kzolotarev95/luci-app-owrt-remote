@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet('root@132.243.19.232','132.243.19.232')]
+    [ValidateSet('root@203.0.113.52','203.0.113.52')]
     [string]$Vps,
     [switch]$Redirect
 )
@@ -12,7 +12,7 @@ function Test-HubTlsPort([int]$Port) {
     $Connection=New-Object System.Net.Sockets.TcpClient
     $Tls=$null
     try {
-        $Connect=$Connection.ConnectAsync('132.243.19.232',$Port)
+        $Connect=$Connection.ConnectAsync('203.0.113.52',$Port)
         if (-not $Connect.Wait(4000)) { throw 'TCP timeout' }
         $Tls=New-Object System.Net.Security.SslStream($Connection.GetStream(),$false)
         $Handshake=$Tls.AuthenticateAsClientAsync('bronsvn.developer.li')

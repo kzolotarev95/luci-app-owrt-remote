@@ -78,7 +78,7 @@ public final class HubUrlPolicyTest {
                 @Override public void run() { HubUrlPolicy.normalizeHub("http://" + host, "8080"); }
             }, "production HTTP: " + host);
         }
-        String[] remote = {"hub.example", "localhost.example", "192.168.2.1", "13.143.167.219",
+        String[] remote = {"hub.example", "localhost.example", "192.168.2.1", "203.0.113.51",
             "127.0.0.2", "[::ffff:127.0.0.1]", "[2001:db8::1]"};
         for (final String host : remote) {
             rejects(new Runnable() {

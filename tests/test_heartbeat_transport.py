@@ -88,6 +88,23 @@ send_heartbeat
         self.assertIn("HTTP=401", result.stderr)
         self.assertNotIn("never-log-this-token", result.stdout + result.stderr)
 
+    def test_ignored_heartbeat_does_not_apply_response_or_retry(self):
+        result = self.policy(r'''
+post_json() {
+    printf '%s\n' "$1" >>"$TEST_ROOT/calls"
+    printf 'tool=curl HTTP=200\n' >"$OWRT_REMOTE_HTTP_METRICS"
+    printf '{"ok":true,"heartbeat_ignored":true,"hub_update":{"hub_token":"never-log-this-token"}}'
+}
+heartbeat_apply_hub_update() { touch "$TEST_ROOT/applied"; }
+send_heartbeat rebind
+''')
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertEqual(self.directory.joinpath("calls").read_text().splitlines(),
+                         ["https://primary.example/api/heartbeat"])
+        self.assertFalse(self.directory.joinpath("applied").exists())
+        self.assertIn("reason=heartbeat_ignored", self.directory.joinpath("owrt-remote-heartbeat-last").read_text())
+        self.assertNotIn("never-log-this-token", result.stdout + result.stderr)
+
     def test_http_only_configuration_still_works_and_origin_removes_secrets(self):
         self.config(hub_url="http://plain.example:8088", public_url="http://plain.example:8088", hub_token="test-token")
         result = self.run_shell(r'''

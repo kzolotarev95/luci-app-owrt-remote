@@ -21,7 +21,7 @@ vCPU и объёмы занятой/общей памяти и диска.
 В PowerShell, из любого каталога:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-vps-resources-fix.ps1" -Vps "root@193.233.82.38" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-vps-resources-fix.ps1" -Vps "root@203.0.113.50" -Action Install
 ```
 
 После `VPS_RESOURCES_LIVE_V121_Install_OK` обновите страницу через Ctrl+F5.
@@ -30,7 +30,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\
 перед текущей попыткой. База данных и настройки не заменяются.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-vps-resources-fix.ps1" -Vps "root@193.233.82.38" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-vps-resources-fix.ps1" -Vps "root@203.0.113.50" -Action Rollback
 ```
 
 Откат использует неизменяемую копию первого состояния до установки:

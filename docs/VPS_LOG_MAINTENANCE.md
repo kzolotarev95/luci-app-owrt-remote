@@ -78,15 +78,15 @@ base64/zlib bundle и `HUB_LOG_MAINTENANCE_SHA256` больше нет. Кома
 PowerShell Windows 11:
 
 ```powershell
-$Fix = "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-log-maintenance.ps1"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps "root@132.243.19.232" -Action Install
+$Fix = "C:\Users\developer\Documents\openwrt overlay\vps\deploy-log-maintenance.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps "root@203.0.113.52" -Action Install
 ```
 
 Нужны Python 3, systemd, journald и установленный `logrotate`. Если последнего
 нет, скрипт сообщит об этом до изменения конфигурации:
 
 ```powershell
-ssh root@132.243.19.232 'apt-get update && apt-get install -y logrotate'
+ssh root@203.0.113.52 'apt-get update && apt-get install -y logrotate'
 ```
 
 Установка сохраняет исходные файлы, проверяет Python, Nginx, systemd и
@@ -143,9 +143,9 @@ access_log, например отдельные пользовательские
 ## Проверка и ручной запуск
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps "root@132.243.19.232" -Action Status
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps "root@132.243.19.232" -Action Run
-ssh root@132.243.19.232 'systemctl list-timers logrotate.timer --no-pager; journalctl -u logrotate.service -n 50 --no-pager; tail -n 20 /var/log/owrt-remote-maintenance.log; journalctl --disk-usage; nginx -t; systemctl is-active owrt-remote nginx rsyslog systemd-journald'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps "root@203.0.113.52" -Action Status
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps "root@203.0.113.52" -Action Run
+ssh root@203.0.113.52 'systemctl list-timers logrotate.timer --no-pager; journalctl -u logrotate.service -n 50 --no-pager; tail -n 20 /var/log/owrt-remote-maintenance.log; journalctl --disk-usage; nginx -t; systemctl is-active owrt-remote nginx rsyslog systemd-journald'
 ```
 
 `Run` принудительно запускает ротацию повторно; для обычной проверки достаточно
@@ -168,7 +168,7 @@ Environment=OWRT_REMOTE_HTTP_DEBUG=1
 Проверить попытки входа без изменения доступа:
 
 ```powershell
-ssh root@132.243.19.232 'journalctl -u ssh -u sshd --since yesterday --no-pager | tail -n 100'
+ssh root@203.0.113.52 'journalctl -u ssh -u sshd --since yesterday --no-pager | tail -n 100'
 ```
 
 Возможные меры: ограничение SSH по доверенным адресам в firewall, Fail2ban,
@@ -180,7 +180,7 @@ ssh root@132.243.19.232 'journalctl -u ssh -u sshd --since yesterday --no-pager 
 ## Откат
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps "root@132.243.19.232" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps "root@203.0.113.52" -Action Rollback
 ```
 
 Копия: `/root/owrt-remote-backup-before-log-maintenance-v121/manifest.json`

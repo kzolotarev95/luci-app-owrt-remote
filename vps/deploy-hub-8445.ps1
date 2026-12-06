@@ -1,5 +1,5 @@
 param(
-    [ValidatePattern('^(root@)?[0-9.]+$')][string]$Vps='root@13.143.167.219',
+    [ValidatePattern('^(root@)?[0-9.]+$')][string]$Vps='root@203.0.113.51',
     [ValidateSet('Install','Rollback')][string]$Action='Install',
     [ValidatePattern('^/root/owrt-hub-8445-before-[0-9-]+-[a-f0-9]{8}$')][string]$Backup
 )

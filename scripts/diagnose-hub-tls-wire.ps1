@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet('root@132.243.19.232','132.243.19.232')]
+    [ValidateSet('root@203.0.113.52','203.0.113.52')]
     [string]$Vps
 )
 $ErrorActionPreference='Stop'

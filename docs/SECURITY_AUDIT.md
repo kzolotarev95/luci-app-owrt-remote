@@ -99,13 +99,13 @@ Ed25519 создан по прямому подтверждению владел
    Только после шагов 1–3 согласованная установка на тестовый VPS:
 
    ```powershell
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Install -SecurityMigration
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Install -SecurityMigration
    ```
 
    Команда явного отката:
 
    ```powershell
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Rollback
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Rollback
    ```
 
    Резервная копия: `/root/owrt-remote-backup-before-security-v125`. Если в ней

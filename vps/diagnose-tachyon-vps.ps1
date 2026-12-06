@@ -1,5 +1,5 @@
 param(
-    [string]$Vps = 'root@132.243.19.232',
+    [string]$Vps = 'root@203.0.113.52',
     [ValidatePattern('^[a-zA-Z0-9_-]{1,80}$')][string]$RouterId = 'node-10'
 )
 $ErrorActionPreference = 'Stop'

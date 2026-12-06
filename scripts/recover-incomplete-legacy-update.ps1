@@ -1,6 +1,6 @@
-param([string]$Vps = 'root@132.243.19.232')
+param([string]$Vps = 'root@203.0.113.52')
 $ErrorActionPreference = 'Stop'
-if ($Vps -notmatch '^[A-Za-z0-9_.-]+@[A-Za-z0-9_.:-]+$') { throw 'Use an SSH address such as root@132.243.19.232' }
+if ($Vps -notmatch '^[A-Za-z0-9_.-]+@[A-Za-z0-9_.:-]+$') { throw 'Use an SSH address such as root@203.0.113.52' }
 $TaskId = [Guid]::NewGuid().ToString('N')
 $RemoteScript = "/tmp/owrt-recover-incomplete-$TaskId.py"
 $LocalScript = Join-Path $env:TEMP "owrt-recover-incomplete-$TaskId.py"

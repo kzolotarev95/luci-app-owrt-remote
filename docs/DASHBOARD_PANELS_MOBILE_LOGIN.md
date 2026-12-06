@@ -44,14 +44,14 @@ reverse proxy требуется обновить именно APK.
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-dashboard-panels-mobile-login.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Install
 ```
 
 Сохраняется отдельная резервная копия:
 `/root/owrt-remote-backup-before-dashboard-panels-mobile-login-v125`.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@13.143.167.219 -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@203.0.113.51 -Action Rollback
 ```
 
 Android: локальная `artifacts/android/OWRT-Hub-Android-0.3.4-v125.apk`,

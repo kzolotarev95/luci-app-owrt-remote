@@ -1,5 +1,5 @@
 param(
-    [string]$Vps = 'root@13.143.167.219',
+    [string]$Vps = 'root@203.0.113.51',
     [string]$Router = 'root@192.168.2.1',
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$')][string]$ServerName = 'owrtzks95.duckdns.org',
     [ValidateSet('Check','Install','Status')][string]$Action = 'Check'

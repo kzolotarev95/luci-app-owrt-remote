@@ -478,7 +478,7 @@ render_donate_page() {
 <!-- END SHARED HUB BRAND ICONS -->
 <meta name="referrer" content="no-referrer">
 <meta name="owrt-remote-ui-version" content="$OWRT_REMOTE_UI_VERSION">
-<title>Поддержать разработку — OWRT Hub v130</title>
+<title>Поддержать разработку — OWRT Hub v201</title>
 <script>
 try {
   const design = localStorage.getItem('owrtRemote:hubDesign');
@@ -604,7 +604,7 @@ render_page() {
 <meta name="apple-mobile-web-app-title" content="OWRT Hub">
 <!-- END SHARED HUB BRAND ICONS -->
 <meta name="owrt-remote-ui-version" content="$OWRT_REMOTE_UI_VERSION">
-<title>OWRT Hub v130</title>
+<title>OWRT Hub v201</title>
 <script>
 try {
   const design = localStorage.getItem('owrtRemote:hubDesign');
@@ -830,7 +830,7 @@ html[data-hub-design="lite"] .routerShell .routerFlow{display:none}
 <canvas class="seasonalFx" id="seasonalFx" aria-hidden="true" hidden></canvas>
 <button class="routerSidebarBackdrop" id="routerSidebarBackdrop" type="button" aria-label="Закрыть меню" hidden></button>
 <aside class="routerSidebar" id="routerSidebar" aria-label="Главное меню роутера" tabindex="-1">
-  <a class="routerBrand" href="?key=$(h "$key")"><span class="routerBrandMark" aria-hidden="true"><svg class="routerIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 14l4-9v6h4l-4 8v-5z"/></svg></span><strong>OWRT Hub <b>v130</b></strong></a>
+  <a class="routerBrand" href="?key=$(h "$key")"><span class="routerBrandMark" aria-hidden="true"><svg class="routerIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 14l4-9v6h4l-4 8v-5z"/></svg></span><strong>OWRT Hub <b>v201</b></strong></a>
   <button class="routerSidebarClose" id="routerSidebarClose" type="button" aria-label="Закрыть меню"><svg class="routerIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   <nav class="routerSidebarNav" aria-label="Разделы панели">
     <details class="routerNavSection" data-nav-section="workspace"><summary>Рабочее пространство</summary><div>
@@ -894,7 +894,7 @@ html[data-hub-design="lite"] .routerShell .routerFlow{display:none}
 <main class="wrap" id="routerWorkspace">
   <header class="routerTopbar">
     <button class="routerSidebarMenu" id="routerSidebarMenu" type="button" aria-label="Открыть меню" aria-controls="routerSidebar" aria-expanded="false"><svg class="routerIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-    <div class="routerBreadcrumb"><span class="routerDesktopPath">Рабочее пространство / </span><strong>Роутер</strong><span class="routerMobileBrand"><span class="routerBrandMark" aria-hidden="true"><svg class="routerIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14l4-9v6h4l-4 8v-5z"/></svg></span><span>OWRT Hub <b>v130</b></span></span></div>
+    <div class="routerBreadcrumb"><span class="routerDesktopPath">Рабочее пространство / </span><strong>Роутер</strong><span class="routerMobileBrand"><span class="routerBrandMark" aria-hidden="true"><svg class="routerIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14l4-9v6h4l-4 8v-5z"/></svg></span><span>OWRT Hub <b>v201</b></span></span></div>
     <div class="routerTopActions"><button class="btn routerUpdateButton" type="button" data-router-update-open>Проверить обновление панели</button><a class="btn" href="/cgi-bin/luci/">Открыть LuCI</a></div>
   </header>
   <dialog id="routerUpdateDialog" class="routerUpdateDialog" aria-labelledby="routerUpdateTitle" data-router-update-token="$(h "$(panel_update_token)")">

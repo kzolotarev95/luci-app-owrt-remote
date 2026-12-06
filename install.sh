@@ -434,7 +434,7 @@ verify_heartbeat() {
 	# the existing redacted diagnostic fields, never the raw HTTP body.
 	local rc
 	rc=0
-	/usr/sbin/owrt-remote heartbeat >/dev/null || rc=$?
+	/usr/sbin/owrt-remote heartbeat rebind >/dev/null || rc=$?
 	/usr/sbin/owrt-remote heartbeat-diagnostics
 	return "$rc"
 }

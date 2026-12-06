@@ -38,7 +38,7 @@ VPS host и его автоматический режим эта установ
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "vps\deploy-hub-url-fix.ps1" -Target Router -Machine "root@192.168.1.1" -HubUrl "https://owrt-zks95.developer.li" -Action Install
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "vps\deploy-hub-url-fix.ps1" -Target Vps -Machine "root@193.233.82.38" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "vps\deploy-hub-url-fix.ps1" -Target Vps -Machine "root@203.0.113.50" -Action Install
 ```
 
 Откат: те же команды с `-Action Rollback`, без `-HubUrl`. Резервные копии:
@@ -90,7 +90,7 @@ LAN при **аварийном падении** sing-box относится к 
 ## Что известно о домене
 
 08.10.2026 системный DNS на компьютере разработки возвращает для
-`owrt-zks95.developer.li` IPv4 `193.233.82.38`. Это не подтверждает, что
+`owrt-zks95.developer.li` IPv4 `203.0.113.50`. Это не подтверждает, что
 роутер получает тот же ответ. В стандартном Podkop dnsmasq направляется
 на DNS sing-box. Поэтому разница «IP работает, домен периодически не
 работает» может быть вызвана DNS/FakeIP/маршрутизацией, но без логов
@@ -114,13 +114,13 @@ LAN при **аварийном падении** sing-box относится к 
 имени WAN замените значения параметров. VPS host фиксируется на указанном IP.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "vps\deploy-host-policy.ps1" -Target Router -Machine "root@192.168.2.1" -PinnedVpsHost "193.233.82.38" -WanInterface "wan" -Action Install
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "vps\deploy-host-policy.ps1" -Target Vps -Machine "root@193.233.82.38" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "vps\deploy-host-policy.ps1" -Target Router -Machine "root@192.168.2.1" -PinnedVpsHost "203.0.113.50" -WanInterface "wan" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "vps\deploy-host-policy.ps1" -Target Vps -Machine "root@203.0.113.50" -Action Install
 ```
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "vps\deploy-host-policy.ps1" -Target Router -Machine "root@192.168.2.1" -Action Rollback
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "vps\deploy-host-policy.ps1" -Target Vps -Machine "root@193.233.82.38" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "vps\deploy-host-policy.ps1" -Target Vps -Machine "root@203.0.113.50" -Action Rollback
 ```
 
 Установка загружает локальные файлы, без Git. До остановки службы проверяются

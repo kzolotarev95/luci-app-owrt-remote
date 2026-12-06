@@ -23,7 +23,7 @@ LAN и источники установки GitHub/GitLab не меняются
 Установка из PowerShell Windows 11:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-wan-stability-fix.ps1" -Router "root@192.168.1.1" -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-wan-stability-fix.ps1" -Router "root@192.168.1.1" -Action Install
 ```
 
 Скрипт перед заменой проверяет синтаксис и подготовку WAN новым helper,
@@ -37,7 +37,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\
 Откат из того же PowerShell:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\k.zolotarev95\Documents\openwrt overlay\vps\deploy-wan-stability-fix.ps1" -Router "root@192.168.1.1" -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Users\developer\Documents\openwrt overlay\vps\deploy-wan-stability-fix.ps1" -Router "root@192.168.1.1" -Action Rollback
 ```
 
 Откат возвращает также настройки, сохранённые перед установкой. Если

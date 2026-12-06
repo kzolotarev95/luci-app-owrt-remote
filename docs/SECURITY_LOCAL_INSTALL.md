@@ -10,7 +10,7 @@
 
 ```powershell
 $Check = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\check-fleet-upgrade.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Check -Vps 'root@13.143.167.219'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Check -Vps 'root@203.0.113.51'
 ```
 
 При запросах SCP/SSH вводится пароль VPS; настроенный SSH-ключ также подходит.
@@ -38,8 +38,8 @@ GitHub не меняются; текущий флаг готовности уж�
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-fleet-control.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@13.143.167.219' -Action Install
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@13.143.167.219' -Action Status
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@203.0.113.51' -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@203.0.113.51' -Action Status
 ```
 
 `Install` сначала сверяет подписи, весь inventory, исходную ревизию, HTTPS и
@@ -61,7 +61,7 @@ Hub устанавливает настоящий старый updater в отд
 прежние файлы. Дополнительная команда проверки восстановления:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@13.143.167.219' -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@203.0.113.51' -Action Rollback
 ```
 
 Она разрешена **только для failed начальной установки до первой попытки
@@ -79,7 +79,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@13.143.1
 
 ```powershell
 $Repair = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-fleet-askpass-fix.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Repair -Vps 'root@13.143.167.219' -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Repair -Vps 'root@203.0.113.51' -Action Install
 ```
 
 Repair добавляет только `/opt/owrt-remote/fleet-ssh/ssh`, фиксированный
@@ -93,7 +93,7 @@ Worker lock исключает остановку SSH во время устан
 Откат только этого repair, до активации TLS:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Repair -Vps 'root@13.143.167.219' -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Repair -Vps 'root@203.0.113.51' -Action Rollback
 ```
 
 Он проверяет собственные целевые файлы; не откатывает Hub/агентов и не
@@ -121,7 +121,7 @@ GitHub не используется для установки кандидат�
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\test-security-migration.ps1'
-$Vps = 'root@13.143.167.219'
+$Vps = 'root@203.0.113.51'
 $Router = 'root@192.168.2.1'
 $Domain = 'owrtzks95.duckdns.org'
 
@@ -210,7 +210,7 @@ PowerShell и staged shell проверены синтаксически. Бое
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-fleet-selection-fix.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@13.143.167.219' -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@203.0.113.51' -Action Install
 ```
 
 Это отдельный подписанный refresh (sequence 1250006), не повторный начальный
@@ -246,8 +246,8 @@ PID, security revision и campaign в health-ответе.
 неудавшейся, ещё не подтверждённой установки (обычно выполняется автоматически):
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@13.143.167.219' -Action Status
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@13.143.167.219' -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@203.0.113.51' -Action Status
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@203.0.113.51' -Action Rollback
 ```
 
 Rollback проверяет снимок и возвращает предыдущую подписанную контрольную сборку
@@ -263,7 +263,7 @@ rolled_back, первоначально подготовлен signed refresh se
 
 ```powershell
 $Fix = Join-Path $env:USERPROFILE 'Documents\openwrt overlay\vps\deploy-fleet-recovery-fix.ps1'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@13.143.167.219' -Action Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@203.0.113.51' -Action Install
 ```
 
 После успешной установки и Ctrl+F5 открыть ход перехода и нажать «Вернуть к
@@ -284,8 +284,8 @@ listener, HTTP или SSH. Это восстановление управлен�
 Для восстановления незавершённой установки до её подтверждения:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@13.143.167.219' -Action Status
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@13.143.167.219' -Action Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@203.0.113.51' -Action Status
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps 'root@203.0.113.51' -Action Rollback
 ```
 
 Подтверждённый refresh не понижает версию; после COMMIT возврат к старому TLS

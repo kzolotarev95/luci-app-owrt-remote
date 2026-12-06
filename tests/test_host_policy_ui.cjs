@@ -11,7 +11,7 @@ const handlersEnd = source.indexOf("\ncards.addEventListener('click', async (ev)
 assert(begin >= 0 && end > begin && handlersBegin > 0 && handlersEnd > handlersBegin);
 const handlers = {};
 let renders = 0, request;
-const router = {id: 'test', online: true, permissions: {owner: true}, status: {vps_host: '193.233.82.38', vps_host_mode: 'manual', vps_host_control: 1}};
+const router = {id: 'test', online: true, permissions: {owner: true}, status: {vps_host: '203.0.113.50', vps_host_mode: 'manual', vps_host_control: 1}};
 const context = {
   crypto: require('node:crypto').webcrypto, AbortController, setTimeout, clearTimeout,
   escapeHtml: value => String(value).replace(/[<>&"']/g, ch => ({'<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;', "'":'&#39;'}[ch])),
