@@ -808,6 +808,17 @@ render_xray_config() {
 		warn "render-xray: нет сертификата reverse TLS — OWRT_REMOTE_REVERSE_TLS_CERT/KEY не заданы ни в hub.env, ни в $REVERSE_TLS_DROP_IN"
 		return 2
 	fi
+	# Путь задан, но файла нет (сертификат удалён/переехал): до передачи hub.py
+	# проверяем сами, чтобы вместо «Нужен сертификат reverse TLS» оператор увидел
+	# точный путь и способ исправления. Обязательную проверку сертификата не снимаем.
+	if [ ! -s "$render_cert" ] || [ ! -s "$render_key" ]; then
+		warn "render-xray: сертификат reverse TLS задан, но файл отсутствует или пуст:"
+		warn "  cert: $render_cert"
+		warn "  key:  $render_key"
+		warn "  Исправь пути в $HUB_ENV (OWRT_REMOTE_REVERSE_TLS_CERT/KEY) или"
+		warn "  пересоздай drop-in: sudo $HUB_DIR/enable-https.sh <домен_панели>"
+		return 2
+	fi
 	render_log="$($SUDO env \
 		OWRT_REMOTE_REVERSE_TLS_CERT="$render_cert" \
 		OWRT_REMOTE_REVERSE_TLS_KEY="$render_key" \
@@ -831,6 +842,22 @@ render_xray_config() {
 	return 0
 }
 
+# Просроченный сертификат не ломает render-xray (hub.py проверяет только наличие
+# файла), но роутеры с allowInsecure=False перестают подключаться, а в панели это
+# выглядит как «Heartbeat не доходит». Проверка best-effort: только предупреждает,
+# установку не блокирует и не ослабляет обязательную проверку сертификата.
+reverse_tls_cert_expiry_warning() {
+	cert="$(transport_value OWRT_REMOTE_REVERSE_TLS_CERT)"
+	[ -s "$cert" ] || return 0
+	command -v openssl >/dev/null 2>&1 || return 0
+	# PEM только для openssl; двоичный/подставной файл проверяет сам Xray.
+	openssl x509 -in "$cert" -noout >/dev/null 2>&1 || return 0
+	if ! openssl x509 -in "$cert" -noout -checkend 0 >/dev/null 2>&1; then
+		warn "reverse TLS: сертификат $cert просрочен. Роутеры по TLS подключаться не будут."
+		warn "  Продли и перезапусти: sudo certbot renew --force-renewal && sudo systemctl restart owrt-remote owrt-remote-xray"
+	fi
+}
+
 start_xray() {
 	# Без конфига owrt-remote-xray раньше уходил в цикл рестартов: ExecStartPre
 	# падал на отсутствующем /etc/xray/owrt-remote.json. Теперь сначала
@@ -851,6 +878,7 @@ start_xray() {
 		warn "Xray reverse не запускаю: $XRAY_STATE"
 		return 0
 	fi
+	reverse_tls_cert_expiry_warning
 	xray_bin="$(xray_binary_path)"
 	if [ -n "$xray_bin" ]; then
 		if ! $SUDO "$xray_bin" run -test -config "$OWRT_REMOTE_XRAY_CONFIG" >/tmp/owrt-remote-xray-test.log 2>&1; then

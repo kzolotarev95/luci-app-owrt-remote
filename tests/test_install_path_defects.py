@@ -1009,6 +1009,24 @@ class RenderXrayEnvTests(unittest.TestCase):
         self.assertIn('OWRT_REMOTE_REVERSE_TLS_CERT', result.stderr)
         self.assertFalse(self.config.exists())
 
+    def test_configured_but_missing_certificate_reports_exact_paths(self):
+        # Paths are configured but the files were deleted/moved: the operator
+        # must see the exact missing path and the fix, not a generic message.
+        missing_cert = self.root / 'gone' / 'fullchain.pem'
+        missing_key = self.root / 'gone' / 'privkey.pem'
+        self.drop_in.write_text(
+            'Environment=OWRT_REMOTE_REVERSE_TLS_CERT=%s\n'
+            'Environment=OWRT_REMOTE_REVERSE_TLS_KEY=%s\n'
+            % (missing_cert.as_posix(), missing_key.as_posix()), encoding='utf-8')
+        result = self.render()
+        self.assertEqual(value(result.stdout, 'ready'), 'yes', result.stdout)
+        self.assertEqual(value(result.stdout, 'render_rc'), '2', result.stdout)
+        self.assertIn('файл отсутствует или пуст', result.stderr)
+        self.assertIn(missing_cert.as_posix(), result.stderr)
+        self.assertIn(missing_key.as_posix(), result.stderr)
+        self.assertIn('hub.env', result.stderr)
+        self.assertFalse(self.config.exists())
+
     def test_certificate_from_hub_env_is_used_for_external_mode(self):
         # external/none: drop-in пишет только Certbot, сертификат задаёт оператор.
         self.hub_env.write_text(
@@ -1071,6 +1089,13 @@ class RenderXrayEnvTests(unittest.TestCase):
         self.assertIn('render_xray_config', start_xray)
         self.assertIn('причина', start_xray)
         self.assertIn('tail -n 3', start_xray)
+        # Expired-certificate check is best-effort: it warns and never blocks
+        # install nor removes the mandatory certificate check.
+        self.assertIn('reverse_tls_cert_expiry_warning', start_xray)
+        expiry = INSTALL.split('reverse_tls_cert_expiry_warning() {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('-checkend 0', expiry)
+        self.assertNotIn('return 1', expiry)
+        self.assertNotIn('return 2', expiry)
 
 
 class ManagedHttpsPortDefaultTests(unittest.TestCase):

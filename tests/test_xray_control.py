@@ -19,7 +19,10 @@ class ControlTests(unittest.TestCase):
     close = base.HubHttpFixture.close
     request = base.HubHttpFixture.request
     def beat(self, router='main', result=None, capability=1):
-        payload = {'id': router, 'name': 'Роутер тест', 'xray': 'stopped', 'xray_control': capability}
+        with self.app.conn() as conn:
+            identity = hub.router_agent_identity(hub.get_router(conn, router))
+        payload = {'id': router, 'name': 'Роутер тест', 'xray': 'stopped', 'xray_control': capability,
+                   'agent_identity': identity}
         if result:
             payload['xray_control_result'] = result
         raw, _ = self.request('/api/heartbeat', payload, cookie=False, agent=True)

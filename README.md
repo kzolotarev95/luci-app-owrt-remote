@@ -740,6 +740,72 @@ sudo ss -lntp | grep -E ':(80|443|8088)'
 
 </details>
 
+<details>
+<summary align="center"><b> Heartbeat: <code>rc=3</code> / «Hub проигнорировал отчёт»</b></summary>
+
+<div align="center">
+
+Hub отвечает <code>heartbeat_ignored:true</code>, когда отчёт не прошёл проверку идентичности/порядка (старый <code>vless_uuid</code> после пересоздания роутера, повторный или устаревший отчёт). Агент при этом <b>не</b> применяет настройки и не выполняет команды — это защита, а не сбой.
+
+</div>
+
+```sh
+# Причина видна в журнале VPS:
+sudo journalctl -u owrt-remote -n 200 --no-pager | grep 'heartbeat ignored'
+
+# На роутере — свежий конфиг из Hub и rebind:
+owrt-remote heartbeat rebind
+owrt-remote heartbeat-diagnostics
+```
+
+<div align="center">
+
+Если причина <code>identity_mismatch</code> — примени заново актуальный OpenWrt-конфиг из Hub. Если <code>stale_or_duplicate_heartbeat</code> — дождись следующего цикла heartbeat.
+
+</div>
+
+</details>
+
+<details>
+<summary align="center"><b> Xray на VPS: «Нужен сертификат reverse TLS»</b></summary>
+
+<div align="center">
+
+Reverse-туннель Xray требует доверенный сертификат. Пути задаются переменными <code>OWRT_REMOTE_REVERSE_TLS_CERT</code> / <code>OWRT_REMOTE_REVERSE_TLS_KEY</code> / <code>OWRT_REMOTE_REVERSE_TLS_SERVER_NAME</code> в <code>/etc/owrt-remote/hub.env</code> (или в systemd drop-in, который пишет <code>enable-https.sh</code>).
+
+</div>
+
+```sh
+# Выпустить сертификат и прописать переменные автоматически:
+sudo vps/enable-https.sh YOUR_VPS_DOMAIN
+
+# Или вручную в hub.env, затем перезапустить:
+sudo nano /etc/owrt-remote/hub.env
+# OWRT_REMOTE_REVERSE_TLS_CERT=/etc/letsencrypt/live/ВАШ_ДОМЕН/fullchain.pem
+# OWRT_REMOTE_REVERSE_TLS_KEY=/etc/letsencrypt/live/ВАШ_ДОМЕН/privkey.pem
+
+sudo systemctl restart owrt-remote
+sudo systemctl restart owrt-remote-xray
+```
+
+</details>
+
+<details>
+<summary align="center"><b> Xray на роутере не поднимается (пустой vps_host)</b></summary>
+
+<div align="center">
+
+Если агент включён, но <code>vps_host</code> ещё не задан (устройство не получило конфиг из Hub), Xray-инстанс намеренно не регистрируется, чтобы не падать в цикле перезапуска. Heartbeat при этом продолжает работать и принимает конфиг.
+
+</div>
+
+```sh
+owrt-remote status        # проверить vps_host:
+owrt-remote heartbeat rebind   # после применения конфига из Hub
+```
+
+</details>
+
 ---
 
 <div align="center">

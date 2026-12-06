@@ -474,7 +474,11 @@ Environment=OWRT_REMOTE_REVERSE_TLS_KEY=$key_path
 Environment=OWRT_REMOTE_REVERSE_TLS_SERVER_NAME=$host
 EOF
 	else
-		warn 'Для reverse TLS нужен доверенный сертификат; самоподписанный веб-сертификат автоматически не назначается туннелю.'
+		warn 'Reverse TLS не включён: туннелю нужен доверенный сертификат, самоподписанный веб-сертификат не назначается.'
+		info '  Получи публичный сертификат (Certbot) или задай в /etc/owrt-remote/hub.env:'
+		info '    OWRT_REMOTE_REVERSE_TLS_CERT=/path/fullchain.pem'
+		info '    OWRT_REMOTE_REVERSE_TLS_KEY=/path/privkey.pem'
+		info '    OWRT_REMOTE_REVERSE_TLS_SERVER_NAME=<домен>'
 	fi
 
 	$SUDO mkdir -p /etc/nginx/conf.d /etc/nginx/sites-available /etc/nginx/sites-enabled
