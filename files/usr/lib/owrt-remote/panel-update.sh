@@ -198,6 +198,12 @@ worker() {
         -in "$work/manifest" -sigfile "$work/manifest.sig" >/dev/null 2>&1 || return 1
     error='Источник обновления содержит неподдерживаемый или повреждённый манифест.'
     validate_manifest
+    # v125 и старше сняты с канала обновления: переходная сборка v125-r9 больше
+    # не должна ни предлагаться, ни устанавливаться ни на одном устройстве.
+    if [ "$remote_v" -le 125 ]; then
+        error='Версия v'"$remote_v"' снята с канала обновления. Установите актуальную подписанную сборку панели.'
+        return 1
+    fi
     if [ "$remote_v" -lt "$installed_v" ] || { [ "$remote_v" -eq "$installed_v" ] && [ "$remote_r" -lt "$installed_r" ]; }; then
         write_status local_newer 'Установлена более новая локальная версия. Понижение версии пропущено.'; return 0
     fi

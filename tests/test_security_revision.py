@@ -139,17 +139,32 @@ class SecurityTests(unittest.TestCase):
             root=Path(temp); key=Ed25519PrivateKey.generate(); public=root/'public.pem'
             public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
             files={name:('signed '+name).encode() for name in release.FILES}
-            manifest=json.dumps({'schema':1,'sequence':7,'files':{name:{'size':len(data),'sha256':hashlib.sha256(data).hexdigest()} for name,data in files.items()}}).encode()
+            manifest=json.dumps({'schema':1,'sequence':2010003,'files':{name:{'size':len(data),'sha256':hashlib.sha256(data).hexdigest()} for name,data in files.items()}}).encode()
             assets={**files,'hub-release.json':manifest,'hub-release.sig':key.sign(manifest)}
             def fetch(request,**kwargs):
                 value=io.BytesIO(assets[request.full_url.rsplit('/',1)[-1]])
                 value.geturl=lambda:request.full_url
                 return value
             with mock.patch.object(release.urllib.request,'urlopen',side_effect=fetch):
-                self.assertEqual(release.download(public_key=public,minimum_sequence=7)[0],files)
-                with self.assertRaises(ValueError): release.download(public_key=public,minimum_sequence=8)
+                self.assertEqual(release.download(public_key=public,minimum_sequence=2010003)[0],files)
+                with self.assertRaises(ValueError): release.download(public_key=public,minimum_sequence=2010004)
                 assets['mobile_api.py']+=b'bad'
                 with self.assertRaises(ValueError): release.download(public_key=public)
+
+    def test_download_rejects_retired_v125_r9_release(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); key=Ed25519PrivateKey.generate(); public=root/'public.pem'
+            public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
+            files={name:('signed '+name).encode() for name in release.FILES}
+            manifest=json.dumps({'schema':1,'sequence':1250009,'files':{name:{'size':len(data),'sha256':hashlib.sha256(data).hexdigest()} for name,data in files.items()}}).encode()
+            assets={**files,'hub-release.json':manifest,'hub-release.sig':key.sign(manifest)}
+            def fetch(request,**kwargs):
+                value=io.BytesIO(assets[request.full_url.rsplit('/',1)[-1]])
+                value.geturl=lambda:request.full_url
+                return value
+            with mock.patch.object(release.urllib.request,'urlopen',side_effect=fetch):
+                with self.assertRaisesRegex(ValueError,'снят с канала'):
+                    release.download(public_key=public)
 
     def test_rollback_baseline_rejects_old_legacy_function(self):
         self.assertTrue(hub.hub_security_baseline((ROOT/'vps/owrt-remote-hub.py').read_bytes()))
@@ -179,7 +194,7 @@ class SecurityTests(unittest.TestCase):
                         files[name]=(ROOT/'vps'/name).read_bytes()
                         (root/name).write_bytes(files[name])
                         (state/('candidate-'+name)).write_bytes(files[name])
-                body=json.dumps({'schema':1,'sequence':7,'files':{name:{'size':len(data),'sha256':hashlib.sha256(data).hexdigest()} for name,data in files.items()}}).encode()
+                body=json.dumps({'schema':1,'sequence':2010003,'files':{name:{'size':len(data),'sha256':hashlib.sha256(data).hexdigest()} for name,data in files.items()}}).encode()
                 (state/'release.json').write_bytes(body); (state/'release.sig').write_bytes(key.sign(body))
                 (state/'candidate.py').write_bytes(candidate)
                 ident='a'*32

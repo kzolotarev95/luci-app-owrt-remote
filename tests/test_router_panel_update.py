@@ -162,13 +162,17 @@ remote_download() {
         _, status = self.run_worker('check')
         self.assertEqual(status['status'], 'current')
 
-    def test_same_version_fixes_are_available(self):
-        self.make_manifest(125)
-        _, status = self.run_worker('check')
-        self.assertEqual(status['status'], 'available')
+    def test_retired_v125_manifest_is_blocked(self):
+        self.make_manifest(125, release=9)
+        result, status = self.run_worker('check')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('снята с канала', status['message'])
+        self.assert_unchanged()
 
     def test_downgrade_is_skipped(self):
-        self.make_manifest(124)
+        self.put('usr/share/owrt-remote/panel-version', '201 1\n')
+        self.before['usr/share/owrt-remote/panel-version'] = b'201 1\n'
+        self.make_manifest(130)
         _, status = self.run_worker()
         self.assertEqual(status['status'], 'local_newer')
         self.assert_unchanged()

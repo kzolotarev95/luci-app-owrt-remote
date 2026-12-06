@@ -310,16 +310,31 @@ configure_wizard() {
 	if [ "$HUB_CONFIRM" = "1" ]; then
 		info "Неинтерактивный режим (HUB_CONFIRM=1): беру значения из env/hub.env."
 	else
-		info "Мастер настройки Hub (Enter = значение по умолчанию)."
+		info "Мастер настройки Hub. На каждом шаге Enter = значение по умолчанию (в скобках)."
+		info ""
+		info "1) TLS-режим — как панель доступна по HTTPS и как маскируется трафик:"
+		info "   managed  — обычный HTTPS через nginx + Let's Encrypt. Нужен один домен (или IP) панели."
+		info "   sni-mux  — панель и камуфляж Reality на одном порту 443. Нужны ДВА разных домена."
+		info "   external — HTTPS делает ваш внешний reverse-proxy (NPM/Caddy/Traefik)."
+		info "   none     — без HTTPS (только HTTP; не рекомендуется для боевого VPS)."
 		OWRT_REMOTE_TLS_MODE="$(prompt 'TLS-режим (managed/sni-mux/external/none)' "${OWRT_REMOTE_TLS_MODE:-managed}")"
 		detected_host="$(detect_public_vps_host)"
+		info ""
+		info "2) Домен или IP панели — адрес, по которому вы открываете Hub в браузере."
+		info "   Домен должен указывать (A-запись) на этот VPS. Enter возьмёт найденный IP сервера."
 		OWRT_REMOTE_DOMAIN="$(prompt 'Домен или IP панели' "${OWRT_REMOTE_DOMAIN:-$detected_host}")"
 		case "$OWRT_REMOTE_TLS_MODE" in
 			sni-mux)
+				info ""
+				info "3) Домен камуфляжа (маскировки) — ВТОРОЙ домен, под который прячется"
+				info "   Reality-трафик. Должен отличаться от домена панели и тоже вести (A-запись)"
+				info "   на этот же IP VPS. Снаружи именно он выглядит как «обычный сайт»."
 				OWRT_REMOTE_CAMO_DOMAIN="$(prompt 'Домен камуфляжа (Reality selfSNI)' "${OWRT_REMOTE_CAMO_DOMAIN:-}")"
 				;;
 		esac
-		OWRT_REMOTE_PORT="$(prompt 'Порт веб-панели' "${OWRT_REMOTE_PORT:-8088}")"
+		info ""
+		info "Порты ниже обычно оставляют по умолчанию (Enter), если не требуется нестандартная раскладка."
+		OWRT_REMOTE_PORT="$(prompt 'Порт веб-панели (внутренний)' "${OWRT_REMOTE_PORT:-8088}")"
 		OWRT_REMOTE_XRAY_LISTEN_PORT="$(prompt 'Порт слушателя Xray' "${OWRT_REMOTE_XRAY_LISTEN_PORT:-8445}")"
 		OWRT_REMOTE_VLESS_PUBLIC_PORT="$(prompt 'Порт, который агент набирает (vps_port)' "${OWRT_REMOTE_VLESS_PUBLIC_PORT:-$OWRT_REMOTE_XRAY_LISTEN_PORT}")"
 	fi

@@ -17,7 +17,7 @@
   <img alt="VPS" src="https://img.shields.io/badge/VPS-hub-7C3AED?style=flat-square">
   <img alt="Xray" src="https://img.shields.io/badge/Xray-reverse-F97316?style=flat-square">
   <img alt="Nginx" src="https://img.shields.io/badge/Nginx-HTTPS-22C55E?style=flat-square&logo=nginx&logoColor=white">
-  <img alt="Build" src="https://img.shields.io/badge/Build-v130--r2-A855F7?style=flat-square">
+  <img alt="Build" src="https://img.shields.io/badge/Build-v201--r3-A855F7?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square">
 </p>
 
@@ -139,19 +139,44 @@ password: <случайный пароль из вывода установщи�
 curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/install-vps.sh?v=$(date +%s)" | sudo sh
 ```
 
-Установщик спросит:
+Установщик задаст несколько вопросов. Вот что и куда вводить:
 
 ```text
-IP/домен VPS:
+1) TLS-режим (managed/sni-mux/external/none)
+2) Домен или IP панели
+3) Домен камуфляжа (маскировки)  ← только для sni-mux
+4) Порты (Enter = по умолчанию)
 ```
 
-Можно вставить домен, например:
+<b>TLS-режим</b> — как панель работает по HTTPS и как прячется трафик:
+
+- <code>managed</code> — обычный HTTPS через nginx + Let's Encrypt. Нужен <b>один</b> домен (или IP). Самый простой вариант для старта.
+- <code>sni-mux</code> — панель и камуфляж Reality на <b>одном порту 443</b>. Нужны <b>два разных домена</b> (домен панели + домен маскировки). Максимальная незаметность.
+- <code>external</code> — HTTPS делает ваш внешний reverse-proxy (NPM/Caddy/Traefik).
+- <code>none</code> — без HTTPS, только HTTP. Не рекомендуется для боевого VPS.
+
+<b>Домен или IP панели</b> — адрес, по которому вы открываете Hub в браузере.
+Домен должен иметь <b>A-запись на IP этого VPS</b>. Можно вставить домен:
 
 ```text
 hub.example.com
 ```
 
-Или просто нажать <b>Enter</b>, чтобы взять найденный IP сервера.
+Или нажать <b>Enter</b>, чтобы взять найденный IP сервера.
+
+<b>Домен камуфляжа (маскировки)</b> — <b>второй</b> домен, под который прячется
+Reality-трафик. Он должен <b>отличаться</b> от домена панели и тоже указывать
+(A-запись) на этот же IP VPS. Снаружи именно он выглядит как обычный сайт, а
+панель доступна только по домену панели.
+
+Схема для <code>sni-mux</code>:
+
+```text
+домен панели      hub.example.com      -> панель (TLS)
+домен маскировки  status.example.com   -> камуфляжный сайт (Reality)
+```
+
+Оба домена указывают на один IP VPS.
 
 <h3> OpenWrt: поставить Remote Hub на роутер</h3>
 
