@@ -435,6 +435,22 @@ stream {
 EOF
 }
 
+set_hub_env() {
+	# EnvironmentFile (hub.env) применяется systemd ПОВЕРХ Environment= из
+	# drop-in: пустое OWRT_REMOTE_PUBLIC_URL= в hub.env перекрывало значение
+	# из https.conf, и Hub получал пустой PUBLIC_URL. Значения, которые уже
+	# есть в hub.env, пишем прямо туда.
+	name="$1"
+	value="$2"
+	file="/etc/owrt-remote/hub.env"
+	$SUDO mkdir -p /etc/owrt-remote
+	if [ -r "$file" ] && grep -q "^${name}=" "$file" 2>/dev/null; then
+		$SUDO sed -i "s|^${name}=.*|${name}=${value}|" "$file"
+	else
+		printf '%s=%s\n' "$name" "$value" | $SUDO tee -a "$file" >/dev/null
+	fi
+}
+
 enable_nginx_tls() {
 	host="$1"
 	cert_path="$2"
@@ -459,11 +475,13 @@ enable_nginx_tls() {
 [Service]
 Environment=OWRT_REMOTE_EXTRA_PORTS=
 Environment=OWRT_REMOTE_BIND=127.0.0.1
-Environment=OWRT_REMOTE_PUBLIC_URL=https://$host
 Environment=OWRT_REMOTE_TLS_CERT=
 Environment=OWRT_REMOTE_TLS_KEY=
 Environment=OWRT_REMOTE_TLS_PORTS=
 EOF
+	# PUBLIC_URL живёт в hub.env (EnvironmentFile), а не в drop-in Environment=:
+	# systemd применяет EnvironmentFile поверх Environment=.
+	set_hub_env OWRT_REMOTE_PUBLIC_URL "https://$host"
 	# A public Certbot certificate also protects the reverse transport. Keep
 	# its settings separate from the HTTP listeners and outside Hub source.
 	if [ "$TLS_CERT_MODE" = letsencrypt ]; then
