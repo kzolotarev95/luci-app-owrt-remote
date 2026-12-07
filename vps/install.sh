@@ -719,13 +719,13 @@ install_camouflage_site() {
 	root="/var/www/owrt-remote-status"
 	$SUDO mkdir -p "$root"
 	cache_bust="$(date +%s)"
-	for asset in index.html history.html robots.txt sitemap.xml 404.html favicon.svg favicon.ico; do
+	for asset in index.html history.html robots.txt sitemap.xml 404.html favicon.svg favicon.ico favicon.png; do
 		if ! $SUDO wget -q -O "$root/$asset" "$RAW_BASE/camouflage/$asset?v=$cache_bust"; then
 			warn "камуфляж: не удалось загрузить camouflage/$asset"
 		fi
 	done
 	[ -s "$root/index.html" ] || die "камуфляж: не удалось развернуть camouflage/index.html"
-	$SUDO chmod 644 "$root/index.html" "$root/history.html" "$root/robots.txt" "$root/sitemap.xml" "$root/404.html" 2>/dev/null || true
+	$SUDO chmod 644 "$root/index.html" "$root/history.html" "$root/robots.txt" "$root/sitemap.xml" "$root/404.html" "$root/favicon.svg" "$root/favicon.ico" "$root/favicon.png" 2>/dev/null || true
 	info "Камуфляжный сайт развёрнут: $root"
 }
 
@@ -957,8 +957,18 @@ open_firewall() {
 			managed|sni-mux|external)
 				$SUDO "$HUB_DIR/owrt-remote-run.sh" reverse-firewall --apply || die "не удалось открыть фактический порт Reverse TLS Hub"
 				;;
-			*)
-				$SUDO "$HUB_DIR/owrt-remote-run.sh" reverse-firewall --apply 2>/dev/null || warn "правило Reverse TLS не применено (режим ${OWRT_REMOTE_TLS_MODE}); проверь UFW вручную"
+			none)
+				# Xray reverse в режиме none по умолчанию не настраивается: нет
+				# доверенного сертификата reverse TLS, конфиг не рендерится и
+				# порт не слушается. reverse-firewall без конфига поставил бы
+				# правило на дефолтный 8445 для несуществующего слушателя (O1).
+				# Применяем только когда конфиг реально сгенерирован (админ
+				# задал сертификат reverse TLS в hub.env).
+				if [ -s "$OWRT_REMOTE_XRAY_CONFIG" ]; then
+					$SUDO "$HUB_DIR/owrt-remote-run.sh" reverse-firewall --apply || warn "правило Reverse TLS не применено (режим ${OWRT_REMOTE_TLS_MODE}); проверь UFW вручную"
+				else
+					info "UFW: порт Reverse TLS не открываю — в режиме none Xray reverse не настроен."
+				fi
 				;;
 		esac
 	fi

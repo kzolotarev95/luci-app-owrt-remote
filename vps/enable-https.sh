@@ -188,7 +188,13 @@ install_certbot() {
 	fi
 	$SUDO ln -sf /snap/bin/certbot /usr/bin/certbot
 
-	command -v certbot >/dev/null 2>&1 || die "certbot не установился"
+	# `command -v` находит и сломанный симлинк /usr/bin/certbot (когда
+	# `snap install --classic certbot` не создал /snap/bin/certbot, а остальные
+	# шаги snap выше замолчены через `|| true`), поэтому проверяем, что certbot
+	# реально запускается, а не просто присутствует в PATH.
+	if ! certbot --version >/dev/null 2>&1; then
+		die "certbot не установился: snap не создал /snap/bin/certbot. Установи вручную: sudo snap install --classic certbot && sudo ln -sf /snap/bin/certbot /usr/bin/certbot"
+	fi
 }
 
 install_nginx() {
@@ -418,10 +424,15 @@ server {
 }
 EOF
 	# Debian/Ubuntu includes modules-enabled at nginx's top level.
+	# SNI-маршрут: панель → loopback TLS-терминатор; камуфляж и прочие SNI →
+	# Xray (8443). Камуфляж отдаёт Reality-fallback (dest=127.0.0.1:$CAMO_PORT),
+	# а не напрямую из stream: Reality-клиент приходит с SNI=$REALITY_HOST и
+	# должен попадать именно в Xray.
 	$SUDO tee /etc/nginx/modules-enabled/99-owrt-remote-stream.conf >/dev/null <<EOF
 stream {
 	map \$ssl_preread_server_name \$owrt_remote_backend {
 		$host 127.0.0.1:$PANEL_TLS_PORT;
+		$REALITY_HOST 127.0.0.1:$XRAY_LISTEN_PORT;
 		default 127.0.0.1:$XRAY_LISTEN_PORT;
 	}
 
@@ -613,7 +624,7 @@ verify_nginx_runtime() {
 			warn "SNI-маршрут $REALITY_HOST:$HTTPS_PORT → 127.0.0.1:$XRAY_LISTEN_PORT не отвечает (код: ${camo_code:-нет ответа})"
 			broken=1
 		else
-			info "SNI-маршрут $REALITY_HOST:$HTTPS_PORT: пропущен — owrt-remote-xray не запущен (нет доверенного сертификата reverse TLS)"
+			info "SNI-маршрут $REALITY_HOST:$HTTPS_PORT: пропущен — owrt-remote-xray ещё не запущен (стартует после настройки HTTPS)"
 		fi
 		camo_page="$(http_code "https://$REALITY_HOST:$CAMO_PORT/" "$REALITY_HOST:$CAMO_PORT:127.0.0.1")"
 		if [ "$camo_page" = "200" ]; then
