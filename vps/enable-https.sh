@@ -414,6 +414,21 @@ EOF
 	fi
 	$SUDO tee /etc/nginx/conf.d/owrt-remote-status.conf >/dev/null <<EOF
 server {
+	listen $HTTP_PORT;
+	listen [::]:$HTTP_PORT;
+	server_name $REALITY_HOST;
+
+	location /.well-known/acme-challenge/ {
+		root $ACME_WEBROOT;
+		default_type text/plain;
+	}
+
+	location / {
+		return 301 https://$REALITY_HOST\$request_uri;
+	}
+}
+
+server {
 	listen 127.0.0.1:$CAMO_PORT ssl;
 	server_name $REALITY_HOST;
 	ssl_certificate /etc/letsencrypt/live/$REALITY_HOST/fullchain.pem;
