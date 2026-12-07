@@ -169,6 +169,36 @@ remote_download() {
         self.assertIn('снята с канала', status['message'])
         self.assert_unchanged()
 
+    def test_retired_v125_r8_manifest_is_blocked(self):
+        self.make_manifest(125, release=8)
+        result, status = self.run_worker('check')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('снята с канала', status['message'])
+        self.assert_unchanged()
+
+    def test_v125_r10_passes_retirement_boundary_on_check(self):
+        self.make_manifest(125, release=10)
+        result, status = self.run_worker('check')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(status['status'], 'available')
+        self.assert_unchanged()
+
+    def test_v125_r10_installs_past_retirement_boundary(self):
+        (self.source / 'usr/share/owrt-remote/panel-version').write_text('125 10\n', newline='\n')
+        self.make_manifest(125, release=10)
+        result, status = self.run_worker('install')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(status['status'], 'succeeded')
+        self.assertEqual(status['installed_version'], 'v125')
+
+    def test_first_allowed_versions_pass_retirement_boundary(self):
+        for version in (126, 201):
+            with self.subTest(version=version):
+                self.make_manifest(version, release=1)
+                result, status = self.run_worker('check')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(status['status'], 'available')
+
     def test_downgrade_is_skipped(self):
         self.put('usr/share/owrt-remote/panel-version', '201 1\n')
         self.before['usr/share/owrt-remote/panel-version'] = b'201 1\n'

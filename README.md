@@ -1,4 +1,4 @@
-> [OWRT Hub 201-3: изменения и каналы обновления](docs/RELEASE-v201-r3.md) · [Границы поддержки прошивки](docs/FIRMWARE-NOT-IN-RELEASE.md)
+> [OWRT Hub 201-4: изменения и каналы обновления](docs/RELEASE-v201-r4.md) · [Границы поддержки прошивки](docs/FIRMWARE-NOT-IN-RELEASE.md)
 
 <div align="center">
 
@@ -17,7 +17,7 @@
   <img alt="VPS" src="https://img.shields.io/badge/VPS-hub-7C3AED?style=flat-square">
   <img alt="Xray" src="https://img.shields.io/badge/Xray-reverse-F97316?style=flat-square">
   <img alt="Nginx" src="https://img.shields.io/badge/Nginx-HTTPS-22C55E?style=flat-square&logo=nginx&logoColor=white">
-  <img alt="Build" src="https://img.shields.io/badge/Build-v201--r3-A855F7?style=flat-square">
+  <img alt="Build" src="https://img.shields.io/badge/Build-v201--r4-A855F7?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square">
 </p>
 

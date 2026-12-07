@@ -1,6 +1,6 @@
 #!/bin/sh
 # =============================================================================
-# OWRT Hub — единый установщик серверной части (2.0.2, ветка 201-3)
+# OWRT Hub — единый установщик серверной части (2.0.2, ветка 201-4)
 #
 #   Один вход: установка + конфигуратор + префлайт портов + HTTPS.
 #   Реализует ТЗ "кастомные порты и выбор reverse-proxy" (PORT-CONFIG-DEV-SPEC):
@@ -40,7 +40,7 @@
 set -u
 
 APP_NAME="OWRT Hub"
-INSTALLER_VERSION="201-3"
+INSTALLER_VERSION="201-4"
 RAW_BASE="${RAW_URL:-https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main}"
 XRAY_INSTALL_SCRIPT_URL="${XRAY_INSTALL_SCRIPT_URL:-https://github.com/XTLS/Xray-install/raw/main/install-release.sh}"
 STATE_DIR="${OWRT_REMOTE_STATE_DIR:-/var/lib/owrt-remote}"

@@ -425,6 +425,42 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse((self.directory / 'candidate.py').exists())
         self.assertIn('Понижение версии', hub.hub_update_state(self.directory)['message'])
 
+    def test_worker_with_legacy_verifier_without_retired_constant_installs(self):
+        # A v125-r9-era installed verifier has verify/verify_files but no
+        # RETIRED_LEGACY_SEQUENCE. The mixed installation (old verifier + new
+        # worker) must fall back to the fixed 1250009 boundary, not AttributeError.
+        spec = importlib.util.spec_from_file_location(
+            'hub_release_legacy_test', ROOT / 'tests/fixtures/hub_release_v125_r9.py')
+        legacy = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(legacy)
+        self.assertFalse(hasattr(legacy, 'RETIRED_LEGACY_SEQUENCE'))
+        def verify(body, signature, public_key):
+            self.signing_key.public_key().verify(signature, body)
+            return json.loads(body)
+        namespace = SimpleNamespace(verify=verify, verify_files=legacy.verify_files)
+        job = self.prepare()
+        with mock.patch.object(hub, 'signed_release_module', return_value=namespace), \
+                mock.patch.object(hub.time, 'sleep'), mock.patch.object(hub.subprocess, 'run'), \
+                mock.patch.object(hub, 'hub_update_health', return_value=True):
+            self.assertEqual(hub.run_hub_update_worker(job['id'], self.directory, self.target), 0)
+        self.assertEqual(hub.hub_update_state(self.directory)['status'], 'succeeded')
+        self.assertEqual(self.target.read_bytes(), NEW)
+
+    def test_worker_rejects_retired_sequence_before_replacing_files(self):
+        job = self.prepare()
+        self.stage_signed_source(NEW)
+        body = json.loads((self.directory / 'release.json').read_bytes())
+        body['sequence'] = 1250009
+        encoded = json.dumps(body).encode()
+        (self.directory / 'release.json').write_bytes(encoded)
+        (self.directory / 'release.sig').write_bytes(self.signing_key.sign(encoded))
+        with mock.patch.object(hub.time, 'sleep'), mock.patch.object(hub.subprocess, 'run') as run:
+            self.assertEqual(hub.run_hub_update_worker(job['id'], self.directory, self.target), 1)
+            run.assert_not_called()
+        self.assertEqual(self.target.read_bytes(), SOURCE)
+        self.assertFalse((self.directory / 'previous.py').exists())
+        self.assertIn('снят с канала', hub.hub_update_state(self.directory)['message'])
+
     def test_timeout_and_https_downgrade_never_modify_target(self):
         with mock.patch.object(hub.urllib.request, 'urlopen', side_effect=TimeoutError('DNS/TLS timeout')):
             self.manager._check()
