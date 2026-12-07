@@ -89,6 +89,7 @@ try {
         foreach ($Item in @{
             'hub.py' = 'vps\owrt-remote-hub.py'
             'tests.py' = 'tests\test_resource_lifecycle.py'
+            'router-models.json' = 'vps\router-models.json'
         }.GetEnumerator()) {
             $Content = [System.IO.File]::ReadAllText((Join-Path $RepoRoot $Item.Value)).Replace("`r`n", "`n")
             [System.IO.File]::WriteAllText((Join-Path $StageRoot $Item.Key), $Content, $Utf8)
