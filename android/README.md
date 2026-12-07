@@ -1,6 +1,6 @@
 # OWRT Hub — нативное приложение Android
 
-Текущая тестовая версия **0.3.15-v126**, Android **8.0+**. Основные экраны состоят
+Текущая версия **0.3.16-v202**, Android **8.0+**. Основные экраны состоят
 из нативных View Android и работают через JSON API Hub. Интерфейс переработан под
 ПК-панель: графитовые поверхности, компактные показатели, меню разделов, карта
 подключений и фотографии моделей. Есть зимняя тема и режим для слабых устройств.
@@ -81,8 +81,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@YOUR_VPS 
 `/root/owrt-remote-backup-before-mobile-update-check-v123`, чтобы сохранить
 установленный ранее мобильный API. APK для этого исправления менять не нужно.
 
-[Скачать готовую APK 0.3.15-v126](https://github.com/kzolotarev95/luci-app-owrt-remote/raw/refs/heads/main/android/apk/OWRT-Hub-Android-0.3.15-v126.apk).
-Контрольная сумма — в [android/apk/SHA256SUMS](apk/SHA256SUMS).
+[Скачать готовую APK 0.3.16-v202](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202/OWRT-Hub-Android-0.3.16-v202.apk).
 
 Для самостоятельной сборки используйте раздел ниже. Результат —
 `android/app/build/outputs/apk/debug/app-debug.apk`. Для обновления поверх
