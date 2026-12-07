@@ -484,13 +484,13 @@ EOF
 	set_hub_env OWRT_REMOTE_PUBLIC_URL "https://$host"
 	# A public Certbot certificate also protects the reverse transport. Keep
 	# its settings separate from the HTTP listeners and outside Hub source.
+	# Reverse TLS живёт в hub.env (EnvironmentFile), а не в drop-in Environment=:
+	# systemd применяет EnvironmentFile ПОВЕРХ Environment=, и пустые
+	# OWRT_REMOTE_REVERSE_TLS_*= из write_hub_env затирали drop-in reverse-tls.conf.
 	if [ "$TLS_CERT_MODE" = letsencrypt ]; then
-		$SUDO tee /etc/systemd/system/owrt-remote.service.d/reverse-tls.conf >/dev/null <<EOF
-[Service]
-Environment=OWRT_REMOTE_REVERSE_TLS_CERT=$cert_path
-Environment=OWRT_REMOTE_REVERSE_TLS_KEY=$key_path
-Environment=OWRT_REMOTE_REVERSE_TLS_SERVER_NAME=$host
-EOF
+		set_hub_env OWRT_REMOTE_REVERSE_TLS_CERT "$cert_path"
+		set_hub_env OWRT_REMOTE_REVERSE_TLS_KEY "$key_path"
+		set_hub_env OWRT_REMOTE_REVERSE_TLS_SERVER_NAME "$host"
 	else
 		warn 'Для reverse TLS нужен доверенный сертификат; самоподписанный веб-сертификат автоматически не назначается туннелю.'
 	fi

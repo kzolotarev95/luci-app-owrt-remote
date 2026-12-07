@@ -490,7 +490,7 @@ class XrayWithoutCertificateTests(unittest.TestCase):
         self.assertIn('render-xray', start_xray)
         self.assertIn('run -test', start_xray)
         ready = INSTALL.split('reverse_tls_ready() {', 1)[1].split('\n}\n', 1)[0]
-        self.assertIn('reverse-tls.conf', ready)
+        self.assertIn('transport_value', ready)
         self.assertIn('OWRT_REMOTE_REVERSE_TLS_CERT', ready)
         install_body = INSTALL.split('do_install() {', 1)[1]
         self.assertLess(install_body.index('start_xray'),

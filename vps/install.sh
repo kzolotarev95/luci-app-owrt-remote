@@ -46,9 +46,9 @@ XRAY_INSTALL_SCRIPT_URL="${XRAY_INSTALL_SCRIPT_URL:-https://github.com/XTLS/Xray
 STATE_DIR="${OWRT_REMOTE_STATE_DIR:-/var/lib/owrt-remote}"
 HUB_ENV="/etc/owrt-remote/hub.env"
 HUB_DIR="/opt/owrt-remote"
-# Drop-in с сертификатом reverse TLS: его пишет vps/enable-https.sh, когда
-# сертификат выдал Certbot. Системный юнит Hub читает его сам, а render-xray —
-# отдельный процесс, поэтому установщик передаёт значения явно.
+# Drop-in с сертификатом reverse TLS (устаревший источник): раньше его писала
+# vps/enable-https.sh, теперь reverse TLS живёт в hub.env. transport_value
+# читает его последним для совместимости со старыми установками.
 REVERSE_TLS_DROP_IN="/etc/systemd/system/owrt-remote.service.d/reverse-tls.conf"
 
 # ---- Учётные данные панели (первый вход) -----------------------------------
@@ -801,15 +801,14 @@ transport_value() { # transport_value <NAME> — окружение → hub.env 
 
 reverse_tls_ready() {
 	# TLS-inbound Xray требует доверенного сертификата. enable-https.sh пишет
-	# drop-in reverse-tls.conf только когда сертификат выдал Certbot;
+	# сертификат Certbot в hub.env (OWRT_REMOTE_REVERSE_TLS_CERT/KEY);
 	# самоподписанный для reverse TLS намеренно не назначается.
 	# Внешний сертификат (external/reuse) задаётся прямо в hub.env.
-	if [ -n "${OWRT_REMOTE_REVERSE_TLS_CERT:-}" ] && [ -s "${OWRT_REMOTE_REVERSE_TLS_CERT}" ] &&
-		[ -n "${OWRT_REMOTE_REVERSE_TLS_KEY:-}" ] && [ -s "${OWRT_REMOTE_REVERSE_TLS_KEY}" ]; then
-		return 0
-	fi
-	[ -s "$REVERSE_TLS_DROP_IN" ] || return 1
-	grep -q '^Environment=OWRT_REMOTE_REVERSE_TLS_CERT=.' "$REVERSE_TLS_DROP_IN"
+	# Источники те же, что проверяет render_xray_config (transport_value),
+	# иначе Xray оставался бы не запущен, хотя конфиг рендерится.
+	cert="$(transport_value OWRT_REMOTE_REVERSE_TLS_CERT)"
+	key="$(transport_value OWRT_REMOTE_REVERSE_TLS_KEY)"
+	[ -n "$cert" ] && [ -s "$cert" ] && [ -n "$key" ] && [ -s "$key" ]
 }
 
 render_xray_config() {
@@ -1206,15 +1205,10 @@ do_install() {
 		external) configure_external ;;
 		none) ;;
 	esac
-	# enable-https.sh пишет drop-in reverse-tls.conf ПОСЛЕ старта Hub (start_hub).
-	# Перезапускаем owrt-remote, чтобы окружение процесса перечитало
-	# OWRT_REMOTE_REVERSE_TLS_CERT/KEY; сперва daemon-reload, иначе systemd не
-	# увидит новый drop-in. Сбой перезапуска не скрываем: Hub тогда не подхватит
-	# TLS-настройки, и установку нельзя считать успешной.
-	if [ -s "$REVERSE_TLS_DROP_IN" ]; then
-		$SUDO systemctl daemon-reload || die "systemd: не удалось перечитать службы"
-		$SUDO systemctl restart owrt-remote || die "не удалось перезапустить Hub с Reverse TLS"
-	fi
+	# enable-https.sh пишет reverse TLS в hub.env ПОСЛЕ старта Hub (start_hub)
+	# и сам перезапускает owrt-remote (daemon-reload + restart) в конце
+	# enable_nginx_tls, поэтому окружение процесса уже перечитало
+	# OWRT_REMOTE_REVERSE_TLS_CERT/KEY. Отдельный перезапуск здесь не нужен.
 	# Конфиг Xray рендерится до firewall: reverse-firewall иначе ставит правило
 	# на порт по умолчанию, а не на фактический из конфига.
 	start_xray
