@@ -1303,17 +1303,18 @@
     },
     {
       "id": "netis-nx31",
-      "model": "netis NX31",
-      "catalog_name": "netis NX31 / W3000G",
+      "model": "Netis NX31",
+      "catalog_name": "Netis NX31 / W3000G",
       "aliases": [
-        "netis NX31"
+        "Netis NX31"
       ],
+      "display_aliases": {"netis NX31": "Netis NX31"},
       "file": "netis-nx31.webp",
-      "sha256": "b8e75262c3ab63734f4ad3167e32dd7816acf99db474cd0e78f05d1d2df168a6",
+      "sha256": "49493926bdce7dc25b9c7bcea7696edec119b3daefc3f9f3b30b66424bbeb993",
       "source_page": "https://www.netisru.com/review/info.html?id=45",
-      "source_image": "https://cms.gdelu.ru/media_cms/original_images/Vneshniy-vid-netis-NX31_FL6Usss.jpg",
+      "source_image": "https://cms.gdelu.ru/media_cms/original_images/Vneshniy-vid-routera.jpg",
       "source_title": "netis Easy Network,Trustable",
-      "original_sha256": "a6fa017781fa85a1791e6efad786112ef7eb13cc552352be533369ddfa024b98",
+      "original_sha256": "b5a32d9eac3778c12f21bf13241f133dfbd988e8c770bce3dd5fed2e6b1d89cd",
       "width": 320,
       "height": 240,
       "background": "transparent"

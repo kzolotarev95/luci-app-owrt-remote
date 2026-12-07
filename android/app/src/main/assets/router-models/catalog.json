@@ -456,10 +456,11 @@
     "file": "netis-nx30v2.webp"
   },
   {
-    "model": "netis NX31",
+    "model": "Netis NX31",
     "aliases": [
-      "netis NX31"
+      "Netis NX31"
     ],
+    "display_aliases": {"netis NX31": "Netis NX31"},
     "file": "netis-nx31.webp"
   },
   {
