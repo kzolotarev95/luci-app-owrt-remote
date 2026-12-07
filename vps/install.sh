@@ -1206,6 +1206,15 @@ do_install() {
 		external) configure_external ;;
 		none) ;;
 	esac
+	# enable-https.sh пишет drop-in reverse-tls.conf ПОСЛЕ старта Hub (start_hub).
+	# Перезапускаем owrt-remote, чтобы окружение процесса перечитало
+	# OWRT_REMOTE_REVERSE_TLS_CERT/KEY; сперва daemon-reload, иначе systemd не
+	# увидит новый drop-in. Сбой перезапуска не скрываем: Hub тогда не подхватит
+	# TLS-настройки, и установку нельзя считать успешной.
+	if [ -s "$REVERSE_TLS_DROP_IN" ]; then
+		$SUDO systemctl daemon-reload || die "systemd: не удалось перечитать службы"
+		$SUDO systemctl restart owrt-remote || die "не удалось перезапустить Hub с Reverse TLS"
+	fi
 	# Конфиг Xray рендерится до firewall: reverse-firewall иначе ставит правило
 	# на порт по умолчанию, а не на фактический из конфига.
 	start_xray
