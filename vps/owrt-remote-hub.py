@@ -5018,7 +5018,14 @@ def make_server_xray_config(rows, listen_host="0.0.0.0", listen_port=DEFAULT_VLE
             )
 
     if not listeners:
-        listener(listen_port)
+        if REALITY_SNI and REALITY_PRIVATE_KEY:
+            # sni-mux без роутеров: пустой Hub обязан держать Reality-слушатель
+            # с dest=камуфляж, чтобы hostov22 отвечал страницей камуфляжа по
+            # обычному HTTPS (fallback Reality), а не TLS-инбаундом с
+            # сертификатом панели (дефект D1: SEC_E_WRONG_PRINCIPAL).
+            listener(REALITY_LISTEN_PORT, "reality")
+        else:
+            listener(listen_port)
     # Xray 26.3.27 accepts the tunnel alias but only reads the original
     # dokodemo address/port/network fields. Without them it forwards the
     # inbound listener's local port, so the router's Tachyon rule never matches

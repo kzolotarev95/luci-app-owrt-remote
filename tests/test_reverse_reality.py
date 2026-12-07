@@ -39,3 +39,20 @@ class ReverseRealityTests(unittest.TestCase):
         self.assertIn("reality_public_key='fixture-public'", script)
         self.assertIn("vps_port='443'", script)
         self.assertNotIn("fixture-private", script)
+
+    def test_empty_hub_with_reality_keys_emits_reality_inbound_with_camouflage_fallback(self):
+        # D1: на свежей sni-mux установке (нет роутеров) Xray обязан держать
+        # Reality-слушатель с dest=камуфляж, а не TLS-инбаунд с сертификатом
+        # панели, иначе hostov22 отдаёт SEC_E_WRONG_PRINCIPAL.
+        with hub.connect(self.db) as conn:
+            hub.init_db(conn)
+            rows = hub.list_router_rows(conn)
+        self.assertEqual(rows, [])
+        config = hub.make_server_xray_config(rows)
+        inbound = config["inbounds"][0]
+        self.assertEqual(inbound["protocol"], "vless")
+        self.assertEqual(inbound["listen"], "127.0.0.1")
+        self.assertEqual(inbound["port"], 8443)
+        self.assertEqual(inbound["streamSettings"]["security"], "reality")
+        self.assertEqual(inbound["streamSettings"]["realitySettings"]["dest"], "127.0.0.1:9443")
+        self.assertEqual(inbound["streamSettings"]["realitySettings"]["serverNames"], ["status.example.test"])
