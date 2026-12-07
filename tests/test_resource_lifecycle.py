@@ -314,6 +314,23 @@ class OtherResourceTests(unittest.TestCase):
         self.assertIn("push_test: false", hub.service_worker_js())
         self.assertIn('if not bool(payload.get("push_test", True))', SOURCE.read_text(encoding="utf-8"))
 
+    def test_apple_push_only_marks_a_vapid_key_mismatch_stale(self):
+        subscription = {"endpoint": "https://web.push.apple.com/example"}
+        response = mock.Mock(status_code=403, text="")
+        error = RuntimeError("push failed")
+        error.response = response
+        with mock.patch.object(hub, "web_push_ready", return_value=True), mock.patch.object(hub, "webpush", side_effect=error):
+            for reason, expected in (
+                ("VapidPkHashMismatch", "stale"),
+                ("BadJwtToken", "error:403:BadJwtToken"),
+                ("BadAuthorizationHeader", "error:403:BadAuthorizationHeader"),
+            ):
+                with self.subTest(reason=reason):
+                    response.json.return_value = {"reason": reason}
+                    self.assertEqual(hub.send_web_push(subscription, {}), expected)
+            response.json.side_effect = ValueError("not JSON")
+            self.assertEqual(hub.send_web_push(subscription, {}), "error:403")
+
     def test_router_cards_hide_traffic_and_keep_wol_devices_readable(self):
         page = hub.dashboard_html([], "test-owner", auth_bootstrap={"is_owner": True})
         self.assertNotIn("Клиенты Traffic", page)

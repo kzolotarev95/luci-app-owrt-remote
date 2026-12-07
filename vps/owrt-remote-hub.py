@@ -256,7 +256,7 @@ ACME_WEBROOT = STATE_DIR / "acme-webroot"
 ONLINE_AFTER_SECONDS = max(75, int(os.environ.get("OWRT_REMOTE_ONLINE_AFTER", "180")))
 DEFAULT_VLESS_PORT = int(os.environ.get("OWRT_REMOTE_VLESS_PORT", "8445"))
 
-REALITY_LISTEN_PORT = 8443
+REALITY_LISTEN_PORT = int(os.environ.get("OWRT_REMOTE_XRAY_LISTEN_PORT", "8443"))
 DEFAULT_REVERSE_TRANSPORT = os.environ.get("OWRT_REMOTE_REVERSE_TRANSPORT", "tls")
 REALITY_TARGET = os.environ.get("OWRT_REMOTE_REALITY_TARGET", "127.0.0.1:9443")
 REALITY_SNI = os.environ.get("OWRT_REMOTE_REALITY_SNI", "")
@@ -2631,8 +2631,8 @@ def web_push_ready():
 
 
 def web_push_apple_endpoint(subscription):
-    endpoint = str((subscription or {}).get("endpoint") or "").lower()
-    return "push.apple.com" in endpoint
+    host = push_endpoint_host((subscription or {}).get("endpoint", "")).lower()
+    return host == "push.apple.com" or host.endswith(".push.apple.com")
 
 
 def vapid_subject(subscription=None):
@@ -2738,6 +2738,17 @@ def send_web_push(subscription, payload):
         detail = detail[:160]
         if status_code in (404, 410):
             return "gone"
+        if web_push_apple_endpoint(subscription) and status_code in (400, 401, 403):
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            reason = body.get("reason") if isinstance(body, dict) else None
+            if reason == "VapidPkHashMismatch":
+                return "stale"
+            if isinstance(reason, str) and re.fullmatch(r"[A-Za-z0-9]{1,64}", reason):
+                return f"error:{status_code}:{reason}"
+            return f"error:{status_code}"
         if status_code in (400, 401, 403):
             return "stale"
         if detail:
@@ -2765,7 +2776,9 @@ def push_result_message(result, subscription=None):
         if web_push_apple_endpoint(subscription) and (
             "badjwttoken" in detail_lower or vapid_subject(subscription) == "mailto:admin@localhost"
         ):
-            return "iPhone/iPad push упёрся в VAPID subject на VPS. Включи HTTPS через enable-https.sh или задай OWRT_REMOTE_PUBLIC_URL=https://твой-домен (или OWRT_REMOTE_VAPID_SUB)."
+            return "Apple отклонила VAPID JWT. Проверь публичный HTTPS-адрес Hub, VAPID subject и ключи на VPS."
+        if web_push_apple_endpoint(subscription) and re.fullmatch(r"[A-Za-z0-9]{1,64}", detail):
+            return f"Apple отклонила Web Push (HTTP {code}, {detail})."
         return f"VPS не смог отправить тестовый Web Push ({code}). Проверь HTTPS, DNS и install-vps.sh."
     return "VPS не смог подтвердить доставку Web Push."
 
@@ -5444,7 +5457,7 @@ def build_openwrt_config_lines(payload, mode="manual"):
         f"uci set owrtremote.main.hub_url='{sh_quote(payload['hub_url'])}'",
         f"uci set owrtremote.main.hub_token='{sh_quote(payload['hub_token'])}'",
         "uci set owrtremote.main.heartbeat_interval='30'",
-        "uci set owrtremote.main.xray_bin='/usr/bin/xray'",
+        "uci set owrtremote.main.xray_bin='/tmp/owrt-xray/xray'",
         "uci set owrtremote.main.xray_config='/etc/xray/owrt-remote-client.json'",
         f"uci set owrtremote.main.vps_host='{sh_quote(payload['vps_host'])}'",
         f"uci set owrtremote.main.vps_host_mode='{sh_quote(payload.get('vps_host_mode', 'manual'))}'",
@@ -14194,19 +14207,6 @@ function formatPushAttempt(attempt) {{
   return '';
 }}
 
-async function pushSubscriptionEndpointId(endpoint) {{
-  const value = String(endpoint || '').trim();
-  if (!value || !window.crypto || !crypto.subtle || !window.TextEncoder) return '';
-  try {{
-    const bytes = new TextEncoder().encode(value);
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    const hash = Array.from(new Uint8Array(digest)).map((n) => n.toString(16).padStart(2, '0')).join('');
-    return hash.slice(0, 16);
-  }} catch (e) {{
-    return '';
-  }}
-}}
-
 async function loadPushStatus({{silent = false}} = {{}}) {{
   if (!authIsOwner()) return;
   try {{
@@ -14441,9 +14441,13 @@ async function ensurePushServiceWorkerReady({{forceFresh = false, forceUpdate = 
   return pushServiceWorkerPromise;
 }}
 
-async function fetchPushVapidConfig() {{
+async function fetchPushVapidConfig({{refresh = false}} = {{}}) {{
+  if (refresh) {{
+    pushVapidConfig = null;
+    pushVapidPromise = null;
+  }}
   const embedded = embeddedPushVapidConfig();
-  if (embedded && embedded.publicKey) {{
+  if (!refresh && !pushVapidConfig && embedded && embedded.publicKey) {{
     pushVapidConfig = embedded;
     return embedded;
   }}
@@ -14545,13 +14549,10 @@ async function registerPushSubscription({{preferCached = false, directSubscribeF
     throw new Error('PushManager не подготовился для этого устройства.');
   }}
   let subscription = null;
-  const subscribeOptions = {{
+  const trySubscribe = async () => await pushManager.subscribe({{
     userVisibleOnly: true,
     applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
-  }};
-  const trySubscribe = async () => {{
-    return await pushManager.subscribe(subscribeOptions);
-  }};
+  }});
   try {{
     // Existing subscriptions must be reused. This is essential for iOS,
     // where subscribe() before getSubscription() may throw InvalidStateError.
@@ -14606,20 +14607,29 @@ async function registerPushSubscription({{preferCached = false, directSubscribeF
       throw new Error(`pushManager.subscribe failed: ${{pushErrorText(e, 'unknown error')}}`);
     }}
   }}
-  const subscriptionId = await pushSubscriptionEndpointId(subscription && subscription.endpoint ? subscription.endpoint : '');
-  if (subscriptionId) localStorage.setItem('owrtPushSubscriptionId', subscriptionId);
-  let res;
-  try {{
-    res = await fetch('/api/push/subscribe', {{
-      method: 'POST',
-      headers: {{'Content-Type': 'application/json'}},
-      body: JSON.stringify({{...(subscription.toJSON ? subscription.toJSON() : subscription), client_hint: currentClientHint(), push_test: !!sendTest}})
-    }});
-  }} catch (e) {{
-    throw new Error(`Не смог отправить подписку на VPS: ${{pushErrorText(e, 'network error')}}`);
+  const submitSubscription = async () => {{
+    let response;
+    try {{
+      response = await fetch('/api/push/subscribe', {{
+        method: 'POST',
+        headers: {{'Content-Type': 'application/json'}},
+        body: JSON.stringify({{...(subscription.toJSON ? subscription.toJSON() : subscription), client_hint: currentClientHint(), push_test: !!sendTest}})
+      }});
+    }} catch (e) {{
+      throw new Error(`Не смог отправить подписку на VPS: ${{pushErrorText(e, 'network error')}}`);
+    }}
+    return {{response, data: await response.json().catch(() => ({{}}))}};
+  }};
+  let {{response, data}} = await submitSubscription();
+  if (!response.ok && (data.delivery === 'gone' || data.delivery === 'stale')) {{
+    keyData = await fetchPushVapidConfig({{refresh: true}});
+    await subscription.unsubscribe();
+    subscription = await trySubscribe();
+    ({{response, data}} = await submitSubscription());
   }}
-  const data = await res.json().catch(() => ({{}}));
-  if (!res.ok || !data.ok) throw new Error(data.error || `Не смог сохранить push-подписку (HTTP ${{res.status}})`);
+  if (!response.ok || !data.ok) throw new Error(data.error || `Не смог сохранить push-подписку (HTTP ${{response.status}})`);
+  const subscriptionId = data.subscription && data.subscription.id;
+  if (subscriptionId) localStorage.setItem('owrtPushSubscriptionId', subscriptionId);
   return data;
 }}
 
