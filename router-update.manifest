@@ -1,7 +1,7 @@
 OWRT_ROUTER_UPDATE 1
-version 201
-release 4
-caa61237d95f14849d0b4b6c6211b53e6bd1be0596d2cbd37b5fe8ab3455d912 0755 usr/sbin/owrt-remote
+version 202
+release 1
+a4e203080ff9221b9c00a0d97333ffa8c161e3be0925d6cf9a69ad4276257751 0755 usr/sbin/owrt-remote
 ed6f794eb93b40470f6d37fee8f62a4f8e67c1c5f74430ffa774619d8b54993d 0644 usr/lib/owrt-remote/wan.sh
 06496feb8e053359c97c9c51335bbdea6284bbfd543dbe7d47d0cd49756a1a79 0644 usr/lib/owrt-remote/control.sh
 de1c11165924c92d58dd642b72d5946d17cd9cf59c4d0f2bbfda40525f34aaed 0644 usr/lib/owrt-remote/apply-config.sh
@@ -19,10 +19,10 @@ a42f0cd0ae11379bee93d81761a0b70c5ba7c644122c129d89e0152045568c41 0644 usr/lib/ow
 bd95d9cecb5de7f302a23704fd24a6bfa8da9d95f8347ef96574415882ee451c 0755 etc/init.d/owrt-remote
 b44a7b824e983d806c020c5e9a306f8dfb25bca2aa8fe06fae76039c5f3490ca 0755 etc/init.d/owrt-remote-migration
 4e842cdd07d20638e0849e3893e2668d1b6c3c11eab0972e7bd05eb73be2eee8 0755 etc/hotplug.d/iface/99-owrt-remote
-80d2db9dce4a193c84c0543af047f6516b9cca59e6792e0bb48a6eb8532d4f9d 0755 www/cgi-bin/owrt-remote
+af4bac900353637a2f39ee9e584e7f21be12418969079d6a544cf180359c478e 0755 www/cgi-bin/owrt-remote
 11df9820366b4b1431b0e0085c072b88c09ee7a6c084e02f9ff1e1459a23e2ba 0644 www/luci-static/resources/owrt_remote_effects.js
 686cdb1d1fcf4979558cbddf768b42174e8a4a3df8d7cb314421a8657009b509 0644 www/luci-static/resources/owrt_remote_update.js
-7e16802d576868e3b1239188cd73b4ddba51b184cb6eb3e405bb092d43671be5 0644 www/luci-static/resources/view/owrt_remote.js
+a5c91ea4d26b1f0eb952917b174771142beec739e8331a31c139ae6b5033b3f6 0644 www/luci-static/resources/view/owrt_remote.js
 cf32888c85a356acea23b0096e4c6ad9807ab407c2b7f6e9ff9cd9aaefe9cd20 0644 usr/share/luci/menu.d/luci-app-owrt-remote.json
 0c8f1f620d7437596946291336d72fea5ec60cc9739a0335400854d2ad5b348f 0644 usr/share/rpcd/acl.d/luci-app-owrt-remote.json
-22720503273e5fc8bdde9376d7768f4d180191b21e234e121a7b24efdbba9ff2 0644 usr/share/owrt-remote/panel-version
+4166dde17b32ada454241fd410ffe7020ca35cbd6efe1d6faf82be7638c3e1c8 0644 usr/share/owrt-remote/panel-version

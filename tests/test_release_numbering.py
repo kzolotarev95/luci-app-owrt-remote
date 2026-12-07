@@ -1,9 +1,9 @@
-"""Release numbering shape for the upstream channel (201-4).
+"""Release numbering shape for the upstream channel (202-1).
 
 The Hub reads its own version from the ``appBannerVersion`` marker and compares
 it with the version installed next to it, so the banner, the router
 ``panel-version``, the OpenWrt recipe and the signed-release sequence have to
-agree. This test pins that agreement and proves that 201-4 is accepted as an
+agree. This test pins that agreement and proves that 202-1 is accepted as an
 upgrade over 130-2 and over 201-1..201-3.
 """
 import importlib.util
@@ -30,14 +30,14 @@ def load_hub():
 
 
 class ReleaseNumberingTests(unittest.TestCase):
-    version = '201'
-    release = '4'
+    version = '202'
+    release = '1'
     previous_line = ('130', '2')
 
     def recipe(self):
         return (ROOT / 'package/luci-app-owrt-remote/Makefile').read_text(encoding='utf-8')
 
-    def test_recipe_declares_201_2(self):
+    def test_recipe_declares_202_1(self):
         recipe = self.recipe()
         self.assertEqual(re.search(r'^PKG_VERSION:=(\d+)$', recipe, re.M)[1], self.version)
         self.assertEqual(re.search(r'^PKG_RELEASE:=(\d+)$', recipe, re.M)[1], self.release)
@@ -60,23 +60,23 @@ class ReleaseNumberingTests(unittest.TestCase):
         self.assertEqual(int(sequence), int(self.version) * 10000 + int(self.release))
         self.assertGreaterEqual(int(sequence), int(self.version) * 10000 + int(self.release))
 
-    def test_manifest_declares_201_2(self):
+    def test_manifest_declares_202_1(self):
         lines = (ROOT / 'router-update.manifest').read_text(encoding='utf-8').splitlines()
         self.assertEqual(lines[1], 'version ' + self.version)
         self.assertEqual(lines[2], 'release ' + self.release)
 
-    def test_hub_accepts_201_4_over_130_2_201_1_201_2_and_201_3(self):
+    def test_hub_accepts_202_1_over_130_2_and_v201(self):
         hub = load_hub()
         newest = 'v' + self.version
         r = int(self.release)
-        # (201, 4) > (130, 2): an installed 130-2 panel may be updated.
+        # (202, 1) > (130, 2): an installed 130-2 panel may be updated.
         self.assertFalse(hub.hub_update_older_version(newest, 'v130', r, 2))
-        # (201, 4) > (201, 1..3): the same panel version with a newer revision.
-        for installed_release in (1, 2, 3):
-            self.assertFalse(hub.hub_update_older_version(newest, newest, r, installed_release))
-        # (201, 1..3) < (201, 4): a downgrade is still refused.
-        for older_release in (1, 2, 3):
-            self.assertTrue(hub.hub_update_older_version(newest, newest, older_release, r))
+        # (202, 1) > (201, 1..3): the previous panel version.
+        for installed_release in (1, 2, 3, 4):
+            self.assertFalse(hub.hub_update_older_version(newest, 'v201', r, installed_release))
+        # (201, 1..3) < (202, 1): a downgrade is still refused.
+        for older_release in (1, 2, 3, 4):
+            self.assertTrue(hub.hub_update_older_version('v201', newest, older_release, r))
         # The three-digit version never collapses into the previous line.
         self.assertFalse(hub.hub_update_older_version(newest, 'v126', 1, 1))
 
@@ -84,11 +84,10 @@ class ReleaseNumberingTests(unittest.TestCase):
         hub = load_hub()
         candidate = (ROOT / 'vps/owrt-remote-hub.py').read_bytes()
         hub.hub_update_require_version(candidate, 'v130', 2)
+        hub.hub_update_require_version(candidate, 'v201', 4)
         hub.hub_update_require_version(candidate, 'v' + self.version, 1)
-        hub.hub_update_require_version(candidate, 'v' + self.version, 2)
-        hub.hub_update_require_version(candidate, 'v' + self.version, 3)
         with self.assertRaises(ValueError):
-            hub.hub_update_require_version(candidate, 'v' + self.version, 5)
+            hub.hub_update_require_version(candidate, 'v' + self.version, 2)
 
     def test_router_length_limits_accept_three_digit_versions(self):
         # panel-update.sh accepts at most six digits for version and release.
