@@ -223,6 +223,7 @@ OWRT_REMOTE_XRAY_MODE=${OWRT_REMOTE_XRAY_MODE}
 OWRT_REMOTE_XRAY_BIN=${OWRT_REMOTE_XRAY_BIN:-}
 OWRT_REMOTE_XRAY_CONFIG=${OWRT_REMOTE_XRAY_CONFIG}
 OWRT_REMOTE_XRAY_SERVICE=${OWRT_REMOTE_XRAY_SERVICE}
+OWRT_REMOTE_REVERSE_TRANSPORT=${OWRT_REMOTE_REVERSE_TRANSPORT:-tls}
 
 # Reality (sni-mux)
 OWRT_REMOTE_REALITY_SNI=${OWRT_REMOTE_REALITY_SNI:-}
@@ -294,52 +295,67 @@ preflight() {
 }
 
 # ---- 3. Мастер configure ----------------------------------------------------
-prompt() { # prompt <подсказка> <default> — читает с tty, иначе default
+prompt() { # prompt <подсказка> <default> — читает с tty
 	label="$1"; default="$2"
-	if [ -r /dev/tty ] && [ -w /dev/tty ]; then
-		printf '%s [%s]: ' "$label" "$default" >/dev/tty
-		IFS= read -r value </dev/tty || value=""
-		[ -n "$value" ] || value="$default"
-	else
-		value="$default"
-	fi
+	printf '%s [%s]: ' "$label" "$default" >/dev/tty
+	IFS= read -r value </dev/tty || value=""
+	[ -n "$value" ] || value="$default"
 	printf '%s\n' "$value"
 }
 
 configure_wizard() {
 	if [ "$HUB_CONFIRM" = "1" ]; then
 		info "Неинтерактивный режим (HUB_CONFIRM=1): беру значения из env/hub.env."
+	elif ! (: </dev/tty) 2>/dev/null; then
+		info "Терминал недоступен. Использую заданные параметры и стандартные значения."
+		OWRT_REMOTE_DOMAIN="${OWRT_REMOTE_DOMAIN:-$(detect_public_vps_host)}"
 	else
-		info "Мастер настройки Hub. На каждом шаге Enter = значение по умолчанию (в скобках)."
-		info ""
-		info "1) TLS-режим — как панель доступна по HTTPS и как маскируется трафик:"
-		info "   managed  — обычный HTTPS через nginx + Let's Encrypt. Нужен один домен (или IP) панели."
-		info "   sni-mux  — панель и камуфляж Reality на одном порту 443. Нужны ДВА разных домена."
-		info "   external — HTTPS делает ваш внешний reverse-proxy (NPM/Caddy/Traefik)."
-		info "   none     — без HTTPS (только HTTP; не рекомендуется для боевого VPS)."
-		OWRT_REMOTE_TLS_MODE="$(prompt 'TLS-режим (managed/sni-mux/external/none)' "${OWRT_REMOTE_TLS_MODE:-managed}")"
-		detected_host="$(detect_public_vps_host)"
-		info ""
-		info "2) Домен или IP панели — адрес, по которому вы открываете Hub в браузере."
-		info "   Домен должен указывать (A-запись) на этот VPS. Enter возьмёт найденный IP сервера."
-		OWRT_REMOTE_DOMAIN="$(prompt 'Домен или IP панели' "${OWRT_REMOTE_DOMAIN:-$detected_host}")"
+		info "Как открыть панель Hub?"
+		info "  1. Настроить HTTPS на этом VPS (рекомендуется для первой установки)."
+		info "  2. Использовать HTTPS и Reality на порту 443. Нужны два домена."
+		info "  3. Использовать уже настроенный обратный прокси, например Caddy или Nginx Proxy Manager."
+		info "  4. Открыть панель по HTTP для локальной проверки."
+		default_mode=1
+		case "${OWRT_REMOTE_TLS_MODE:-managed}" in
+			sni-mux) default_mode=2 ;;
+			external) default_mode=3 ;;
+			none) default_mode=4 ;;
+		esac
+		case "$(prompt 'Выберите режим, Enter принимает значение в скобках' "$default_mode")" in
+			1|managed) OWRT_REMOTE_TLS_MODE=managed ;;
+			2|sni-mux) OWRT_REMOTE_TLS_MODE=sni-mux ;;
+			3|external) OWRT_REMOTE_TLS_MODE=external ;;
+			4|none) OWRT_REMOTE_TLS_MODE=none ;;
+			*) die "Выберите режим от 1 до 4 и запустите установщик снова. Файлы Hub ещё не изменены." ;;
+		esac
 		case "$OWRT_REMOTE_TLS_MODE" in
-			sni-mux)
-				info ""
-				info "3) Домен камуфляжа (маскировки) — ВТОРОЙ домен, под который прячется"
-				info "   Reality-трафик. Должен отличаться от домена панели и тоже вести (A-запись)"
-				info "   на этот же IP VPS. Снаружи именно он выглядит как «обычный сайт»."
-				OWRT_REMOTE_CAMO_DOMAIN="$(prompt 'Домен камуфляжа (Reality selfSNI)' "${OWRT_REMOTE_CAMO_DOMAIN:-}")"
+			managed|sni-mux)
+				info "Откройте в firewall провайдера TCP 80 для выдачи сертификата и TCP 443 для панели."
+				info "Если используете домен, заранее направьте его DNS-записи на этот VPS."
 				;;
 		esac
-		info ""
-		info "Порты ниже обычно оставляют по умолчанию (Enter), если не требуется нестандартная раскладка."
-		OWRT_REMOTE_PORT="$(prompt 'Порт веб-панели (внутренний)' "${OWRT_REMOTE_PORT:-8088}")"
-		OWRT_REMOTE_XRAY_LISTEN_PORT="$(prompt 'Порт слушателя Xray' "${OWRT_REMOTE_XRAY_LISTEN_PORT:-8445}")"
-		OWRT_REMOTE_VLESS_PUBLIC_PORT="$(prompt 'Порт, который агент набирает (vps_port)' "${OWRT_REMOTE_VLESS_PUBLIC_PORT:-$OWRT_REMOTE_XRAY_LISTEN_PORT}")"
+		address_default="${OWRT_REMOTE_DOMAIN:-$(detect_public_vps_host)}"
+		[ "$OWRT_REMOTE_TLS_MODE" != "sni-mux" ] || address_default="${OWRT_REMOTE_DOMAIN:-}"
+		OWRT_REMOTE_DOMAIN="$(prompt 'Адрес панели без https:// и без пути' "$address_default")"
+		case "$OWRT_REMOTE_TLS_MODE" in
+			sni-mux)
+				info "Укажите второй домен. Он тоже должен вести на этот VPS."
+				OWRT_REMOTE_CAMO_DOMAIN="$(prompt 'Отдельный домен для Reality' "${OWRT_REMOTE_CAMO_DOMAIN:-}")"
+				;;
+		esac
 	fi
-	# Пересчитать дефолты после возможной смены режима мастером.
 	apply_mode_defaults
+	if [ "$HUB_CONFIRM" != "1" ]; then
+		case "${OWRT_REMOTE_DOMAIN:-}" in
+			''|*/*|*:*|*[!A-Za-z0-9.-]*) die "Введите домен или публичный IPv4 без схемы, порта и пути." ;;
+		esac
+		if [ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ]; then
+			case "${OWRT_REMOTE_CAMO_DOMAIN:-}" in
+				''|*[!A-Za-z0-9.-]*) die "Для Reality укажите второй домен без схемы, порта и пути." ;;
+			esac
+			[ "$OWRT_REMOTE_DOMAIN" != "$OWRT_REMOTE_CAMO_DOMAIN" ] || die "Для Reality нужны два разных домена."
+		fi
+	fi
 }
 
 # ---- 4. Базовые компоненты --------------------------------------------------
@@ -1034,7 +1050,7 @@ check_web_entry() {
 print_result() {
 	info ""
 	info "============================================================"
-	info "$APP_NAME установлен ($INSTALLER_VERSION)"
+	info "$APP_NAME — итог установки ($INSTALLER_VERSION)"
 	info "============================================================"
 	info "Режим TLS: ${OWRT_REMOTE_TLS_MODE}"
 	info "Конфиг:    $HUB_ENV"
@@ -1057,7 +1073,7 @@ print_result() {
 			fi
 			;;
 		external)  info "Панель: через ваш reverse-proxy -> http://127.0.0.1:${OWRT_REMOTE_PORT}" ;;
-		none)      info "Панель: http://${OWRT_REMOTE_BIND}:${OWRT_REMOTE_PORT}/" ;;
+		none)      info "Панель: http://${OWRT_REMOTE_DOMAIN:-${OWRT_REMOTE_BIND}}:${OWRT_REMOTE_PORT}/" ;;
 	esac
 	info "Вход: $HUB_LOGIN / $HUB_PASSWORD"
 	# Только измеренные факты: строки ниже заполняются проверками, а не
@@ -1090,11 +1106,40 @@ print_result() {
 	if [ "$OWRT_REMOTE_TLS_MODE" = "external" ]; then
 		info "  cat /etc/owrt-remote/reverse-proxy-snippet.conf"
 	fi
-	if [ "${HTTPS_OK:-0}" != "1" ] && [ "$OWRT_REMOTE_TLS_MODE" != "none" ]; then
-		info "Включить HTTPS вручную:"
-		info "  sudo /opt/owrt-remote/enable-https.sh ${OWRT_REMOTE_DOMAIN} ${OWRT_REMOTE_CAMO_DOMAIN:-}"
+	case "$OWRT_REMOTE_TLS_MODE" in
+		managed|sni-mux)
+			if [ "${HTTPS_OK:-0}" != "1" ]; then
+				info "Включить HTTPS вручную после проверки DNS и firewall провайдера:"
+				info "  sudo /opt/owrt-remote/enable-https.sh ${OWRT_REMOTE_DOMAIN} ${OWRT_REMOTE_CAMO_DOMAIN:-}"
+			fi
+			;;
+	esac
+	case "$OWRT_REMOTE_TLS_MODE" in
+		managed) info "Firewall провайдера — TCP 80 и 443 для панели, ${OWRT_REMOTE_VLESS_PUBLIC_PORT} для роутеров." ;;
+		sni-mux) info "Firewall провайдера — TCP 80 для выдачи сертификата, 443 для панели и роутеров." ;;
+		external) info "Firewall провайдера — TCP ${OWRT_REMOTE_VLESS_PUBLIC_PORT} для роутеров. Веб-порты задаёт внешний прокси." ;;
+		none) info "Порт HTTP-панели — TCP ${OWRT_REMOTE_PORT}. Ограничьте доступ к нему доверенной сетью." ;;
+	esac
+	info ""
+	if [ "${XRAY_STATE:-}" = "active" ]; then
+		info "Подключение первого роутера"
+		info "  1. Войдите в Hub и нажмите «Добавить роутер»."
+		info "  2. Установите агент на OpenWrt по инструкции в README."
+		info "  3. Откройте «OpenWrt config» в карточке и выполните весь блок команд на роутере."
+		info "  4. В Hub нажмите «Обновить Xray CFG» и откройте LuCI из карточки."
+	else
+		info "Для подключения роутера сначала запустите Xray. Причина указана в строке «Xray reverse»."
+		case "${XRAY_STATE:-}" in
+			*'нет доверенного сертификата'*)
+				case "$OWRT_REMOTE_TLS_MODE" in
+					managed|sni-mux) info "Проверьте DNS и доступность TCP 80, затем повторите настройку HTTPS с Let's Encrypt." ;;
+					external|none) info "Укажите доверенный сертификат и ключ Xray в $HUB_ENV (OWRT_REMOTE_REVERSE_TLS_CERT и OWRT_REMOTE_REVERSE_TLS_KEY)." ;;
+				esac
+				;;
+		esac
+		info "Журнал Xray на VPS"
+		info "  sudo journalctl -u ${OWRT_REMOTE_XRAY_SERVICE:-owrt-remote-xray} -n 40 --no-pager"
 	fi
-	info "Firewall провайдера: ${OWRT_REMOTE_VLESS_PUBLIC_PORT}/tcp (Reverse TLS), ${OWRT_REMOTE_HTTP_PORT}/tcp, ${OWRT_REMOTE_HTTPS_PORT}/tcp"
 	info "============================================================"
 }
 
@@ -1115,7 +1160,10 @@ do_configure() {
 	load_env_file
 	configure_wizard
 	preflight
-	[ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ] && generate_reality_keys
+	if [ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ]; then
+		OWRT_REMOTE_REVERSE_TRANSPORT=reality
+		generate_reality_keys
+	fi
 	write_hub_env
 	$SUDO systemctl daemon-reload 2>/dev/null || true
 	info "Конфигурация обновлена. Перезапусти: sudo systemctl restart owrt-remote owrt-remote-xray"
@@ -1137,7 +1185,10 @@ do_install() {
 	# падал с «для Reality нужен бинарник Xray», VM-ACCEPT D6), а hub.env
 	# пишется строго после генерации, иначе ключи не попадут в файл.
 	install_xray
-	[ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ] && generate_reality_keys
+	if [ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ]; then
+		OWRT_REMOTE_REVERSE_TRANSPORT=reality
+		generate_reality_keys
+	fi
 	write_hub_env
 	install_files
 	install_python_deps
