@@ -522,6 +522,17 @@ class FirewallTests(unittest.TestCase):
                 '\nopen_firewall\nprintf "ufw_state=%s\\n" "${UFW_STATE:-}"\n'
                 'printf "calls=%s\\n" "$(cat "$ROOT/ufw.log" 2>/dev/null | tr "\\n" "|")"\n')
 
+    def test_none_only_opens_panel_port_for_explicit_external_bind(self):
+        for bind, expected in [('127.0.0.1', False), ('0.0.0.0', True)]:
+            with self.subTest(bind=bind):
+                script = self.firewall_script().replace(
+                    'OWRT_REMOTE_TLS_MODE=managed',
+                    'OWRT_REMOTE_TLS_MODE=none\nOWRT_REMOTE_BIND=' + bind,
+                )
+                result = run(script)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual('allow 8088/tcp' in result.stdout, expected)
+
     def test_ssh_is_opened_before_firewall_is_enabled(self):
         result = run(self.firewall_script())
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -846,6 +857,27 @@ class ModeDefaultUnderSetUTests(unittest.TestCase):
                 self.assertNotIn('${OWRT_REMOTE_TLS_MODE:-', chunk)
 
 
+class SniMuxWizardTests(unittest.TestCase):
+    def test_noninteractive_address_validation(self):
+        functions = extract(INSTALL, 'apply_mode_defaults', 'configure_wizard')
+        for mode, panel, reality, accepted in [
+            ('sni-mux', 'hub.example.com', 'cover.example.com', True),
+            ('sni-mux', '192.0.2.10', 'cover.example.com', False),
+            ('sni-mux', 'hub', 'cover.example.com', False),
+            ('sni-mux', 'hub..example.com', 'cover.example.com', False),
+            ('sni-mux', 'hub.example.com', '192.0.2.10', False),
+            ('sni-mux', 'hub.example.com', 'hub.example.com', False),
+            ('managed', '192.0.2.10', '', True),
+        ]:
+            with self.subTest(mode=mode, panel=panel, reality=reality):
+                result = run(PRELUDE + functions +
+                             f'\nHUB_CONFIRM=1\nOWRT_REMOTE_TLS_MODE={mode}\n'
+                             f'OWRT_REMOTE_DOMAIN={panel}\nOWRT_REMOTE_CAMO_DOMAIN={reality}\n'
+                             'configure_wizard\n')
+                self.assertEqual(result.returncode == 0, accepted,
+                                 result.stdout + result.stderr)
+
+
 class HubEnvModeTests(unittest.TestCase):
     """Режим попадает в hub.env значением, а не пустой строкой."""
 
@@ -859,7 +891,7 @@ class HubEnvModeTests(unittest.TestCase):
         'external': {'BIND': '127.0.0.1', 'XRAY_LISTEN_PORT': '8447',
                      'HTTP_PORT': '', 'HTTPS_PORT': '',
                      'PANEL_TLS_PORT': '8444', 'REALITY_CAMO_PORT': '9443'},
-        'none': {'BIND': '0.0.0.0', 'XRAY_LISTEN_PORT': '8445',
+        'none': {'BIND': '127.0.0.1', 'XRAY_LISTEN_PORT': '8445',
                  'HTTP_PORT': '', 'HTTPS_PORT': '',
                  'PANEL_TLS_PORT': '8444', 'REALITY_CAMO_PORT': '9443'},
     }

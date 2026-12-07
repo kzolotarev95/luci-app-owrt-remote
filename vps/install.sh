@@ -162,12 +162,7 @@ apply_mode_defaults() {
 			;;
 		*) die "OWRT_REMOTE_TLS_MODE должен быть managed|sni-mux|external|none" ;;
 	esac
-	# Без TLS и без reverse-proxy панель обязана слушать не только loopback,
-	# иначе она недоступна вообще.
-	case "$OWRT_REMOTE_TLS_MODE" in
-		none) OWRT_REMOTE_BIND="${OWRT_REMOTE_BIND:-0.0.0.0}" ;;
-		*)    OWRT_REMOTE_BIND="${OWRT_REMOTE_BIND:-127.0.0.1}" ;;
-	esac
+	OWRT_REMOTE_BIND="${OWRT_REMOTE_BIND:-127.0.0.1}"
 	OWRT_REMOTE_PORT="${OWRT_REMOTE_PORT:-8088}"
 	# Xray reverse: наружу слушает только sni-mux (за nginx stream); в остальных
 	# режимах роутеры звонят на слушатель напрямую, поэтому 0.0.0.0.
@@ -349,12 +344,14 @@ configure_wizard() {
 		case "${OWRT_REMOTE_DOMAIN:-}" in
 			''|*/*|*:*|*[!A-Za-z0-9.-]*) die "Введите домен или публичный IPv4 без схемы, порта и пути." ;;
 		esac
-		if [ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ]; then
-			case "${OWRT_REMOTE_CAMO_DOMAIN:-}" in
-				''|*[!A-Za-z0-9.-]*) die "Для Reality укажите второй домен без схемы, порта и пути." ;;
-			esac
-			[ "$OWRT_REMOTE_DOMAIN" != "$OWRT_REMOTE_CAMO_DOMAIN" ] || die "Для Reality нужны два разных домена."
-		fi
+	fi
+	if [ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ]; then
+		# То же правило, что в enable-https.sh.
+		for domain in "${OWRT_REMOTE_DOMAIN:-}" "${OWRT_REMOTE_CAMO_DOMAIN:-}"; do
+			printf '%s\n' "$domain" | grep -Eq '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*$' ||
+				die "Для SNI нужны два доменных имени"
+		done
+		[ "$OWRT_REMOTE_DOMAIN" != "$OWRT_REMOTE_CAMO_DOMAIN" ] || die "Для Reality нужны два разных домена."
 	fi
 }
 
@@ -947,7 +944,10 @@ open_firewall() {
 			$SUDO ufw allow "${OWRT_REMOTE_VLESS_PUBLIC_PORT}/tcp" >/dev/null 2>&1 || true
 			;;
 		none)
-			$SUDO ufw allow "${OWRT_REMOTE_PORT}/tcp" >/dev/null 2>&1 || true
+			case "$OWRT_REMOTE_BIND" in
+				127.*|::1|localhost) ;;
+				*) $SUDO ufw allow "${OWRT_REMOTE_PORT}/tcp" >/dev/null 2>&1 || true ;;
+			esac
 			;;
 	esac
 	# Фактический Reverse TLS порт определяется конфигом Hub. Правило ставится
@@ -1072,7 +1072,17 @@ print_result() {
 			fi
 			;;
 		external)  info "Панель: через ваш reverse-proxy -> http://127.0.0.1:${OWRT_REMOTE_PORT}" ;;
-		none)      info "Панель: http://${OWRT_REMOTE_DOMAIN:-${OWRT_REMOTE_BIND}}:${OWRT_REMOTE_PORT}/" ;;
+		none)
+		case "${OWRT_REMOTE_BIND:-127.0.0.1}" in
+			127.*|::1|localhost)
+				tunnel_host="$OWRT_REMOTE_BIND"
+				[ "$tunnel_host" != "::1" ] || tunnel_host="[::1]"
+				info "Панель: http://127.0.0.1:${OWRT_REMOTE_PORT}/ через SSH-туннель"
+				info "  ssh -N -L 127.0.0.1:${OWRT_REMOTE_PORT}:${tunnel_host}:${OWRT_REMOTE_PORT} root@${OWRT_REMOTE_DOMAIN:-VPS}"
+				;;
+			*) info "Панель: http://${OWRT_REMOTE_DOMAIN:-${OWRT_REMOTE_BIND}}:${OWRT_REMOTE_PORT}/" ;;
+		esac
+		;;
 	esac
 	info "Вход: $HUB_LOGIN / $HUB_PASSWORD"
 	# Только измеренные факты: строки ниже заполняются проверками, а не
@@ -1117,7 +1127,7 @@ print_result() {
 		managed) info "Firewall провайдера — TCP 80 и 443 для панели, ${OWRT_REMOTE_VLESS_PUBLIC_PORT} для роутеров." ;;
 		sni-mux) info "Firewall провайдера — TCP 80 для выдачи сертификата, 443 для панели и роутеров." ;;
 		external) info "Firewall провайдера — TCP ${OWRT_REMOTE_VLESS_PUBLIC_PORT} для роутеров. Веб-порты задаёт внешний прокси." ;;
-		none) info "Порт HTTP-панели — TCP ${OWRT_REMOTE_PORT}. Ограничьте доступ к нему доверенной сетью." ;;
+		none) info "Порт HTTP-панели — TCP ${OWRT_REMOTE_PORT}. Для локальной панели используйте SSH-туннель." ;;
 	esac
 	info ""
 	if [ "${XRAY_STATE:-}" = "active" ]; then
