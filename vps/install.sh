@@ -46,9 +46,9 @@ XRAY_INSTALL_SCRIPT_URL="${XRAY_INSTALL_SCRIPT_URL:-https://github.com/XTLS/Xray
 STATE_DIR="${OWRT_REMOTE_STATE_DIR:-/var/lib/owrt-remote}"
 HUB_ENV="/etc/owrt-remote/hub.env"
 HUB_DIR="/opt/owrt-remote"
-# Drop-in с сертификатом reverse TLS: его пишет vps/enable-https.sh, когда
-# сертификат выдал Certbot. Системный юнит Hub читает его сам, а render-xray —
-# отдельный процесс, поэтому установщик передаёт значения явно.
+# Drop-in с сертификатом reverse TLS (устаревший источник): раньше его писала
+# vps/enable-https.sh, теперь reverse TLS живёт в hub.env. transport_value
+# читает его последним для совместимости со старыми установками.
 REVERSE_TLS_DROP_IN="/etc/systemd/system/owrt-remote.service.d/reverse-tls.conf"
 
 # ---- Учётные данные панели (первый вход) -----------------------------------
@@ -162,12 +162,7 @@ apply_mode_defaults() {
 			;;
 		*) die "OWRT_REMOTE_TLS_MODE должен быть managed|sni-mux|external|none" ;;
 	esac
-	# Без TLS и без reverse-proxy панель обязана слушать не только loopback,
-	# иначе она недоступна вообще.
-	case "$OWRT_REMOTE_TLS_MODE" in
-		none) OWRT_REMOTE_BIND="${OWRT_REMOTE_BIND:-0.0.0.0}" ;;
-		*)    OWRT_REMOTE_BIND="${OWRT_REMOTE_BIND:-127.0.0.1}" ;;
-	esac
+	OWRT_REMOTE_BIND="${OWRT_REMOTE_BIND:-127.0.0.1}"
 	OWRT_REMOTE_PORT="${OWRT_REMOTE_PORT:-8088}"
 	# Xray reverse: наружу слушает только sni-mux (за nginx stream); в остальных
 	# режимах роутеры звонят на слушатель напрямую, поэтому 0.0.0.0.
@@ -349,12 +344,14 @@ configure_wizard() {
 		case "${OWRT_REMOTE_DOMAIN:-}" in
 			''|*/*|*:*|*[!A-Za-z0-9.-]*) die "Введите домен или публичный IPv4 без схемы, порта и пути." ;;
 		esac
-		if [ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ]; then
-			case "${OWRT_REMOTE_CAMO_DOMAIN:-}" in
-				''|*[!A-Za-z0-9.-]*) die "Для Reality укажите второй домен без схемы, порта и пути." ;;
-			esac
-			[ "$OWRT_REMOTE_DOMAIN" != "$OWRT_REMOTE_CAMO_DOMAIN" ] || die "Для Reality нужны два разных домена."
-		fi
+	fi
+	if [ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ]; then
+		# То же правило, что в enable-https.sh.
+		for domain in "${OWRT_REMOTE_DOMAIN:-}" "${OWRT_REMOTE_CAMO_DOMAIN:-}"; do
+			printf '%s\n' "$domain" | grep -Eq '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*$' ||
+				die "Для SNI нужны два доменных имени"
+		done
+		[ "$OWRT_REMOTE_DOMAIN" != "$OWRT_REMOTE_CAMO_DOMAIN" ] || die "Для Reality нужны два разных домена."
 	fi
 }
 
@@ -722,13 +719,13 @@ install_camouflage_site() {
 	root="/var/www/owrt-remote-status"
 	$SUDO mkdir -p "$root"
 	cache_bust="$(date +%s)"
-	for asset in index.html history.html robots.txt sitemap.xml 404.html favicon.svg favicon.ico; do
+	for asset in index.html history.html robots.txt sitemap.xml 404.html favicon.svg favicon.ico favicon.png; do
 		if ! $SUDO wget -q -O "$root/$asset" "$RAW_BASE/camouflage/$asset?v=$cache_bust"; then
 			warn "камуфляж: не удалось загрузить camouflage/$asset"
 		fi
 	done
 	[ -s "$root/index.html" ] || die "камуфляж: не удалось развернуть camouflage/index.html"
-	$SUDO chmod 644 "$root/index.html" "$root/history.html" "$root/robots.txt" "$root/sitemap.xml" "$root/404.html" 2>/dev/null || true
+	$SUDO chmod 644 "$root/index.html" "$root/history.html" "$root/robots.txt" "$root/sitemap.xml" "$root/404.html" "$root/favicon.svg" "$root/favicon.ico" "$root/favicon.png" 2>/dev/null || true
 	info "Камуфляжный сайт развёрнут: $root"
 }
 
@@ -801,15 +798,14 @@ transport_value() { # transport_value <NAME> — окружение → hub.env 
 
 reverse_tls_ready() {
 	# TLS-inbound Xray требует доверенного сертификата. enable-https.sh пишет
-	# drop-in reverse-tls.conf только когда сертификат выдал Certbot;
+	# сертификат Certbot в hub.env (OWRT_REMOTE_REVERSE_TLS_CERT/KEY);
 	# самоподписанный для reverse TLS намеренно не назначается.
 	# Внешний сертификат (external/reuse) задаётся прямо в hub.env.
-	if [ -n "${OWRT_REMOTE_REVERSE_TLS_CERT:-}" ] && [ -s "${OWRT_REMOTE_REVERSE_TLS_CERT}" ] &&
-		[ -n "${OWRT_REMOTE_REVERSE_TLS_KEY:-}" ] && [ -s "${OWRT_REMOTE_REVERSE_TLS_KEY}" ]; then
-		return 0
-	fi
-	[ -s "$REVERSE_TLS_DROP_IN" ] || return 1
-	grep -q '^Environment=OWRT_REMOTE_REVERSE_TLS_CERT=.' "$REVERSE_TLS_DROP_IN"
+	# Источники те же, что проверяет render_xray_config (transport_value),
+	# иначе Xray оставался бы не запущен, хотя конфиг рендерится.
+	cert="$(transport_value OWRT_REMOTE_REVERSE_TLS_CERT)"
+	key="$(transport_value OWRT_REMOTE_REVERSE_TLS_KEY)"
+	[ -n "$cert" ] && [ -s "$cert" ] && [ -n "$key" ] && [ -s "$key" ]
 }
 
 render_xray_config() {
@@ -948,7 +944,10 @@ open_firewall() {
 			$SUDO ufw allow "${OWRT_REMOTE_VLESS_PUBLIC_PORT}/tcp" >/dev/null 2>&1 || true
 			;;
 		none)
-			$SUDO ufw allow "${OWRT_REMOTE_PORT}/tcp" >/dev/null 2>&1 || true
+			case "$OWRT_REMOTE_BIND" in
+				127.*|::1|localhost) ;;
+				*) $SUDO ufw allow "${OWRT_REMOTE_PORT}/tcp" >/dev/null 2>&1 || true ;;
+			esac
 			;;
 	esac
 	# Фактический Reverse TLS порт определяется конфигом Hub. Правило ставится
@@ -958,8 +957,18 @@ open_firewall() {
 			managed|sni-mux|external)
 				$SUDO "$HUB_DIR/owrt-remote-run.sh" reverse-firewall --apply || die "не удалось открыть фактический порт Reverse TLS Hub"
 				;;
-			*)
-				$SUDO "$HUB_DIR/owrt-remote-run.sh" reverse-firewall --apply 2>/dev/null || warn "правило Reverse TLS не применено (режим ${OWRT_REMOTE_TLS_MODE}); проверь UFW вручную"
+			none)
+				# Xray reverse в режиме none по умолчанию не настраивается: нет
+				# доверенного сертификата reverse TLS, конфиг не рендерится и
+				# порт не слушается. reverse-firewall без конфига поставил бы
+				# правило на дефолтный 8445 для несуществующего слушателя (O1).
+				# Применяем только когда конфиг реально сгенерирован (админ
+				# задал сертификат reverse TLS в hub.env).
+				if [ -s "$OWRT_REMOTE_XRAY_CONFIG" ]; then
+					$SUDO "$HUB_DIR/owrt-remote-run.sh" reverse-firewall --apply || warn "правило Reverse TLS не применено (режим ${OWRT_REMOTE_TLS_MODE}); проверь UFW вручную"
+				else
+					info "UFW: порт Reverse TLS не открываю — в режиме none Xray reverse не настроен."
+				fi
 				;;
 		esac
 	fi
@@ -1073,7 +1082,17 @@ print_result() {
 			fi
 			;;
 		external)  info "Панель: через ваш reverse-proxy -> http://127.0.0.1:${OWRT_REMOTE_PORT}" ;;
-		none)      info "Панель: http://${OWRT_REMOTE_DOMAIN:-${OWRT_REMOTE_BIND}}:${OWRT_REMOTE_PORT}/" ;;
+		none)
+		case "${OWRT_REMOTE_BIND:-127.0.0.1}" in
+			127.*|::1|localhost)
+				tunnel_host="$OWRT_REMOTE_BIND"
+				[ "$tunnel_host" != "::1" ] || tunnel_host="[::1]"
+				info "Панель: http://127.0.0.1:${OWRT_REMOTE_PORT}/ через SSH-туннель"
+				info "  ssh -N -L 127.0.0.1:${OWRT_REMOTE_PORT}:${tunnel_host}:${OWRT_REMOTE_PORT} root@${OWRT_REMOTE_DOMAIN:-VPS}"
+				;;
+			*) info "Панель: http://${OWRT_REMOTE_DOMAIN:-${OWRT_REMOTE_BIND}}:${OWRT_REMOTE_PORT}/" ;;
+		esac
+		;;
 	esac
 	info "Вход: $HUB_LOGIN / $HUB_PASSWORD"
 	# Только измеренные факты: строки ниже заполняются проверками, а не
@@ -1118,7 +1137,7 @@ print_result() {
 		managed) info "Firewall провайдера — TCP 80 и 443 для панели, ${OWRT_REMOTE_VLESS_PUBLIC_PORT} для роутеров." ;;
 		sni-mux) info "Firewall провайдера — TCP 80 для выдачи сертификата, 443 для панели и роутеров." ;;
 		external) info "Firewall провайдера — TCP ${OWRT_REMOTE_VLESS_PUBLIC_PORT} для роутеров. Веб-порты задаёт внешний прокси." ;;
-		none) info "Порт HTTP-панели — TCP ${OWRT_REMOTE_PORT}. Ограничьте доступ к нему доверенной сетью." ;;
+		none) info "Порт HTTP-панели — TCP ${OWRT_REMOTE_PORT}. Для локальной панели используйте SSH-туннель." ;;
 	esac
 	info ""
 	if [ "${XRAY_STATE:-}" = "active" ]; then
@@ -1206,15 +1225,10 @@ do_install() {
 		external) configure_external ;;
 		none) ;;
 	esac
-	# enable-https.sh пишет drop-in reverse-tls.conf ПОСЛЕ старта Hub (start_hub).
-	# Перезапускаем owrt-remote, чтобы окружение процесса перечитало
-	# OWRT_REMOTE_REVERSE_TLS_CERT/KEY; сперва daemon-reload, иначе systemd не
-	# увидит новый drop-in. Сбой перезапуска не скрываем: Hub тогда не подхватит
-	# TLS-настройки, и установку нельзя считать успешной.
-	if [ -s "$REVERSE_TLS_DROP_IN" ]; then
-		$SUDO systemctl daemon-reload || die "systemd: не удалось перечитать службы"
-		$SUDO systemctl restart owrt-remote || die "не удалось перезапустить Hub с Reverse TLS"
-	fi
+	# enable-https.sh пишет reverse TLS в hub.env ПОСЛЕ старта Hub (start_hub)
+	# и сам перезапускает owrt-remote (daemon-reload + restart) в конце
+	# enable_nginx_tls, поэтому окружение процесса уже перечитало
+	# OWRT_REMOTE_REVERSE_TLS_CERT/KEY. Отдельный перезапуск здесь не нужен.
 	# Конфиг Xray рендерится до firewall: reverse-firewall иначе ставит правило
 	# на порт по умолчанию, а не на фактический из конфига.
 	start_xray
