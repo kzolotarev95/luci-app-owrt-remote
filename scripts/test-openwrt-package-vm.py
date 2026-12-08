@@ -125,6 +125,8 @@ def main():
             else:
                 raise RuntimeError("OpenWrt VM did not boot within the test deadline")
             remote("set -e; uci set network.lan.gateway=192.168.1.2; uci set network.lan.dns=192.168.1.3; uci commit network; /etc/init.d/network reload; sleep 2")
+            if args.release.startswith("23.05."):
+                remote("sed -i 's|https://downloads.openwrt.org/releases/23.05.|https://archive.openwrt.org/releases/23.05.|g' /etc/opkg/distfeeds.conf")
             remote("apk update" if apk else "opkg update", timeout=300)
             origin = "http://192.168.1.2:" + str(server.server_port) + "/"
             remote("set -e; wget -qO /tmp/remote-package" + candidate.suffix + " " + shlex.quote(origin + candidate.name) +
