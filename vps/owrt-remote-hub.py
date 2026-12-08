@@ -257,7 +257,6 @@ ONLINE_AFTER_SECONDS = max(75, int(os.environ.get("OWRT_REMOTE_ONLINE_AFTER", "1
 DEFAULT_VLESS_PORT = int(os.environ.get("OWRT_REMOTE_VLESS_PORT", "8445"))
 
 REALITY_LISTEN_PORT = int(os.environ.get("OWRT_REMOTE_XRAY_LISTEN_PORT", "8443"))
-DEFAULT_REVERSE_TRANSPORT = os.environ.get("OWRT_REMOTE_REVERSE_TRANSPORT", "tls")
 REALITY_TARGET = os.environ.get("OWRT_REMOTE_REALITY_TARGET", "127.0.0.1:9443")
 REALITY_SNI = os.environ.get("OWRT_REMOTE_REALITY_SNI", "")
 REALITY_PRIVATE_KEY = os.environ.get("OWRT_REMOTE_REALITY_PRIVATE_KEY", "")
@@ -265,6 +264,34 @@ REALITY_PUBLIC_KEY = os.environ.get("OWRT_REMOTE_REALITY_PUBLIC_KEY", "")
 REALITY_SHORT_ID = os.environ.get("OWRT_REMOTE_REALITY_SHORT_ID", "")
 REALITY_FINGERPRINT = os.environ.get("OWRT_REMOTE_REALITY_FINGERPRINT", "firefox")
 REALITY_SPIDER_X = os.environ.get("OWRT_REMOTE_REALITY_SPIDER_X", "/")
+# Дефолт reverse-транспорта для новых карточек определяется режимом, а не
+# одним лишь наличием Reality-ключей: остатки OWRT_REMOTE_REALITY_* в окружении
+# managed-установки не должны превращать профиль в Reality.
+#   * явный OWRT_REMOTE_REVERSE_TRANSPORT выигрывает всегда (tls|reality|none);
+#   * иначе sni-mux (OWRT_REMOTE_TLS_MODE=sni-mux) означает Reality;
+#   * иначе прежний TLS (managed/external/none и миграции без переключателя).
+DEFAULT_REVERSE_TRANSPORT = (
+    os.environ.get("OWRT_REMOTE_REVERSE_TRANSPORT")
+    or ("reality" if os.environ.get("OWRT_REMOTE_TLS_MODE") == "sni-mux" else "tls")
+)
+
+
+def require_reality_config():
+    """Полная Reality-настройка обязательна для Reality-профиля роутера.
+
+    Серверу нужны SNI+PRIVATE_KEY, клиенту — SNI+PUBLIC_KEY, профилю — SHORT_ID.
+    При неполной настройке возвращаем понятную ошибку вместо нерабочего профиля.
+    """
+    missing = [name for name, value in (
+        ("OWRT_REMOTE_REALITY_SNI", REALITY_SNI),
+        ("OWRT_REMOTE_REALITY_PRIVATE_KEY", REALITY_PRIVATE_KEY),
+        ("OWRT_REMOTE_REALITY_PUBLIC_KEY", REALITY_PUBLIC_KEY),
+        ("OWRT_REMOTE_REALITY_SHORT_ID", REALITY_SHORT_ID),
+    ) if not value]
+    if missing:
+        raise ValueError("Неполная настройка Reality: нужны " + ", ".join(missing))
+
+
 REQUEST_QUEUE_SIZE = int(os.environ.get("OWRT_REMOTE_REQUEST_QUEUE_SIZE", "128"))
 ROUTER_PROXY_LIMIT = max(1, int(os.environ.get("OWRT_REMOTE_ROUTER_PROXY_LIMIT", "4")))
 PROXY_TIMEOUT = float(os.environ.get("OWRT_REMOTE_PROXY_TIMEOUT", "25"))
@@ -4468,8 +4495,11 @@ def upsert_router(conn, values, commit=True):
             payload,
         )
     if not current:
+        transport_security = 'reality' if DEFAULT_REVERSE_TRANSPORT == 'reality' else 'tls'
+        if transport_security == 'reality':
+            require_reality_config()
         conn.execute("update routers set transport_security=?,heartbeat_requires_identity=1 where id=?",
-                     ('reality' if DEFAULT_REVERSE_TRANSPORT == 'reality' else 'tls', router_id,))
+                     (transport_security, router_id,))
     if commit:
         conn.commit()
     return get_router(conn, router_id)

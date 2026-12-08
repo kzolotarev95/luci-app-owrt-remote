@@ -22,7 +22,7 @@ jobs:
           python scripts/router-update-manifest.py --check
           python scripts/embed-file-manager.py --check
           python scripts/embed-hub-language.py --check
-          python -m unittest tests.test_file_manager tests.test_hub_language tests.test_router_csv tests.test_reverse_firewall tests.test_v126_tls_default tests.test_v126_router_patch tests.test_v126_hub_install tests.test_router_panel_update tests.test_xray_control_agent tests.test_xray_port_ownership -v
+          python -m unittest tests.test_file_manager tests.test_hub_language tests.test_router_csv tests.test_reverse_firewall tests.test_reverse_transport_default tests.test_v126_tls_default tests.test_v126_router_patch tests.test_v126_hub_install tests.test_router_panel_update tests.test_xray_control_agent tests.test_xray_port_ownership -v
       - name: Verify real TLS reverse reconnect with old and current Xray
         env:
           GITHUB_TOKEN: ${{ github.token }}
