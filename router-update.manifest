@@ -1,6 +1,6 @@
 OWRT_ROUTER_UPDATE 1
 version 202
-release 2
+release 3
 a4e203080ff9221b9c00a0d97333ffa8c161e3be0925d6cf9a69ad4276257751 0755 usr/sbin/owrt-remote
 ed6f794eb93b40470f6d37fee8f62a4f8e67c1c5f74430ffa774619d8b54993d 0644 usr/lib/owrt-remote/wan.sh
 06496feb8e053359c97c9c51335bbdea6284bbfd543dbe7d47d0cd49756a1a79 0644 usr/lib/owrt-remote/control.sh
@@ -25,4 +25,4 @@ af4bac900353637a2f39ee9e584e7f21be12418969079d6a544cf180359c478e 0755 www/cgi-bi
 a5c91ea4d26b1f0eb952917b174771142beec739e8331a31c139ae6b5033b3f6 0644 www/luci-static/resources/view/owrt_remote.js
 cf32888c85a356acea23b0096e4c6ad9807ab407c2b7f6e9ff9cd9aaefe9cd20 0644 usr/share/luci/menu.d/luci-app-owrt-remote.json
 0c8f1f620d7437596946291336d72fea5ec60cc9739a0335400854d2ad5b348f 0644 usr/share/rpcd/acl.d/luci-app-owrt-remote.json
-a9b531969bdb22c6c4f4adf6c7b7be10d34011f203f70fcea87bad6d9df68539 0644 usr/share/owrt-remote/panel-version
+ab12555dd90a7cc09d811d6af202f12a273a0092ebe8bafc3598c26d0056c6f4 0644 usr/share/owrt-remote/panel-version
