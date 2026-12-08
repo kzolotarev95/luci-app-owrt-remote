@@ -216,7 +216,8 @@
       "model": "Banana Pi BPI-R4",
       "catalog_name": "Banana Pi BPI-R4",
       "aliases": [
-        "Banana Pi BPI-R4"
+        "Banana Pi BPI-R4",
+        "Banana Pi BPI-R4 (2x SFP+)"
       ],
       "file": "banana-pi-bpi-r4.webp",
       "sha256": "9b0a218b70fa2a7fc9b22f1fc0835e93218b98f7da5711632184d9fb8ac85c87",

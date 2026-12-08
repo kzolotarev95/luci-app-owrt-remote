@@ -72,7 +72,8 @@
   {
     "model": "Banana Pi BPI-R4",
     "aliases": [
-      "Banana Pi BPI-R4"
+      "Banana Pi BPI-R4",
+      "Banana Pi BPI-R4 (2x SFP+)"
     ],
     "file": "banana-pi-bpi-r4.webp"
   },
