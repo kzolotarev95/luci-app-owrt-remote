@@ -66,11 +66,11 @@ class TLSDefaultsTests(unittest.TestCase):
             with self.assertRaises(ValueError):hub.client_transport_settings('hub.example','none')
 
     def test_current_versions_are_synchronized(self):
-        self.assertEqual((ROOT/'files/usr/share/owrt-remote/panel-version').read_text().strip(),'202 1')
+        self.assertEqual((ROOT/'files/usr/share/owrt-remote/panel-version').read_text().strip(),'202 2')
         self.assertIn('PKG_VERSION:=202',(ROOT/'package/luci-app-owrt-remote/Makefile').read_text())
-        self.assertIn('PKG_RELEASE:=1',(ROOT/'package/luci-app-owrt-remote/Makefile').read_text())
+        self.assertIn('PKG_RELEASE:=2',(ROOT/'package/luci-app-owrt-remote/Makefile').read_text())
         self.assertEqual(hub.HUB_LOADED_VERSION,'v202')
-        self.assertEqual(hub.HUB_PACKAGE_RELEASE,1)
+        self.assertEqual(hub.HUB_PACKAGE_RELEASE,2)
 
 
 if __name__=='__main__':unittest.main()
