@@ -1,0 +1,21 @@
+/* OWRT Hub — документация: стили скриншотов и схем */
+.md-typeset img {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+}
+
+.md-typeset figure {
+  margin: 1.5rem auto;
+}
+
+.md-typeset figure img {
+  display: block;
+  margin: 0 auto;
+}
+
+.md-typeset figcaption {
+  text-align: center;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.75rem;
+  margin-top: 0.4rem;
+}

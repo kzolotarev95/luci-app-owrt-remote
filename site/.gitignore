@@ -1,0 +1,2 @@
+# Build output (создаётся командой `mkdocs build`)
+site/

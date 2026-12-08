@@ -1,0 +1,2 @@
+# OWRT Hub — документация (MkDocs Material)
+mkdocs-material>=9.5,<10

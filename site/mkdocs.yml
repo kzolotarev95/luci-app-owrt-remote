@@ -1,0 +1,87 @@
+# OWRT Hub — документация
+# Сайт собирается MkDocs (тема Material) и публикуется на GitHub Pages
+# под префиксом /luci-app-owrt-remote/.
+#
+# Команды (выполнять из каталога site/):
+#   python -m pip install -r requirements.txt   # установка зависимостей
+#   python -m mkdocs build --strict             # сборка в site/site/
+#   python -m mkdocs serve                      # локальный предпросмотр
+#                                               #   http://127.0.0.1:8000/luci-app-owrt-remote/
+
+site_name: OWRT Hub
+site_description: Удалённый доступ к OpenWrt (LuCI + SSH) через собственный VPS — документация OWRT Hub.
+site_author: OWRT Hub
+site_url: https://kzolotarev95.github.io/luci-app-owrt-remote/
+
+repo_name: kzolotarev95/luci-app-owrt-remote
+repo_url: https://github.com/kzolotarev95/luci-app-owrt-remote
+edit_uri: ""
+
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: material
+  language: ru
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    # Светлая тема (по умолчанию по предпочтению системы)
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Переключить на тёмную тему
+    # Тёмная тема
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Переключить на светлую тему
+  font:
+    text: Roboto
+    code: Roboto Mono
+  features:
+    - navigation.top
+    - navigation.footer
+    - navigation.tracking
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+    - toc.follow
+
+extra_css:
+  - stylesheets/extra.css
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.details
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+
+nav:
+  - Главная: index.md
+  - Установка и быстрый старт: install.md
+  - Режимы и два домена: modes.md
+  - Обновление и откат: update-rollback.md
+  - Скачать: download.md
+  - FAQ и диагностика: faq.md
