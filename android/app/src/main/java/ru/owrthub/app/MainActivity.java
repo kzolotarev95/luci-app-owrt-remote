@@ -250,7 +250,7 @@ public final class MainActivity extends Activity {
     TextView heading =
         ui.text(
             name.equals("overview")
-                ? "OWRT Hub " + hubUpdateStatus.optString("current_version", "v126")
+                ? hubBrandTitle()
                 : title,
             18,
             true);
@@ -1822,6 +1822,11 @@ public final class MainActivity extends Activity {
     }
   }
 
+  private String hubBrandTitle() {
+    String version = hubUpdateStatus.optString("current_version", "").trim();
+    return "OWRT Hub " + (version.isEmpty() ? "v202" : version);
+  }
+
   private void openNavigation() {
     Dialog drawer = new Dialog(this);
     LinearLayout page = ui.column();
@@ -1829,7 +1834,7 @@ public final class MainActivity extends Activity {
     page.setPadding(ui.dp(16), ui.dp(24), ui.dp(16), ui.dp(18));
     LinearLayout brand = ui.row();
     brand.addView(ui.logoBadge(36));
-    TextView title = ui.text("OWRT Hub v126", 17, true);
+    TextView title = ui.text(hubBrandTitle(), 17, true);
     brand.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
     brand.addView(ui.iconButton("close", "Закрыть меню", drawer::dismiss));
     page.addView(brand);
