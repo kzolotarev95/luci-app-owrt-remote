@@ -91,7 +91,7 @@ HUB_LANGUAGE_BUNDLE = 'eNrsvQl72ziWLvxX0KmZst2RFYla7bQrN5Wklm9qyVRSXTM3ztSlSMhmR
 _HUB_LANGUAGE_MODULE = None
 HUB_ROUTER_MANIFEST_SHA256 = 'c771ab20bde2d981b0e8d2a6860f47f95b6bf75dd53096005c024049d9421438'
 # Increment with PKG_RELEASE for a new revision of the same panel version.
-HUB_PACKAGE_RELEASE = 4
+HUB_PACKAGE_RELEASE = 5
 RAW_REPO_BASE = os.environ.get("RAW_REPO_BASE", "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main").rstrip("/")
 # Trusted Ed25519 key for the signed router panel manifest (files/etc/owrt-remote/panel-update-public-key.pem).
 PANEL_UPDATE_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAMrBj2CihCoPqFMEHoxmLDXUdvKkhwW2hB4lJN/hyhF0=\n-----END PUBLIC KEY-----\n"
