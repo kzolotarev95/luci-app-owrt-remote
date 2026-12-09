@@ -15,8 +15,9 @@
 @media(max-width:760px){.fm-codebody{min-height:530px}.fm-codebody .fm-highlight{font-size:12px;line-height:23px;padding:14px 11px}}
 
 /* Keep the new menu entry independent of legacy dashboard SVG rules. */
-#hubFileManager{gap:10px;white-space:nowrap;text-align:left}
-#hubFileManager>.fm-nav-icon{display:block;width:17px!important;height:17px!important;min-width:17px;max-width:17px;flex:0 0 17px;fill:none}
+#hubFileManager{gap:8px;white-space:nowrap;text-align:left}
+#hubFileManager>.fm-nav-icon{display:block;width:16px;height:16px;min-width:16px;max-width:16px;flex:0 0 16px;fill:none}
+#hubFileManager>.fm-nav-icon path{fill:currentColor}
 .fm-page .fm-ios-folder,.fm-picker .fm-ios-folder{width:18px;height:18px;flex:none}
 body .fm-overlay.fm-picker .fm-searchbar .search{background:#1a1f23!important;border:1px solid #343c42;box-shadow:none!important;padding:0 11px;overflow:hidden}
 body .fm-overlay.fm-picker .fm-searchbar .search::before,body .fm-overlay.fm-picker .fm-searchbar .search::after{content:none!important}
