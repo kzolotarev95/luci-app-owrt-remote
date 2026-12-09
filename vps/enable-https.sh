@@ -146,7 +146,9 @@ apt_get() {
 	if ! command -v apt-get >/dev/null 2>&1; then
 		die "нужен Ubuntu/Debian с apt-get"
 	fi
-	$SUDO apt-get -o DPkg::Lock::Timeout=300 "$@"
+	$SUDO env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get \
+		-o DPkg::Lock::Timeout=300 -o Acquire::Retries=2 \
+		-o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 "$@"
 }
 
 detect_host() {
@@ -169,6 +171,17 @@ is_ipv4() {
 }
 
 install_certbot() {
+	# Для доменов нужен стандартный webroot HTTP-01, доступный в пакетном Certbot.
+	if ! is_ipv4 "$host"; then
+		if certbot --version >/dev/null 2>&1; then
+			return
+		fi
+		info "Устанавливаю Certbot из APT для доменного HTTPS..."
+		apt_get update && apt_get install -y certbot ||
+			die "Не удалось установить Certbot из APT."
+		certbot --version || die "Пакет Certbot установлен, но команда не запускается."
+		return
+	fi
 	if command -v certbot >/dev/null 2>&1 && certbot --help all 2>/dev/null | grep -q -- '--ip-address'; then
 		return
 	fi
@@ -589,8 +602,7 @@ EOF
 	$SUDO chmod +x /etc/letsencrypt/renewal-hooks/deploy/owrt-remote-restart.sh
 
 	if command -v ufw >/dev/null 2>&1; then
-		$SUDO ufw allow "${HTTP_PORT}/tcp" >/dev/null 2>&1 || true
-		$SUDO ufw allow "${HTTPS_PORT}/tcp" >/dev/null 2>&1 || true
+		$SUDO ufw allow "${HTTPS_PORT}/tcp" || warn "Не удалось открыть TCP $HTTPS_PORT в UFW."
 	fi
 
 	$SUDO nginx -t || die "nginx: конфигурация не прошла проверку"
@@ -700,6 +712,10 @@ main() {
 	fi
 	if ! check_nginx_http_bootstrap; then
 		die "временный HTTP на порту $HTTP_PORT не отвечает локально. Проверь, не занят ли порт $HTTP_PORT другим сервисом"
+	fi
+	# HTTP-01 требует входящий TCP ещё до первого вызова Certbot.
+	if command -v ufw >/dev/null 2>&1; then
+		$SUDO ufw allow "${HTTP_PORT}/tcp" || warn "Не удалось открыть TCP $HTTP_PORT в UFW для HTTP-01."
 	fi
 	if [ -n "$REALITY_HOST" ]; then
 		(issue_cert "$REALITY_HOST" && use_letsencrypt_cert "$REALITY_HOST") ||

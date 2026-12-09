@@ -72,7 +72,9 @@ apt_get() {
 	if ! command -v apt-get >/dev/null 2>&1; then
 		die "поддерживается Ubuntu/Debian с apt-get"
 	fi
-	$SUDO apt-get -o DPkg::Lock::Timeout=300 "$@"
+	$SUDO env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get \
+		-o DPkg::Lock::Timeout=300 -o Acquire::Retries=2 \
+		-o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 "$@"
 }
 
 need_cmd() { command -v "$1" >/dev/null 2>&1 || die "не найдена команда: $1"; }
@@ -357,8 +359,11 @@ configure_wizard() {
 
 # ---- 4. Базовые компоненты --------------------------------------------------
 install_packages() {
-	apt_get update
-	apt_get install -y curl wget unzip python3 python3-venv openssh-client ca-certificates ufw openssl
+	info "Обновляю индексы APT (при занятой блокировке ожидание до 300 секунд)..."
+	apt_get update || die "Не удалось обновить индексы APT."
+	info "Устанавливаю базовые пакеты..."
+	apt_get install -y curl wget unzip python3 python3-venv openssh-client ca-certificates ufw openssl ||
+		die "Не удалось установить базовые пакеты."
 }
 
 # ---- 5. Xray ---------------------------------------------------------------
@@ -1194,6 +1199,7 @@ do_install() {
 	info "Ставлю $APP_NAME ($INSTALLER_VERSION)..."
 	load_env_file
 	configure_wizard
+	info "Проверяю порты выбранного режима..."
 	preflight
 	install_packages
 	need_cmd curl
