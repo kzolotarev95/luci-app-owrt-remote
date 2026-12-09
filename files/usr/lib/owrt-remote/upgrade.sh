@@ -15,14 +15,21 @@ wait_update() {
     done
     echo 'Не получен результат подписанного обновления за 240 секунд.' >&2; exit 1
 }
+report_installed_version() {
+    # A matching inventory can skip restarting the running heartbeat loop.
+    if ! timeout 20 /usr/sbin/owrt-remote heartbeat >/dev/null 2>&1; then
+        printf '%s\n' 'Версия панели не подтверждена через heartbeat. Проверьте связь с Hub.' >&2
+    fi
+}
 sh "$updater" check >/dev/null
 wait_update
 case "$status" in
-    current|local_newer) printf '%s\n' "$state"; exit 0 ;;
+    current|local_newer) report_installed_version; printf '%s\n' "$state"; exit 0 ;;
     available) revision=$(printf '%s' "$state" | jsonfilter -e '@.revision') ;;
     *) printf '%s\n' "$state" >&2; exit 1 ;;
 esac
 sh "$updater" install "$revision" >/dev/null
 wait_update
 printf '%s\n' "$state"
-[ "$status" = succeeded ]
+[ "$status" = succeeded ] || exit 1
+report_installed_version
