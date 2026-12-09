@@ -58,7 +58,7 @@ def make_source(tmp, version=202, release=3):
 class SequenceTests(unittest.TestCase):
     def test_hub_update_sequence_derives_from_version_and_release(self):
         self.assertEqual(hub.hub_update_sequence(SOURCE), 202 * 10000 + hub.hub_update_release(SOURCE))
-        self.assertEqual(hub.hub_update_sequence(SOURCE), 2020003)
+        self.assertEqual(hub.hub_update_sequence(SOURCE), 2020004)
 
     def test_hub_update_sequence_requires_banner(self):
         without = re.sub(rb'appBannerVersion[^>]*>v[0-9]+', b'appBannerVersion>x', SOURCE)
@@ -86,7 +86,7 @@ class InjectNotesTests(unittest.TestCase):
 
     def test_source_version_and_release_helpers(self):
         self.assertEqual(sign.hub_source_version(SOURCE_TEXT), 'v202')
-        self.assertEqual(sign.hub_source_release(SOURCE_TEXT), 3)
+        self.assertEqual(sign.hub_source_release(SOURCE_TEXT), 4)
 
 
 class SignReleaseTests(unittest.TestCase):

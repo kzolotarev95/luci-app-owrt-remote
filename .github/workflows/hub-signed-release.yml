@@ -67,7 +67,7 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s' "$HUB_SIGNING_KEY" > "$key"
           sequence=$(cat '${{ steps.release.outputs.source }}/vps/hub-release-sequence')
-          python scripts/sign-hub-release.py --source '${{ steps.release.outputs.source }}' --key "$key" --sequence "$sequence" --output signed-hub
+          python scripts/sign-hub-release.py --source '${{ steps.release.outputs.source }}' --key "$key" --sequence "$sequence" --output signed-hub --notes-file "${{ steps.release.outputs.source }}/docs/RELEASE-${{ steps.release.outputs.tag }}.md"
           cmp vps/update-public-key.pem signed-hub/update-public-key.pem
       - uses: actions/upload-artifact@v4
         with:
