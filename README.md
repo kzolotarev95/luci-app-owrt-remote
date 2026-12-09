@@ -323,15 +323,15 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.18-v20
 
 <br><br>
 
-<a href="https://www.youtube.com/watch?v=B8pPh8JvDOY" target="_blank">
-  <img src="https://img.youtube.com/vi/B8pPh8JvDOY/maxresdefault.jpg"
+<a href="https://www.youtube.com/watch?v=x_jX1hKkee0" target="_blank">
+  <img src="https://img.youtube.com/vi/x_jX1hKkee0/maxresdefault.jpg"
        alt="OWRT Hub Demo"
        width="720">
 </a>
 
 <br><br>
 
-<a href="https://www.youtube.com/watch?v=B8pPh8JvDOY">
+<a href="https://www.youtube.com/watch?v=x_jX1hKkee0">
   <img alt="Watch on YouTube"
        src="https://img.shields.io/badge/%20Watch%20Demo%20on-YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white">
 </a>
