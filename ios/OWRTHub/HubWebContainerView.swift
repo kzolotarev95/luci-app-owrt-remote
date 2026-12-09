@@ -8,14 +8,22 @@ struct HubWebContainerView: View {
     @StateObject private var state = WebViewState()
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .bottom) {
+            // Фон на случай прозрачных участков webView. В тёмной теме совпадает
+            // с тёмной темой Hub, поэтому по краям не остаётся полос/рамок.
             Color(.systemBackground).ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                HubWebView(hubURL: hubURL, state: state)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                HubWebToolbar(state: state, hubURL: hubURL, onChangeHub: onChangeHub)
-            }
+            // Веб-контент растянут от края до края (под вырезом и индикатором
+            // Home). WKWebView сам добавляет safe-area inset содержимому
+            // (contentInsetAdjustmentBehavior = .automatic), поэтому заголовки
+            // не уезжают под вырез, а фон страницы заполняет края.
+            HubWebView(hubURL: hubURL, state: state)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
+
+            // Нижняя панель: кнопки выше индикатора Home, материал тянется до
+            // нижнего края экрана.
+            HubWebToolbar(state: state, hubURL: hubURL, onChangeHub: onChangeHub)
         }
         .overlay(alignment: .bottom) {
             if let error = state.lastError {
@@ -30,6 +38,7 @@ struct HubWebContainerView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: state.lastError)
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -97,7 +106,7 @@ struct HubWebToolbar: View {
             .foregroundStyle(.primary)
             .padding(.vertical, 10)
             .padding(.horizontal, 8)
-            .background(.bar)
+            .background(.bar, ignoresSafeAreaEdges: .bottom)
         }
     }
 }

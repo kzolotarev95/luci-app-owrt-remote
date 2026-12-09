@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import SafariServices
+import os
 
 /// Состояние навигации для панели инструментов.
 final class WebViewState: ObservableObject {
@@ -75,6 +76,11 @@ struct HubWebView: UIViewRepresentable {
             )
         )
 
+        // IPA (WKWebView) не даёт Service Worker/PushManager/Notification, поэтому
+        // Hub сообщает «открой с экрана Домой» — неверно для установленного IPA.
+        // Подменяем подсказку понятным статусом и отсылаем к списку событий Hub.
+        config.userContentController.addUserScript(Coordinator.notificationHintFixScript)
+
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
@@ -109,6 +115,11 @@ struct HubWebView: UIViewRepresentable {
 
         private var observations: [NSKeyValueObservation] = []
 
+        /// Диагностика навигации. Логирует только безопасные поля: хост,
+        /// тип перехода и признак основного фрейма. Пароли, cookies и токены
+        /// CAPTCHA (в т.ч. `g-recaptcha-response`) сюда не попадают.
+        private static let diagnostics = Logger(subsystem: "ru.owrthub.app", category: "HubWebView")
+
         init(hubURL: URL, state: WebViewState) {
             self.hubURL = hubURL
             self.loadedURL = hubURL
@@ -128,6 +139,69 @@ struct HubWebView: UIViewRepresentable {
           } catch (e) {}
         })();
         """
+
+        /// Подмена подсказок Web Push для IPA. WKWebView на iPhone не даёт
+        /// Service Worker, PushManager и Notification, поэтому Hub предлагает
+        /// «открыть с экрана Домой» — для установленного IPA это неверно.
+        /// Скрипт заменяет такую подсказку понятным статусом и отсылает к уже
+        /// встроенному списку событий Hub (#notifyList, раздел «Уведомления»).
+        static let notificationHintFixScript = WKUserScript(
+            source: """
+            (function () {
+              if (window.__owrtHubIpaNotifyFix) return;
+              window.__owrtHubIpaNotifyFix = true;
+
+              var IPA_HINT = 'В IPA push-уведомления недоступны: WKWebView на iPhone не даёт Service Worker и Push API. События Hub видны в списке ниже.';
+              var IPA_MSG = 'В IPA push недоступен: WKWebView не даёт Service Worker, PushManager и Notification. События Hub доступны в списке ниже (раздел «Уведомления»).';
+              var IPA_STATUS = 'Push недоступен в IPA: WKWebView не даёт Service Worker, PushManager и Notification. События Hub — в списке ниже.';
+
+              function misleading(text) {
+                if (!text) return false;
+                var lower = String(text).toLowerCase();
+                return lower.indexOf('домой') >= 0
+                  || lower.indexOf('home screen') >= 0
+                  || lower.indexOf('открой hub через safari') >= 0
+                  || lower.indexOf('не дал push api') >= 0
+                  || lower.indexOf('на ios включай') >= 0
+                  || lower.indexOf('на iphone включай') >= 0;
+              }
+
+              function fix() {
+                var hint = document.getElementById('notifyHint') || document.querySelector('.notifyHint');
+                if (hint && misleading(hint.textContent)) hint.textContent = IPA_HINT;
+
+                var status = document.getElementById('notifyStatus');
+                if (status && misleading(status.textContent)) {
+                  var text = String(status.textContent || '');
+                  var index = text.indexOf('Текущее состояние');
+                  var diagnostic = index >= 0 ? ' ' + text.slice(index) : '';
+                  status.textContent = IPA_STATUS + diagnostic;
+                }
+
+                var msg = document.getElementById('routerMsg');
+                if (msg && misleading(msg.textContent)) msg.textContent = IPA_MSG;
+
+                var button = document.getElementById('notifyEnable');
+                if (button && String(button.textContent || '').toLowerCase().indexOf('добавь на экран') >= 0) {
+                  button.textContent = 'Push недоступен';
+                }
+              }
+
+              function start() {
+                var root = document.documentElement || document;
+                if (root && window.MutationObserver) {
+                  new MutationObserver(fix).observe(root, { subtree: true, childList: true, characterData: true });
+                }
+                fix();
+              }
+
+              if (document.documentElement) start();
+              else document.addEventListener('DOMContentLoaded', start);
+            })();
+            """,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: false
+        )
 
         func attach(to webView: WKWebView) {
             detach()
@@ -208,13 +282,17 @@ struct HubWebView: UIViewRepresentable {
             decidePolicyFor navigationAction: WKNavigationAction,
             decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
         ) {
+            logNavigation(navigationAction)
+
             guard let url = navigationAction.request.url else {
                 decisionHandler(.cancel)
                 return
             }
-            // Начальная загрузка и переходы внутри Hub/LuCI идут в webView.
+
+            // 1. Новое окно: target="_blank" / window.open — кадра назначения
+            //    ещё нет. Same-origin загружаем в текущий webView (LuCI/SSH/
+            //    заметки через прокси Hub), внешнее — во внешний браузер.
             if navigationAction.targetFrame == nil {
-                // target="_blank" / window.open
                 if isInternal(url) {
                     webView.load(navigationAction.request)
                 } else {
@@ -223,6 +301,18 @@ struct HubWebView: UIViewRepresentable {
                 decisionHandler(.cancel)
                 return
             }
+
+            // 2. Вложенный фрейм (iframe, не основной документ): разрешаем
+            //    загрузку на месте. Здесь живут кросс-доменные виджеты
+            //    reCAPTCHA v2/v3 (https://www.google.com/recaptcha/...). Их
+            //    нельзя отменять и уводить в Safari, иначе вход с капчей
+            //    ломается, а штатная проверка CAPTCHA не выполнится.
+            if navigationAction.targetFrame?.isMainFrame == false {
+                decisionHandler(.allow)
+                return
+            }
+
+            // 3. Основной фрейм.
             if url.scheme?.lowercased() == "about" {
                 decisionHandler(.allow)
                 return
@@ -282,6 +372,33 @@ struct HubWebView: UIViewRepresentable {
             return nil
         }
 
+        // MARK: - Диагностика
+
+        /// Логирует только безопасные поля навигации: хост, тип перехода,
+        /// признак основного фрейма. Полный URL, query, пароли, cookies и
+        /// токены CAPTCHA намеренно не логируются.
+        private func logNavigation(_ action: WKNavigationAction) {
+            guard let url = action.request.url else { return }
+            let host = url.host ?? url.scheme ?? "<none>"
+            let type = Self.describe(action.navigationType)
+            let mainFrame = action.targetFrame?.isMainFrame ?? false
+            Self.diagnostics.info(
+                "navigation host=\(host, privacy: .public) type=\(type, privacy: .public) mainFrame=\(mainFrame, privacy: .public)"
+            )
+        }
+
+        private static func describe(_ type: WKNavigationType) -> String {
+            switch type {
+            case .linkActivated: return "linkActivated"
+            case .formSubmitted: return "formSubmitted"
+            case .backForward: return "backForward"
+            case .reload: return "reload"
+            case .formResubmitted: return "formResubmitted"
+            case .other: return "other"
+            @unknown default: return "unknown"
+            }
+        }
+
         // MARK: - Ошибки
 
         static func translate(_ error: Error) -> HubWebError? {
@@ -289,6 +406,11 @@ struct HubWebView: UIViewRepresentable {
             if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled {
                 return nil // пользователь отменил/переход — не ошибка
             }
+            // Логируем только домен и код ошибки; userInfo (может содержать
+            // failingURL/query) и localizedDescription не логируются.
+            Self.diagnostics.error(
+                "load error domain=\(ns.domain, privacy: .public) code=\(ns.code, privacy: .public)"
+            )
             if ns.domain == NSURLErrorDomain {
                 switch ns.code {
                 case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed:

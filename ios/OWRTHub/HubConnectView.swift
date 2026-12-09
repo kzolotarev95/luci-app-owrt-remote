@@ -77,6 +77,7 @@ struct HubConnectView: View {
                 .frame(maxWidth: 480)
                 .frame(maxWidth: .infinity)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .onAppear {
             if address.isEmpty, let saved = store.hubURL {
