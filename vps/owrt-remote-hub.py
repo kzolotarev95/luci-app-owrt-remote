@@ -7566,7 +7566,8 @@ HUB_DASHBOARD_NETWORK_CSS = r'''
 .hubDashboard .hubNetworkNode{position:absolute;z-index:1;top:50%;transform:translateY(-50%);min-width:0;display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);font-size:11px;font-weight:600}
 .hubDashboard .hubNetworkBrowser{left:1%;width:22%}
 .hubDashboard .hubNetworkHub{left:28%;width:24%;border-color:color-mix(in srgb,var(--cyan) 48%,var(--line));background:color-mix(in srgb,var(--cyan) 7%,var(--panel2))}
-.hubDashboard .hubNetworkNodeCopy{min-width:0}
+.hubDashboard .hubNetworkNode:is(.hubNetworkBrowser,.hubNetworkHub){justify-content:center}
+.hubDashboard .hubNetworkNodeCopy{min-width:0;text-align:center}
 .hubDashboard .hubNetworkEyebrow{display:block;margin-bottom:2px;font-size:8px;font-weight:500;color:var(--muted);letter-spacing:.05em}
 .hubDashboard .hubNetworkNodeName{display:block;font-size:11px;font-weight:620;overflow-wrap:anywhere}
 .hubDashboard .hubNetworkNodeCaption{display:block;margin-top:3px;font-size:9px;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
@@ -7583,7 +7584,7 @@ HUB_DASHBOARD_NETWORK_CSS = r'''
 .hubDashboard .hubNetworkBranch.is-offline .hubNetworkIcon{color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel))}
 .hubDashboard .hubNetworkBranchCopy{min-width:0;flex:1}
 .hubDashboard .hubNetworkBranchName,.hubDashboard .hubNetworkBranchId{display:block;overflow-wrap:anywhere;white-space:normal}
-.hubDashboard .hubNetworkBranchName{font-size:11px;font-weight:600;line-height:1.3}
+.hubDashboard .hubNetworkBranchName>.routerNameGradient{font-size:13px!important;font-weight:900!important;line-height:1.3}
 .hubDashboard .hubNetworkBranchId{margin-top:2px;color:var(--muted);font-size:9px;font-weight:400;line-height:1.25}
 .hubDashboard .hubNetworkBranchState{flex:none;color:var(--green);font-size:9px;font-weight:500}
 .hubDashboard .hubNetworkBranch.is-offline .hubNetworkBranchState{color:var(--red)}
@@ -7610,7 +7611,7 @@ html[data-hub-design="lite"] .hubDashboard .hubNetworkBranch{transition:none}
  .hubDashboard .hubNetworkBranches{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:auto;margin:0;padding:1px;min-height:0}
  .hubDashboard .hubNetworkBranches:before{content:"";position:absolute;left:25%;right:25%;top:-10px;border-top:1px solid color-mix(in srgb,var(--green) 50%,var(--line))}
  .hubDashboard .hubNetworkBranch{min-height:49px;padding:7px 6px;gap:6px}
- .hubDashboard .hubNetworkBranchName{font-size:10px}.hubDashboard .hubNetworkBranchId{font-size:9px}
+ .hubDashboard .hubNetworkBranchId{font-size:9px}
  .hubDashboard .hubNetworkBranchState{display:none}
  .hubDashboard .hubNetworkBranch .hubNetworkIcon{width:20px;height:20px}.hubDashboard .hubNetworkIconSvg{width:15px;height:15px}
  .hubDashboard .hubNetworkControls{padding:9px 12px}
@@ -7628,7 +7629,6 @@ html[data-hub-design="lite"] .hubDashboard .hubNetworkBranch{transition:none}
  .hubDashboard .hubNetwork[data-ios="1"] .hubNetworkBranches{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;row-gap:12px;width:auto;margin:0;padding:0;min-height:0}
  .hubDashboard .hubNetwork[data-ios="1"] .hubNetworkBranch{height:100%;min-height:58px;padding:7px 6px;gap:5px}
  .hubDashboard .hubNetwork[data-ios="1"] .hubNetworkBranchState{display:none}
- .hubDashboard .hubNetwork[data-ios="1"] .hubNetworkBranchName{font-size:10px}
 }
 '''
 
@@ -8743,7 +8743,7 @@ html[data-hub-design="default"] .hubDashboard::before{inset:0;background:linear-
 /* Card controls share the same readable type as metric values, on every screen. */
 .hubDashboard .card :is(.status,.name,.routerGroupPickerToggle,.cardDetailsToggle,.actionToggle,.tachyonMeta,.tachyonName,.tachyonAction .btn,.actions .btn){font-family:inherit;font-size:14px;font-weight:700;line-height:1.4}
 /* Router name is the card title, not a control: one step larger and bold on every screen. */
-.hubDashboard .card .nameRow>.name{font-size:15px;font-weight:700}
+.hubDashboard .card .nameRow>.name>.routerNameGradient{font-size:13px!important;font-weight:900!important}
 .hubDashboard .card :is(.routerGroupPickerToggle,.cardDetailsToggle){color:var(--text)}
 .hubDashboard .card :is(.actions .btn,.tachyonAction .btn){min-height:36px;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .hubDashboard .card .tachyonMeta{flex-wrap:wrap}
