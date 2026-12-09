@@ -8,8 +8,8 @@ android {
         applicationId 'ru.owrthub.app'
         minSdk 26
         targetSdk 35
-        versionCode 29
-        versionName '0.3.19-v202'
+        versionCode 30
+        versionName '0.3.20-v202'
         testInstrumentationRunner project.hasProperty('nativeSecurity')
                 ? 'ru.owrthub.app.NativeDeviceSecurityInstrumentation' : project.hasProperty('nativeRedesign')
                 ? 'ru.owrthub.app.NativeRedesignInstrumentation' : project.hasProperty('nativeAudit')

@@ -849,7 +849,7 @@ EOF
 )
 
 heartbeat_json() {
-	local router_id router_name role public_url hub_url xray_state service_state ssh_state event heartbeat_interval sample_ms boot_id
+	local router_id router_name role public_url hub_url xray_state service_state ssh_state event heartbeat_interval sample_ms boot_id panel_version panel_release
 	event="${1:-}"
 	sample_ms="$(remote_clock_ms)"
 	boot_id="$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
@@ -875,6 +875,14 @@ heartbeat_json() {
 		ssh_state="running"
 	else
 		ssh_state="stopped"
+	fi
+
+	panel_version=0
+	panel_release=1
+	if [ -s /usr/share/owrt-remote/panel-version ]; then
+		set -- $(cat /usr/share/owrt-remote/panel-version 2>/dev/null)
+		panel_version="$(safe_num "${1:-0}" 0)"
+		panel_release="$(safe_num "${2:-1}" 1)"
 	fi
 
 	cat <<EOF
@@ -914,7 +922,9 @@ heartbeat_json() {
   "ssh": $(json_string "$ssh_state"),
   "tachyon": $(tachyon_json),
   "event": $(json_string "$event"),
-  "service": $(json_string "$service_state")
+  "service": $(json_string "$service_state"),
+  "panel_version": $panel_version,
+  "panel_release": $panel_release
 }
 EOF
 }
