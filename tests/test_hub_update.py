@@ -97,7 +97,8 @@ class UpdateTests(unittest.TestCase):
                     raise ValueError('HTTPS required')
                 data = response.read(hub.HUB_UPDATE_LIMIT + 1)
             files = {**self.release_files, 'owrt-remote-hub.py': data}
-            body = json.dumps({'schema':1, 'sequence':2010003, 'files':{name:{'size':len(value),
+            sequence = hub.hub_update_sequence(data)
+            body = json.dumps({'schema':1, 'sequence':sequence, 'files':{name:{'size':len(value),
                 'sha256':hashlib.sha256(value).hexdigest()} for name,value in files.items()}}).encode()
             manager.signed_release = (files, body, self.signing_key.sign(body), json.loads(body))
             return data
