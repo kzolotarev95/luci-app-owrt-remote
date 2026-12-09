@@ -165,6 +165,20 @@ def hub_update_release(data):
     return 1
 
 
+def hub_update_sequence(data):
+    """Signed manifest sequence derived from the declared version and revision.
+
+    The signed release channel encodes the package identity as version*10000 +
+    release (e.g. v202-r3 -> 2020003). The candidate's declared identity must
+    match the sequence of the manifest that signed it, otherwise a mismatched
+    build could be shown under the wrong revision.
+    """
+    match = re.search(rb'appBannerVersion[^>]*>v([0-9]+)', data)
+    if not match:
+        raise ValueError('В сборке не указана версия панели.')
+    return int(match[1]) * 10000 + hub_update_release(data)
+
+
 def hub_update_notes(data):
     """Read the author-facing Russian change summary without executing code."""
     try:
@@ -15567,8 +15581,9 @@ function initHubUpdate() {{
     }}
     closeConfirmation(false);
     confirmResolve = resolve;
-    confirmLead.textContent = candidate.retry_available ? 'Повторить незавершённое обновление панели VPS и проверить обслуживание журналов?' : 'Действительно обновить панель VPS до последней доступной сборки ' + candidate.remote_version + ' (' + candidate.remote_revision.slice(0, 8) + ')?';
-    confirmVersion.textContent = candidate.remote_version + ' · ' + candidate.remote_revision.slice(0, 8);
+    const remoteLabel = candidate.remote_version + '-r' + (candidate.remote_release || 1);
+    confirmLead.textContent = candidate.retry_available ? 'Повторить незавершённое обновление панели VPS и проверить обслуживание журналов?' : 'Действительно обновить панель VPS до последней доступной сборки ' + remoteLabel + ' (' + candidate.remote_revision.slice(0, 8) + ')?';
+    confirmVersion.textContent = remoteLabel + ' · ' + candidate.remote_revision;
     confirmSource.textContent = candidate.source || 'источник обновления';
     confirmChanges.textContent = candidate.remote_notes || 'Описание изменений для этой сборки пока не добавлено.';
     confirmPanel.hidden = false;
@@ -19897,6 +19912,9 @@ class HubUpdateManager:
             data = self.fetch_candidate()
             hub_update_validate(data)
             release = hub_update_release(data)
+            info = self.signed_release[3]
+            if type(info.get('sequence')) is int and hub_update_sequence(data) != info['sequence']:
+                raise ValueError('Версия или ревизия сборки не соответствует подписанному манифесту.')
             hub_log_maintenance_payload(data)
             # Only accepts byte-for-byte sources; rejects an older mobile API.
             data = hub_preserve_mobile_api(data)
