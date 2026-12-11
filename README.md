@@ -43,7 +43,9 @@
 >
 > </div>
 
-<table>
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center">
 
@@ -70,6 +72,8 @@
 </td>
 </tr>
 </table>
+
+</div>
 
 ---
 
@@ -243,7 +247,9 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 
 <p align="center"><sub>Архив снимков OWRT Hub v125 · Android 0.3.12-v125. Снимки прежних интерфейсов с демонстрационными данными. Нажмите на изображение, чтобы открыть его в полном размере.</sub></p>
 
-<table>
+<div align="center">
+
+<table align="center">
 <tr><td align="center">
 <a href="assets/screenshots/v125-hub-dashboard.jpg"><img src="assets/screenshots/v125-hub-dashboard.jpg" alt="OWRT Hub v125 — новый дашборд VPS с картой подключений и фотографиями моделей" width="100%" /></a>
 <br><b>Дашборд VPS</b><br>
@@ -251,7 +257,11 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 </td></tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="assets/screenshots/v125-router-card.jpg"><img src="assets/screenshots/v125-router-card.jpg" alt="OWRT Hub v125 — полное содержимое раскрытой карточки роутера" width="360" /></a>
@@ -266,7 +276,11 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 </tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="assets/screenshots/v125-hub-login.jpg"><img src="assets/screenshots/v125-hub-login.jpg" alt="OWRT Hub v125 — экран авторизации в новом дизайне" width="400" /></a>
@@ -281,7 +295,11 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 </tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table align="center">
 <tr><td align="center">
 <a href="assets/screenshots/v125-router-panel.jpg"><img src="assets/screenshots/v125-router-panel.jpg" alt="OWRT Hub v125 — текущая панель роутера OpenWrt" width="100%" /></a>
 <br><b>Панель роутера OpenWrt</b><br>
@@ -289,7 +307,11 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 </td></tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="assets/screenshots/v125-hub-mobile.jpg"><img src="assets/screenshots/v125-hub-mobile.jpg" alt="OWRT Hub v125 — мобильный веб-интерфейс VPS" width="330" /></a>
@@ -304,6 +326,8 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 </tr>
 </table>
 
+</div>
+
 <a id="android-screenshots"></a>
 
 <div align="center">
@@ -314,7 +338,9 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 
 <p align="center"><sub>Настоящие экраны APK 0.3.12-v125, снятые в Android-эмуляторе. <a href="android/README.md">Установка и возможности приложения</a>.</sub></p>
 
-<table>
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="assets/screenshots/v125-android-connect.jpg"><img src="assets/screenshots/v125-android-connect.jpg" alt="OWRT Hub Android 0.3.12-v125 — Подключение к своему Hub" width="300" /></a>
@@ -329,7 +355,11 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 </tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="assets/screenshots/v125-android-dashboard.jpg"><img src="assets/screenshots/v125-android-dashboard.jpg" alt="OWRT Hub Android 0.3.12-v125 — Дашборд Android" width="300" /></a>
@@ -344,7 +374,11 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 </tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="assets/screenshots/v125-android-routers.jpg"><img src="assets/screenshots/v125-android-routers.jpg" alt="OWRT Hub Android 0.3.12-v125 — Роутеры" width="300" /></a>
@@ -359,7 +393,11 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 </tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="assets/screenshots/v125-android-settings.jpg"><img src="assets/screenshots/v125-android-settings.jpg" alt="OWRT Hub Android 0.3.12-v125 — Настройки приложения" width="300" /></a>
@@ -373,6 +411,8 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 </td>
 </tr>
 </table>
+
+</div>
 
 ---
 
@@ -430,7 +470,9 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 
 </div>
 
-<table>
+<div align="center">
+
+<table align="center">
 <tr>
 <th align="center">Возможность</th>
 <th align="center">Описание</th>
@@ -468,6 +510,8 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 <td align="center">Команды диагностики на OpenWrt</td>
 </tr>
 </table>
+
+</div>
 
 ---
 
