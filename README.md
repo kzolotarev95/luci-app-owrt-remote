@@ -336,7 +336,7 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 
 </div>
 
-<p align="center"><sub>Настоящие экраны APK 0.3.12-v125, снятые в Android-эмуляторе. <a href="android/README.md">Установка и возможности приложения</a>.</sub></p>
+<p align="center"><sub>APK приложение.
 
 <div align="center">
 
