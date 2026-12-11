@@ -49,10 +49,10 @@
 
 <h3>Для чего</h3>
 
-• удалённо открыть LuCI
-• зайти в SSH через браузер
-• видеть Online/Offline роутеров
-• держать всё за HTTPS
+• удалённо открыть LuCI<br>
+• зайти в SSH через браузер<br>
+• видеть Online/Offline роутеров<br>
+• держать всё за HTTPS<br>
 • не светить домашнюю сеть наружу
 
 </td>
@@ -60,11 +60,11 @@
 
 <h3>Из чего состоит</h3>
 
-• VPS Hub-панель
-• OpenWrt агент
-• Xray reverse-туннели
-• nginx HTTPS proxy
-• firewall automation
+• VPS Hub-панель<br>
+• OpenWrt агент<br>
+• Xray reverse-туннели<br>
+• nginx HTTPS proxy<br>
+• firewall automation<br>
 • web terminal
 
 </td>
@@ -571,9 +571,9 @@ sudo nginx -t
 
 Нормальная картина:
 
-• `443` слушает `nginx`
-• `80` и `8088` слушает `python3` Hub
-• certbot ставит auto-renew
+• `443` слушает `nginx`<br>
+• `80` и `8088` слушает `python3` Hub<br>
+• certbot ставит auto-renew<br>
 • скрипт добавляет hook для перезагрузки nginx после обновления сертификата
 
 </details>
@@ -589,9 +589,9 @@ sudo nginx -t
 
 Что пишет Hub:
 
-• вход в панель: устройство, браузер и IP
-• запуск Hub
-• запуск VPS после перезагрузки
+• вход в панель: устройство, браузер и IP<br>
+• запуск Hub<br>
+• запуск VPS после перезагрузки<br>
 • короткую причину прошлого выключения/ребута по журналу VPS
 
 </details>
@@ -626,10 +626,10 @@ curl -k https://127.0.0.1/health
 
 Должно быть:
 
-• `owrt-remote` active/running
-• `owrt-remote-xray` active/running
-• `*:80`, `*:443`, `*:8088`, `*:8445`
-• `127.0.0.1:18080` для LuCI первого роутера
+• `owrt-remote` active/running<br>
+• `owrt-remote-xray` active/running<br>
+• `*:80`, `*:443`, `*:8088`, `*:8445`<br>
+• `127.0.0.1:18080` для LuCI первого роутера<br>
 • `127.0.0.1:19080` для SSH первого роутера
 
 На OpenWrt:
@@ -739,8 +739,8 @@ owrt-remote heartbeat
 
 В телефоне используй поле снизу терминала:
 
-• **Вставить** — вставить текст
-• **Enter** — отправить Enter
+• **Вставить** — вставить текст<br>
+• **Enter** — отправить Enter<br>
 • **Отправить** — отправить команду или пароль
 
 </details>
@@ -808,12 +808,12 @@ curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/
 
 Удалится:
 
-• `owrt-remote`
-• `owrt-remote-xray`
-• `/opt/owrt-remote`
-• `/etc/xray/owrt-remote.json`
-• `/var/lib/owrt-remote`
-• nginx-конфиг HTTPS, certbot renewal hook и старые TLS override-файлы
+• `owrt-remote`<br>
+• `owrt-remote-xray`<br>
+• `/opt/owrt-remote`<br>
+• `/etc/xray/owrt-remote.json`<br>
+• `/var/lib/owrt-remote`<br>
+• nginx-конфиг HTTPS, certbot renewal hook и старые TLS override-файлы<br>
 • правила `ufw` для `80/tcp`, `443/tcp`, `8088/tcp`, `8443/tcp` и `8445/tcp`
 
 Удалить Hub, но оставить базу роутеров:
@@ -855,13 +855,13 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 
 Удалится:
 
-• `/usr/sbin/owrt-remote`
-• `/etc/init.d/owrt-remote`
-• `/www/cgi-bin/owrt-remote`
-• пункт меню LuCI
-• rpcd ACL
-• `/etc/config/owrtremote`
-• `/etc/owrt-remote/web.key`
+• `/usr/sbin/owrt-remote`<br>
+• `/etc/init.d/owrt-remote`<br>
+• `/www/cgi-bin/owrt-remote`<br>
+• пункт меню LuCI<br>
+• rpcd ACL<br>
+• `/etc/config/owrtremote`<br>
+• `/etc/owrt-remote/web.key`<br>
 • `/etc/xray/owrt-remote-client.json`
 
 Удалить только файлы панели, но оставить конфиг:
