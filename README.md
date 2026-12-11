@@ -159,7 +159,7 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.20-v20
 
 ---
 
-## 🗺️ Схема работы
+## 🌐 Схема работы
 
 <p align="center">
   <img src="assets/screenshots/scheme.svg" alt="Схема работы OWRT Hub" width="900">
