@@ -221,7 +221,7 @@ owrt-remote heartbeat
 
 ### 📱 Android-приложение OWRT Hub
 
-OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v202**. [Скачать APK из GitHub Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r5/OWRT-Hub-Android-0.3.21-v202.apk).
+OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v202**. [Скачать APK из GitHub Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r6/OWRT-Hub-Android-0.3.21-v202.apk).
 
 </div>
 
