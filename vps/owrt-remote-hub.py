@@ -91,7 +91,7 @@ HUB_LANGUAGE_BUNDLE = 'eNrsvQl72ziWLvxX0KmZst2RFYla7bQrN5Wklm9qyVRSXTM3ztSlSMhmR
 _HUB_LANGUAGE_MODULE = None
 HUB_ROUTER_MANIFEST_SHA256 = 'f5c44dab2555272cf50a8a92c23f442373b13fa6a04a13be363269a269358d2c'
 # Increment with PKG_RELEASE for a new revision of the same panel version.
-HUB_PACKAGE_RELEASE = 5
+HUB_PACKAGE_RELEASE = 6
 RAW_REPO_BASE = os.environ.get("RAW_REPO_BASE", "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main").rstrip("/")
 # Trusted Ed25519 key for the signed router panel manifest (files/etc/owrt-remote/panel-update-public-key.pem).
 PANEL_UPDATE_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAMrBj2CihCoPqFMEHoxmLDXUdvKkhwW2hB4lJN/hyhF0=\n-----END PUBLIC KEY-----\n"
@@ -101,7 +101,7 @@ PANEL_UPDATE_CHANNEL_MIN = (125, 10)  # v125-r9 and older are withdrawn from the
 HUB_UPDATE_NOTES = (
     "v202: исправления установки, reverse TLS и камуфляжа SNI.\n"
     "Сняты v125-r9 и старше; v125-r10 разрешён. Установщик без vps_host не падает.\n"
-    "Нумерация пакета — 202-5."
+    "Нумерация пакета — 202-6."
 )
 
 APP_DIR = Path(__file__).resolve().parent
@@ -9293,6 +9293,21 @@ input,select{{min-width:0;border:1px solid var(--line);border-radius:8px;padding
 .hubUpdateConfirmActions button{{width:100%;min-width:0;min-height:42px}}
 .hubUpdateConfirmCancel{{background:rgba(255,255,255,.08);color:#f3e8ff}}
 .hubUpdateConfirmAccept{{background:var(--blue);color:#fff;box-shadow:0 10px 22px rgba(124,58,237,.24)}}
+.routerUpdateBanner[hidden]{{display:none!important}}
+.routerUpdateBanner{{position:fixed;inset:0;z-index:125;display:grid;place-items:center;padding:18px;background:rgba(13,14,16,.72);backdrop-filter:blur(8px);animation:routerBannerFade .22s ease}}
+.routerUpdateBannerCard{{box-sizing:border-box;width:min(100%,600px);max-height:min(86svh,640px);overflow:auto;padding:22px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 18px 48px #0006;color:var(--text);text-align:left;animation:routerBannerSlide .26s ease}}
+.routerUpdateBannerTitle{{margin:0;color:var(--text);font-size:18px;font-weight:700;line-height:1.25}}
+.routerUpdateBannerLead{{margin:10px 0 0;color:var(--muted);font-size:14px;font-weight:550;line-height:1.45}}
+.routerUpdateBannerList{{display:grid;gap:8px;margin:14px 0 0;max-height:min(46svh,360px);overflow:auto;padding:2px;scrollbar-width:thin}}
+.routerUpdateBannerItem{{display:grid;gap:3px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}}
+.routerUpdateBannerItemName{{color:var(--text);font-weight:650;font-size:13px;line-height:1.35}}
+.routerUpdateBannerItemMeta{{color:var(--muted);font-size:12px;line-height:1.4}}
+.routerUpdateBannerNote{{margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--muted);font-size:12px;line-height:1.5}}
+.routerUpdateBannerActions{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}}
+.routerUpdateBannerActions button{{min-height:42px;min-width:0}}
+.routerUpdateBannerClose{{background:var(--panel2);border-color:var(--line);color:var(--text)}}
+@keyframes routerBannerFade{{from{{opacity:0}}to{{opacity:1}}}}
+@keyframes routerBannerSlide{{from{{opacity:0;transform:translateY(16px) scale(.98)}}to{{opacity:1;transform:translateY(0) scale(1)}}}}
 @media(max-width:680px),(max-width:1024px) and (orientation:landscape) and (pointer:coarse){{#mobileHubUpdateDock,#mobileRouterSearchDock{{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}}#mobileHubUpdateDock>.mobileSearchVersion{{margin:0 auto;align-self:center}}#mobileRouterSearchToggle,.hubUpdateButton{{min-height:44px;padding:8px;font-size:11px}}#mobileRouterSearchToggle{{margin-top:8px;background:var(--blue);color:#fff;box-shadow:0 10px 22px rgba(124,58,237,.22)}}#mobileSeasonDock{{display:block;width:100%;min-width:0}}#mobileSeasonToggle{{min-height:44px;margin:8px 0 0}}.vpsResources-mobile{{margin:0 0 10px}}.hubUpdateNotice{{margin:0 auto 12px;padding:10px 12px;line-height:1.5}}}}
 @media(max-width:680px),(max-width:1024px) and (orientation:landscape) and (pointer:coarse){{
   .wrap{{--mobile-control-gap:8px;display:flex;flex-direction:column;gap:var(--mobile-control-gap)}}
@@ -9344,6 +9359,18 @@ input,select{{min-width:0;border:1px solid var(--line);border-radius:8px;padding
       <div class="hubUpdateConfirmActions">
         <button class="hubUpdateConfirmCancel" id="hubUpdateConfirmCancel" type="button">Отмена</button>
         <button class="hubUpdateConfirmAccept primary" id="hubUpdateConfirmAccept" type="button">Обновить</button>
+      </div>
+    </section>
+  </div>
+  <div class="routerUpdateBanner" id="routerUpdateBanner" hidden>
+    <section class="routerUpdateBannerCard" role="dialog" aria-modal="true" aria-labelledby="routerUpdateBannerTitle" aria-describedby="routerUpdateBannerLead">
+      <h2 class="routerUpdateBannerTitle" id="routerUpdateBannerTitle">Есть обновление для роутеров</h2>
+      <p class="routerUpdateBannerLead" id="routerUpdateBannerLead">Для некоторых роутеров доступна новая версия.</p>
+      <div class="routerUpdateBannerList" id="routerUpdateBannerList"></div>
+      <p class="routerUpdateBannerNote">Перейдите в терминал, чтобы обновить роутеры.</p>
+      <div class="routerUpdateBannerActions">
+        <button class="primary" id="routerUpdateBannerGo" type="button">Обновить все роутеры</button>
+        <button class="routerUpdateBannerClose" id="routerUpdateBannerClose" type="button">Закрыть</button>
       </div>
     </section>
   </div>
@@ -15778,6 +15805,56 @@ initVpsResourceWidgets();
 initHubVantageDashboard();
 initHubSidebar();
 initHubUpdate();
+function initRouterUpdateBanner() {{
+  const banner = document.getElementById('routerUpdateBanner');
+  const list = document.getElementById('routerUpdateBannerList');
+  const go = document.getElementById('routerUpdateBannerGo');
+  const close = document.getElementById('routerUpdateBannerClose');
+  if (!banner || !list || !go || !close) return;
+  if (!authIsOwner()) return;
+  let shown = false;
+  const closeBanner = () => {{
+    if (!shown) return;
+    shown = false;
+    banner.hidden = true;
+    document.body.classList.remove('routerUpdateBannerOpen');
+  }};
+  close.addEventListener('click', closeBanner);
+  banner.addEventListener('click', (event) => {{ if (event.target === banner) closeBanner(); }});
+  document.addEventListener('keydown', (event) => {{ if (event.key === 'Escape') closeBanner(); }});
+  go.addEventListener('click', () => {{
+    try {{ window.open('/router-updates/', '_blank', 'noopener'); }} catch (_) {{ window.location.href = '/router-updates/'; }}
+    closeBanner();
+  }});
+  fetch('/api/router-update-banner', {{cache: 'no-store', credentials: 'same-origin'}})
+    .then((response) => {{
+      if (response.status === 401 || response.status === 403) return null;
+      return response.json().catch(() => null);
+    }})
+    .then((data) => {{
+      if (!data || !data.ok || !data.show || !Array.isArray(data.routers) || data.routers.length === 0) return;
+      data.routers.forEach((router) => {{
+        const item = document.createElement('div');
+        item.className = 'routerUpdateBannerItem';
+        const name = document.createElement('div');
+        name.className = 'routerUpdateBannerItemName';
+        name.textContent = (router.name || '') + ' · ' + (router.online ? 'Онлайн' : 'Офлайн');
+        const meta = document.createElement('div');
+        meta.className = 'routerUpdateBannerItemMeta';
+        meta.textContent = router.installed_text || '';
+        if (router.available_text) meta.textContent += ' · ' + router.available_text;
+        item.appendChild(name);
+        item.appendChild(meta);
+        list.appendChild(item);
+      }});
+      shown = true;
+      banner.hidden = false;
+      document.body.classList.add('routerUpdateBannerOpen');
+      go.focus();
+    }})
+    .catch(() => {{}});
+}}
+initRouterUpdateBanner();
 setInterval(() => {{
   loadRouters({{automatic: true}}).catch(() => {{}});
 }}, 5000);
@@ -18858,6 +18935,17 @@ def router_panel_update_view(installed_v, installed_r, confirmed_at, online, ava
     view['status'] = 'up_to_date'
     view['status_text'] = 'Установлена последняя версия'
     return view
+
+
+BANNER_ATTENTION_STATUSES = frozenset({
+    'update_available', 'update_available_offline', 'version_unknown', 'source_incompatible',
+})
+
+
+def router_update_banner_rows(rows, available=None):
+    """Routers that need attention for the slide-out update banner."""
+    statuses = [router_update_status(row, available) for row in rows]
+    return [status for status in statuses if status.get('status') in BANNER_ATTENTION_STATUSES]
 
 
 def router_update_status(row, available=None):
@@ -22140,6 +22228,15 @@ a{{display:inline-flex;margin-top:18px;color:#93c5fd}}
             manager.check()
         self.send_json(200, {'ok': True, **manager.snapshot()})
 
+    def router_update_banner_api(self):
+        if not self.require_owner(json_mode=True):
+            return
+        available = panel_update_candidate()
+        with self.app.conn() as conn:
+            rows = [dict(row) for row in list_router_rows(conn)]
+        attention = router_update_banner_rows(rows, available)
+        self.send_json(200, {'ok': True, 'show': bool(attention), 'routers': attention})
+
     def router_updates_api(self, action=''):
         if not self.require_owner(json_mode=True):
             return
@@ -23744,6 +23841,9 @@ exit 127
             return
         if path == '/api/router-updates':
             self.router_updates_api()
+            return
+        if path == '/api/router-update-banner':
+            self.router_update_banner_api()
             return
         if path.startswith("/api/ssh/") and path.endswith("/check"):
             self.ssh_check()
