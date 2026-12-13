@@ -10,6 +10,11 @@ from unittest import mock
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'vps'))
+import hub_fleet_driver
+
+if not hasattr(hub_fleet_driver, 'ServerTransportDriver'):
+    raise unittest.SkipTest('Legacy Fleet server transport was removed in v126')
+
 spec=importlib.util.spec_from_file_location('fleet_preflight_test',ROOT/'vps/fleet-preflight.py')
 preflight=importlib.util.module_from_spec(spec);spec.loader.exec_module(preflight)
 

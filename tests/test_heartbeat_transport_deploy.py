@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from test_xray_mobile_deploy import SH, GIT_BIN, ROOT
+from tests.test_xray_mobile_deploy import SH, GIT_BIN, ROOT
 
 
 @unittest.skipUnless(SH, "POSIX shell required")

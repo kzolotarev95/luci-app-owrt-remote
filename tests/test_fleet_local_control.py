@@ -13,6 +13,11 @@ from tests import test_legacy_security_bridge as fixture
 
 ROOT=fixture.ROOT
 sys.path.insert(0,str(ROOT/'vps'))
+import hub_fleet_bootstrap
+
+if not hasattr(hub_fleet_bootstrap, 'Payload'):
+    raise unittest.SkipTest('Legacy Fleet SSH bootstrap was removed in v126')
+
 spec=importlib.util.spec_from_file_location('fleet_local_control_test',ROOT/'vps/hub_fleet_local.py')
 control=importlib.util.module_from_spec(spec);spec.loader.exec_module(control)
 
