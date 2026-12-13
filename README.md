@@ -15,7 +15,7 @@
   <img alt="VPS" src="https://img.shields.io/badge/VPS-hub-7C3AED?style=flat-square">
   <img alt="Xray" src="https://img.shields.io/badge/Xray-reverse-F97316?style=flat-square">
   <img alt="Nginx" src="https://img.shields.io/badge/Nginx-HTTPS-22C55E?style=flat-square&logo=nginx&logoColor=white">
-  <img alt="Build" src="https://img.shields.io/badge/Build-v201--r4-A855F7?style=flat-square">
+  <img alt="Build" src="https://img.shields.io/badge/Build-v202--r7-A855F7?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square">
 </p>
 
@@ -1051,4 +1051,4 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:F97316,45:7C3AED,100:00A3E0&height=120&section=footer" alt="Footer" width="100%" />
 
 </div>
-> Firmware update workers and `owut` integration не входят в v202-r7. Подробности в `docs/FIRMWARE-NOT-IN-RELEASE.md`.
+> Обновление прошивки через панель и интеграция `owut` не входят в v202-r7. [Что входит в релиз](docs/FIRMWARE-NOT-IN-RELEASE.md).
