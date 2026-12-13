@@ -13,10 +13,12 @@ class FleetMigrationCoordinator:
 
     def block_unsafe_update(self):
         path = self.directory / 'state.json'
-        if not path.exists(): return
-        if path.is_symlink(): raise ValueError('Unsafe previous transaction journal')
-        state = json.loads(path.read_bytes())
-        if state.get('phase') not in {'idle', 'complete'}:
-            raise ValueError('Незавершённая операция предыдущей версии; сначала восстановите её рабочий профиль.')
-        if (self.directory / 'delete-router.active').exists():
+        if path.is_symlink():
+            raise ValueError('Unsafe previous transaction journal')
+        if path.exists():
+            state = json.loads(path.read_bytes())
+            if state.get('phase') not in {'idle', 'complete'}:
+                raise ValueError('Незавершённая операция предыдущей версии; сначала восстановите её рабочий профиль.')
+        marker = self.directory / 'delete-router.active'
+        if marker.is_symlink() or marker.exists():
             raise ValueError('Удаление карточки предыдущей версии не завершено.')

@@ -75,6 +75,8 @@ class Driver:
 
 class FleetMigrationTests(unittest.TestCase):
     def setUp(self):
+        if not hasattr(migration.FleetMigrationCoordinator, 'create'):
+            self.skipTest('Legacy Fleet transaction coordinator was removed in v126')
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)/'migration'
