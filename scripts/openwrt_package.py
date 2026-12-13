@@ -446,6 +446,11 @@ def prepare_veil(sdk):
     if target.exists():
         shutil.rmtree(target)
     shutil.copytree(VEIL_RECIPE, target)
+    for path in (target / "files" / "etc").rglob("*"):
+        if path.is_file():
+            data = path.read_bytes()
+            if b"\r\n" in data:
+                path.write_bytes(data.replace(b"\r\n", b"\n"))
     return target
 
 
