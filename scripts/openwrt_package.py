@@ -594,7 +594,7 @@ def verify_veil_package(path, arch, apk=None, revision=None):
         info = manifest["info"]
         if info.get("name") != VEIL_PACKAGE or info.get("version") not in allowed:
             raise ValueError("invalid Veil APK identity/version")
-        if not (arch in info.get("arch", "") or info.get("arch", "") in arch):
+        if info.get("arch") != arch:
             raise ValueError("Veil APK architecture mismatch")
         declared = {re.split(r"[<=>~]", d, maxsplit=1)[0] for d in info.get("depends", [])}
         if "libsodium" not in declared:
@@ -687,13 +687,20 @@ def build(args):
         veil_packages = list((sdk / "bin/packages").rglob(f"{VEIL_PACKAGE}*.{extension}"))
         if len(veil_packages) != 1:
             raise ValueError("expected one Veil package, found " + str(veil_packages))
+        # SDK output is bin/packages/<package architecture>/<feed>/<package>.
+        # Matrix IDs are labels and can differ from DISTRIB_ARCH on the router.
+        package_tree = sdk / "bin" / "packages"
+        relative_package = veil_packages[0].relative_to(package_tree)
+        package_arch = relative_package.parts[0]
+        if len(relative_package.parts) != 3 or not re.fullmatch(r"[A-Za-z0-9_-]+", package_arch):
+            raise ValueError("unexpected SDK package layout: " + str(relative_package))
         veil_version, veil_release = veil_versions()
-        veil_dest = output / f"{VEIL_PACKAGE}_{veil_version}-r{veil_release}_openwrt-{series}_{args.arch}.{extension}"
+        veil_dest = output / f"{VEIL_PACKAGE}_{veil_version}-r{veil_release}_openwrt-{series}_{package_arch}.{extension}"
         shutil.copyfile(veil_packages[0], veil_dest)
-        veil_verified = verify_veil_package(veil_dest, args.arch, sdk / "staging_dir/host/bin/apk")
+        veil_verified = verify_veil_package(veil_dest, package_arch, sdk / "staging_dir/host/bin/apk")
         if is_apk and signing_key:
             sign_apk(veil_dest, sdk / "staging_dir/host/bin/apk", signing_key, output / "owrt-remote-packages.pem")
-            veil_verified = verify_veil_package(veil_dest, args.arch, sdk / "staging_dir/host/bin/apk")
+            veil_verified = verify_veil_package(veil_dest, package_arch, sdk / "staging_dir/host/bin/apk")
         veil_verified["file"] = veil_dest.name
 
         report = {"package": PACKAGE, "version": version, "package_release": release,

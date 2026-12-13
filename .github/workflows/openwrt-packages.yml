@@ -77,7 +77,7 @@ jobs:
               # Retry corrected build tooling without moving an existing tag.
               # Runtime files must match; packaging tools/metadata may be fixed.
               subprocess.run(['git', 'fetch', '--no-tags', 'origin', 'tag', tag], check=True)
-              subprocess.run(['git', 'diff', '--exit-code', tag, 'HEAD', '--', 'files', 'package/luci-app-owrt-remote/root'], check=True)
+              subprocess.run(['git', 'diff', '--exit-code', tag, 'HEAD', '--', 'files', 'package/luci-app-owrt-remote', 'package/owrt-veil-c'], check=True)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('tag=' + tag + '\n')
           PY
