@@ -17,6 +17,9 @@ import tempfile
 import threading
 from types import SimpleNamespace
 import unittest
+
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
 from unittest import mock
 
 
@@ -644,6 +647,7 @@ if not SH and os.name == "nt":
 
 
 @unittest.skipUnless(SH, "POSIX shell required for disposable deployment fixture")
+@unittest.skipUnless((ROOT/'scripts/mobile-api-deploy.py').exists(), 'Legacy mobile API deploy was removed in v126')
 class MobileDeployTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="owrt-native-deploy-")

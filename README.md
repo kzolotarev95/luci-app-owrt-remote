@@ -1051,3 +1051,4 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:F97316,45:7C3AED,100:00A3E0&height=120&section=footer" alt="Footer" width="100%" />
 
 </div>
+> Firmware update workers and `owut` integration не входят в v202-r7. Подробности в `docs/FIRMWARE-NOT-IN-RELEASE.md`.

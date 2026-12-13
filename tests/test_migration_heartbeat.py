@@ -1,9 +1,13 @@
 """Actual agent shell: migration liveness and competing restart suppression."""
 import unittest
+
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
 from tests import test_host_policy as base
 
 
 @unittest.skipUnless(base.SH,'POSIX shell required')
+@unittest.skipUnless((ROOT/'files/usr/lib/owrt-remote/heartbeat.sh').exists() and 'migration_protected' in (ROOT/'files/usr/lib/owrt-remote/heartbeat.sh').read_text(encoding='utf-8'), 'Legacy migration heartbeat was removed in v126')
 class MigrationHeartbeatTests(unittest.TestCase):
     setUp=base.RouterShellTests.setUp
     config=base.RouterShellTests.config
