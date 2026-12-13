@@ -5,7 +5,7 @@ AGENT="${AGENT:-/usr/sbin/owrt-remote}"
 PANEL_UPDATER="${PANEL_UPDATER:-/usr/lib/owrt-remote/panel-update.sh}"
 CONFIG_APPLIER="${CONFIG_APPLIER:-/usr/lib/owrt-remote/apply-config.sh}"
 OWRT_REMOTE_UI_VERSION="2026-12-03-v130-wan-check"
-OWRT_REMOTE_UPDATE_ASSET_VERSION="686cdb1d1fcf4979"
+OWRT_REMOTE_UPDATE_ASSET_VERSION="0cb6f99fd784acdf"
 umask 077
 CGI_TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/owrt-remote-cgi.XXXXXX")" || exit 1
 PARAMS_FILE="$CGI_TEMP_DIR/params"

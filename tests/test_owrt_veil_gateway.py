@@ -600,6 +600,18 @@ class TestGatewayIntegration(unittest.TestCase):
         except urllib.error.HTTPError as exc:
             return exc.code, exc.read()
 
+    def test_enrollment_cannot_replace_or_reenable_existing_device(self):
+        path = "/api/enrollment"
+        payload = {"device_id": "new-device", "device_pub": "a" * 64}
+        self.assertEqual(self._api("GET", path, token=False)[0], 401)
+        self.assertEqual(self._api("POST", path, payload, token=False)[0], 401)
+        self.assertEqual(self._api("POST", path, payload)[0], 200)
+        self.assertEqual(self._api("POST", path, payload)[0], 200)
+        self.assertEqual(self._api("POST", path, dict(payload, device_pub="b" * 64))[0], 409)
+        self.gateway.registry.upsert_device("new-device", "a" * 64, allowed=0)
+        self.assertEqual(self._api("POST", path, payload)[0], 409)
+        self.assertEqual(self.gateway.registry.get_device_pub("new-device"), bytes.fromhex("a" * 64))
+
     def _start_device_session(self) -> None:
         self.device_thread = threading.Thread(target=self.device.run, daemon=True)
         self.device_thread.start()

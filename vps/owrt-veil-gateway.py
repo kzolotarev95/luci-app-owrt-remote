@@ -32,6 +32,7 @@ import datetime as dt
 import errno
 import json
 import os
+import re
 import secrets
 import signal
 import socket
@@ -364,6 +365,18 @@ class Registry:
                     "values (?, ?, ?, ?, ?)",
                     (device_id, device_pub_hex, allowed, ts, ts),
                 )
+
+    def enroll_device(self, device_id: str, device_pub: str) -> bool:
+        now = _now_ts()
+        with self._lock:
+            cursor = self._open().execute(
+                """insert into veil_devices (device_id, device_pub, allowed, registered_at, updated_at)
+                   values (?, ?, 1, ?, ?)
+                   on conflict(device_id) do update set device_pub=excluded.device_pub, updated_at=excluded.updated_at
+                   where veil_devices.allowed=1 and veil_devices.device_pub in ('', excluded.device_pub)""",
+                (device_id, device_pub, now, now),
+            )
+            return cursor.rowcount == 1
 
     def touch_seen(self, device_id: str, status: dict | None = None) -> None:
         ts = _now_ts()
@@ -1149,6 +1162,9 @@ class VeilAPIHandler(BaseHTTPRequestHandler):
         if path == "/api/devices" and method == "GET":
             self._handle_list_devices()
             return
+        if path == "/api/enrollment" and method in {"GET", "POST"}:
+            self._handle_enrollment(method)
+            return
         if path == "/api/register" and method == "POST":
             self._handle_register_api()
             return
@@ -1229,6 +1245,32 @@ class VeilAPIHandler(BaseHTTPRequestHandler):
                 "ssh_proxy_port": device["ssh_proxy_port"] or None,
             })
         _send_json(self, 200, {"ok": True, "devices": devices})
+
+    def _handle_enrollment(self, method: str) -> None:
+        try:
+            body = self._read_body(cap=1024) if method == "POST" else b""
+        except ValueError:
+            _send_json(self, 400, {"error": "invalid enrollment body"})
+            return
+        if not self._admin_ok():
+            _send_json(self, 401, {"error": "not authorized"})
+            return
+        if method == "POST":
+            try:
+                payload = json.loads(body)
+                device_id = payload["device_id"]
+                device_pub = payload["device_pub"]
+                if not isinstance(device_id, str) or not 1 <= len(device_id.encode()) <= MAX_DEVICE_ID:
+                    raise ValueError()
+                if not isinstance(device_pub, str) or not re.fullmatch(r"[0-9a-f]{64}", device_pub):
+                    raise ValueError()
+            except (KeyError, ValueError, TypeError):
+                _send_json(self, 400, {"error": "invalid device or key"})
+                return
+            if not self.gateway.registry.enroll_device(device_id, device_pub):
+                _send_json(self, 409, {"error": "device already registered or disabled"})
+                return
+        _send_json(self, 200, {"hub_pub": _hex(self.gateway.hub_pub), "port": self.gateway.config.port})
 
     def _handle_register_api(self) -> None:
         if not self._admin_ok():
