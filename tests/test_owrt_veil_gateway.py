@@ -440,8 +440,10 @@ class TestRegistry(unittest.TestCase):
 
 class TestBackupRollback(unittest.TestCase):
     def test_backup_rollback_round_trip(self):
-        state_dir = Path(tempfile.mkdtemp(prefix="owrt-veil-br-"))
-        self.addCleanup(shutil.rmtree, str(state_dir.parent), ignore_errors=True)
+        workspace = tempfile.TemporaryDirectory(prefix="owrt-veil-br-")
+        self.addCleanup(workspace.cleanup)
+        backup_dir = Path(workspace.name)
+        state_dir = backup_dir / "state"
         config = gw.Config(
             state_dir=state_dir,
             db_path=state_dir / "veil.db",
@@ -457,7 +459,7 @@ class TestBackupRollback(unittest.TestCase):
         gateway.registry.upsert_device("router-1", gw._hex(pub), allowed=1)
         gateway.registry.close()
 
-        archive = state_dir.parent / "backup.tar.gz"
+        archive = backup_dir / "backup.tar.gz"
         result = gw.cmd_backup(config, str(archive))
         self.assertTrue(Path(result["path"]).is_file())
 
