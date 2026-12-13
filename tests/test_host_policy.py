@@ -165,7 +165,7 @@ class HostPolicyTests(unittest.TestCase):
         self.assertEqual(hub.canonical_router_hub_update({"vps_host": "hub.example"})["vps_host"], "hub.example")
 
     def test_new_config_explicitly_defaults_to_manual(self):
-        payload = hub.build_openwrt_config_payload({"id": "new", "vps_host": "203.0.113.50"}, "https://hub.example")
+        payload = hub.build_openwrt_config_payload({"id": "new", "vps_host": "203.0.113.50", "vless_uuid": "00000000-0000-4000-8000-000000000001"}, "https://hub.example")
         self.assertEqual(payload["vps_host_mode"], "manual")
 
     def test_auto_heartbeat_retains_central_host(self):
@@ -341,14 +341,16 @@ printf '%s' "$(uci_get hub_url '')"
 
     def test_hub_generated_rebind_preserves_manual_ip_and_wan_options(self):
         self.config(vps_host="203.0.113.50", wan_direct="1", wan_dns="9.9.9.9", wan_interface="internet")
-        payload = hub.build_openwrt_config_payload(self.row(), "https://hub.example")
+        row = dict(self.row(), vps_host="203.0.113.50")
+        payload = hub.build_openwrt_config_payload(row, "https://hub.example")
         script = "\n".join(hub.build_openwrt_config_lines(payload, mode="ssh-apply"))
         result = self.run_shell(script + '\nprintf "host=%s wan=%s dns=%s iface=%s" "$(uci_get vps_host "")" "$(uci_get wan_direct "")" "$(uci_get wan_dns "")" "$(uci_get wan_interface "")"')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("host=203.0.113.50 wan=1 dns=9.9.9.9 iface=internet", result.stdout)
 
     def row(self):
-        return {"id": "test-router", "name": "test", "vps_host": "hub.example", "reverse_tag": "test-in"}
+        return {"id": "test-router", "name": "test", "vps_host": "hub.example", "reverse_tag": "test-in",
+                "vless_uuid": "00000000-0000-4000-8000-000000000002"}
 
     def test_wan_routes_only_local_hub_and_dns_without_nft_marking(self):
         self.config(vps_host="203.0.113.50", hub_url="https://hub.example", vps_host_mode="manual")

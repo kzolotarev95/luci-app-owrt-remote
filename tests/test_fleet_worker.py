@@ -93,6 +93,7 @@ class RetirementTests(unittest.TestCase):
         self.assertFalse((self.driver.directory/'previous.env').exists()); self.assertFalse(self.old.exists())
 
 
+@unittest.skipUnless(hasattr(driver_module, 'FleetWorker'), 'Legacy Fleet worker API was removed in v126')
 class WorkerTests(unittest.TestCase):
     def setUp(self):
         self.app=mock.Mock(); self.hub=mock.Mock(HUB_LOADED_REVISION='a'*64)
@@ -135,6 +136,7 @@ class WorkerTests(unittest.TestCase):
         self.hub.fleet_module.assert_not_called()
 
 
+@unittest.skipUnless(hasattr(driver_module, 'ServerTransportDriver'), 'Legacy Fleet worker API was removed in v126')
 class RuntimeHealthTests(http_fixture.HubHttpFixture):
     def test_actual_http_status_is_bound_to_systemd_pid_revision_and_environment(self):
         driver=driver_module.ServerTransportDriver(self.app,http_fixture.hub)
