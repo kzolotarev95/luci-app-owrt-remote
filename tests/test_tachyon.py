@@ -39,15 +39,25 @@ class StateTests(unittest.TestCase):
             hub.upsert_router(self.conn, dict(id=rid, entry_port=port))
 
     def beat(self, rid='a', tachyon=None):
-        return hub.heartbeat(self.conn, dict(id=rid, xray='running', tachyon=tachyon))
+        row = hub.get_router(self.conn, rid)
+        return hub.heartbeat(self.conn, dict(id=rid, agent_identity=hub.router_agent_identity(row),
+                                             xray='running', tachyon=tachyon))
+
+    def observe_panel(self, status='ok'):
+        self.conn.execute("update routers set tachyon_xray_probe_at=?, tachyon_xray_probe_status=? where id='a'",
+                          (hub.now_ts(), status))
 
     def test_independent_install_stop_remove_reinstall_and_network_recovery(self):
+        a = self.beat(tachyon=detected())
+        self.assertFalse(a['tachyon']['online'], 'heartbeat alone does not confirm the panel')
+        self.assertTrue(a['_xray_reload_required'])
+        self.observe_panel()
         a = self.beat(tachyon=detected())
         self.assertTrue(a['tachyon']['online'])
         self.assertNotIn('tachyon', self.beat('b', {'checked': True, 'installed': False}))
         port = a['tachyon_entry_port']
-        self.assertTrue(a['_xray_reload_required'])
         value = detected(); value.update(service='stopped', available=False)
+        self.observe_panel('error')
         a = self.beat(tachyon=value)
         self.assertFalse(a['tachyon']['online'])
         self.assertFalse(a['_xray_reload_required'], 'service status must not restart every tunnel')
@@ -62,6 +72,7 @@ class StateTests(unittest.TestCase):
         self.assertEqual(a['tachyon_entry_port'], port)
         self.conn.execute("update routers set last_seen=1 where id='a'")
         self.assertFalse(hub.row_to_router(hub.get_router(self.conn, 'a'))['tachyon']['online'])
+        self.observe_panel()
         self.assertTrue(self.beat(tachyon=detected())['tachyon']['online'])
 
     def test_bad_endpoints_never_create_arbitrary_target(self):
@@ -75,6 +86,7 @@ class StateTests(unittest.TestCase):
 
     def test_unknown_probe_keeps_last_confirmation_without_extending_it_forever(self):
         with mock.patch.object(hub, 'now_ts', return_value=1000):
+            self.observe_panel()
             self.assertTrue(self.beat(tachyon=detected())['tachyon']['online'])
         with mock.patch.object(hub, 'now_ts', return_value=1030):
             state = self.beat(tachyon={'checked':False})['tachyon']
@@ -87,6 +99,7 @@ class StateTests(unittest.TestCase):
             self.assertTrue(state['checking'])
             self.assertEqual(state['observed_at'],1000)
         with mock.patch.object(hub, 'now_ts', return_value=1122):
+            self.observe_panel()
             self.assertTrue(self.beat(tachyon=detected())['tachyon']['online'])
 
     def test_both_generators_share_fixed_loopback_target_and_existing_reverse(self):
