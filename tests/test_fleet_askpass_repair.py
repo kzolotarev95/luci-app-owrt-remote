@@ -16,6 +16,7 @@ bootstrap=importlib.util.module_from_spec(spec);spec.loader.exec_module(bootstra
 
 
 class HelperTests(unittest.TestCase):
+    @unittest.skipUnless(hasattr(bootstrap, 'password_helper'), 'Legacy Fleet askpass was removed in v126')
     def test_fixed_helper_contains_only_a_file_read_and_rejects_existing_modified_file(self):
         with tempfile.TemporaryDirectory() as directory,mock.patch.object(bootstrap,'ASKPASS_DIRECTORY',Path(directory)/'program'):
             helper=bootstrap.password_helper()

@@ -25,6 +25,7 @@ from tests import hub_http_fixture as base
 from tests.test_fleet_driver import certificates
 
 ROOT=base.ROOT
+FLEET_CANDIDATE_REVISION = "fd2afe1105c64d4d53b1d00dabe7b42575cc5dff"  # v125-r9
 PUBLISHED_SOURCE_REVISION='a11ebe4f8a4a2fcf247852fa3a44ed64ecdc310e'
 PUBLISHED_SOURCE_SHA256='fe7ffc0f4b5903fff07e393b0ff752ff9b2b9ca1ce13557954be37c3124e0f87'
 spec=importlib.util.spec_from_file_location('legacy_bridge_test',ROOT/'vps/hub_legacy_bridge.py')
@@ -38,6 +39,21 @@ generator=importlib.util.module_from_spec(spec); spec.loader.exec_module(generat
 class BridgeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        git_env = dict(os.environ, GIT_CONFIG_COUNT='0')
+        # The transition adapter is only part of the v125 release path.
+        # Keep the signed candidate and its helper modules on that same ABI.
+        cls.payload = {
+            name: subprocess.check_output(
+                ['git', 'show', f'{FLEET_CANDIDATE_REVISION}:vps/{name}'], cwd=ROOT, env=git_env,
+            )
+            for name in bridge.FILES
+        }
+        cls.helpers = {
+            name: subprocess.check_output(
+                ['git', 'show', f'{FLEET_CANDIDATE_REVISION}:vps/{name}'], cwd=ROOT, env=git_env,
+            )
+            for name in generator.HELPERS
+        }
         fixture=ROOT/'tests/fixtures/published-v125.py'
         if fixture.is_file():
             # Only the disposable VM harness supplies this authenticated local
@@ -62,10 +78,8 @@ class BridgeTests(unittest.TestCase):
         self.state.mkdir(parents=True); self.app.mkdir(parents=True)
         self.key=Ed25519PrivateKey.generate()
         self.public=self.key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo)
-        self.payload={name:(ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n') for name in bridge.FILES}
-        self.payload['owrt-remote-hub.py']=self.payload['owrt-remote-hub.py'].replace(
-            b'HUB_FLEET_MIGRATION_READY = False',b'HUB_FLEET_MIGRATION_READY = True',1)
-        self.helpers={name:(ROOT/'vps'/name).read_bytes().replace(b'\r\n',b'\n') for name in generator.HELPERS}
+        self.payload = self.__class__.payload.copy()
+        self.helpers = self.__class__.helpers.copy()
         self.pins={name:bridge.sha(data) for name,data in self.helpers.items()}
         self.resign()
         self.env=self.root/'etc/owrt-remote/hub.env'; self.env.parent.mkdir(parents=True)
@@ -353,14 +367,15 @@ class BridgeTests(unittest.TestCase):
                 self.assertFalse(check.legacy_ready(record))
                 self.assertFalse(any(node.get('attempt_started') for node in check.journal()['nodes'].values()))
                 stage=self.backup.parent/'log-maintenance.py'; before=stage.read_bytes()
-                with (mock.patch.object(base.hub,'APP_DIR',self.app),
-                      mock.patch.object(base.hub,'HUB_FLEET_MIGRATION_READY',True),
-                      mock.patch.object(base.hub,'HUB_LOADED_REVISION',revision),
-                      mock.patch.object(base.hub,'threading',SimpleNamespace(Thread=mock.Mock(),Lock=base.hub.threading.Lock))):
-                    manager=base.hub.HubUpdateManager(target=self.app/'owrt-remote-hub.py',directory=self.state/'panel-update')
+                with mock.patch.dict(os.environ, {'OWRT_REMOTE_STATE_DIR': str(self.state)}):
+                    candidate = bridge.Bridge.module(self.app / 'owrt-remote-hub.py', 'fleet_candidate_fixture')
+                with (mock.patch.object(candidate, 'APP_DIR', self.app),
+                      mock.patch.object(candidate, 'HUB_LOADED_REVISION', revision),
+                      mock.patch.object(candidate, 'threading', SimpleNamespace(Thread=mock.Mock(), Lock=candidate.threading.Lock))):
+                    manager = candidate.HubUpdateManager(target=self.app / 'owrt-remote-hub.py', directory=self.state / 'panel-update')
                     manager.resume_log_maintenance()
-                    base.hub.threading.Thread.assert_not_called()
-                    self.assertEqual(manager.log_maintenance_status,'')
+                    candidate.threading.Thread.assert_not_called()
+                    self.assertEqual(manager.log_maintenance_status, '')
                 self.assertEqual(stage.read_bytes(),before,'New Hub must preserve the old worker rollback adapter')
                 self.health_checks.append(revision)
                 return healthy
