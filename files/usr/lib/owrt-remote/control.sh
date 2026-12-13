@@ -127,6 +127,7 @@ xray_control_execute() {
     fi
     if [ "$action" != start ]; then
         # Suppress WAN auto-recovery before removing only the Xray instance.
+        mkdir -p "$CONTROL_STATE" || return 1
         : >"$CONTROL_STATE/stopped" || return 1
         state="$(ubus call service list '{"name":"owrt-remote"}' 2>/dev/null)" || return 1
         if printf '%s' "$state" | jsonfilter -e '@["owrt-remote"].instances.xray' 2>/dev/null | grep -q .; then

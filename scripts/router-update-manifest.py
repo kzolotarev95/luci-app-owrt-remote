@@ -22,6 +22,7 @@ FILES = {
     'usr/lib/owrt-remote/retire-logs.sh': '0644',
     'usr/lib/owrt-remote/panel-update.sh': '0644',
     'usr/lib/owrt-remote/panel-download.sh': '0644',
+    'usr/lib/owrt-remote/veil.sh': '0644',
     'etc/init.d/owrt-remote': '0755',
     'etc/init.d/owrt-remote-migration': '0755',
     'etc/hotplug.d/iface/99-owrt-remote': '0755',

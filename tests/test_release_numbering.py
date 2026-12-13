@@ -1,10 +1,10 @@
-"""Release numbering shape for the upstream channel (202-4).
+"""Release numbering shape for the upstream channel (202-7).
 
 The Hub reads its own version from the ``appBannerVersion`` marker and compares
 it with the version installed next to it, so the banner, the router
 ``panel-version``, the OpenWrt recipe and the signed-release sequence have to
-agree. This test pins that agreement and proves that 202-4 is accepted as an
-upgrade over 130-2 and over 201-1..201-3.
+agree. This test pins that agreement and proves that 202-7 is accepted as an
+upgrade over 130-2 and over 201-1..201-4.
 """
 import importlib.util
 import re
@@ -31,7 +31,7 @@ def load_hub():
 
 class ReleaseNumberingTests(unittest.TestCase):
     version = '202'
-    release = '4'
+    release = '7'
     previous_line = ('130', '2')
 
     def recipe(self):
@@ -87,7 +87,7 @@ class ReleaseNumberingTests(unittest.TestCase):
         hub.hub_update_require_version(candidate, 'v201', 4)
         hub.hub_update_require_version(candidate, 'v' + self.version, 1)
         with self.assertRaises(ValueError):
-            hub.hub_update_require_version(candidate, 'v' + self.version, 5)
+            hub.hub_update_require_version(candidate, 'v' + self.version, 8)
 
     def test_router_length_limits_accept_three_digit_versions(self):
         # panel-update.sh accepts at most six digits for version and release.

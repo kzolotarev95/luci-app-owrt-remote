@@ -1,0 +1,53 @@
+#!/bin/sh /etc/rc.common
+
+USE_PROCD=1
+START=95
+STOP=20
+
+uci_get() {
+	local key default value
+	key="$1"
+	default="$2"
+	value="$(uci -q get "owrtveil.main.$key" 2>/dev/null || true)"
+	[ -n "$value" ] && {
+		printf '%s' "$value"
+		return
+	}
+	printf '%s' "$default"
+}
+
+config_enabled() {
+	case "$(uci_get enabled 0)" in
+		1|yes|true|on|enabled) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+
+start_service() {
+	# Generate the long-term Ed25519 device key (0600) before first connect.
+	/usr/sbin/owrt-veil gen-keys >/dev/null 2>&1 || true
+
+	if ! config_enabled; then
+		echo "owrt-veil disabled in /etc/config/owrtveil"
+		return 0
+	fi
+
+	procd_open_instance veil
+	procd_set_param command /usr/sbin/owrt-veil run
+	procd_set_param env OWRT_VEIL_SERVICE_LOG=1
+	# Watchdog with restart rate limiting: allow at most 5 crashes within
+	# 60 seconds, then back off for 30 seconds before the next respawn.
+	procd_set_param respawn 5 60 30
+	procd_set_param stdout 0
+	procd_set_param stderr 0
+	procd_close_instance
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger owrtveil
+}

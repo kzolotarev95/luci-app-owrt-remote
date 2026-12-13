@@ -32,6 +32,8 @@ usage() {
   owrt-remote prepare-xray
   owrt-remote xray-package-diagnostics
   owrt-remote stop-xray
+  owrt-remote start-xray
+  owrt-remote restore-xray
   owrt-remote render-client [--stdout]
   owrt-remote run
   owrt-remote heartbeat [rebind]
@@ -151,6 +153,15 @@ else
 	xray_control_stopped() { return 1; }
 	xray_control_result_json() { printf null; }
 	xray_control_dispatch() { return 0; }
+	# Без control.sh персистентный маркер невозможен; для start/stop остаётся
+	# только прямое управление процессом (деградированный, не персистентный режим).
+	xray_control_execute() {
+		case "$1" in
+			stop) stop_xray ;;
+			start) printf 'Remote Xray: управление недоступно без control.sh\n' >&2; return 1 ;;
+			*) return 2 ;;
+		esac
+	}
 fi
 TACHYON_HELPER="${OWRT_REMOTE_TACHYON_HELPER:-/usr/lib/owrt-remote/tachyon.sh}"
 if [ -r "$TACHYON_HELPER" ]; then
@@ -365,6 +376,36 @@ stop_xray() {
 
 ssh_running() {
 	ps_all | grep '[d]ropbear' >/dev/null 2>&1
+}
+
+veil_state() {
+	# Состояние резервного канала OWRT Veil (docs/OWRT-VEIL-PROTOCOL.md).
+	# Обязательный словарь для Hub: not-installed / disabled / starting /
+	# connecting / online / offline / error. Читает state-файл демона
+	# /tmp/owrt-veil/status.json (секретов там нет); живой pid обязателен,
+	# иначе состояние считается offline (не stale Online).
+	[ -x /usr/sbin/owrt-veil ] || { printf 'not-installed'; return 0; }
+	local enabled
+	enabled="$(uci -q get owrtveil.main.enabled 2>/dev/null || true)"
+	if ! truthy "$enabled"; then
+		printf 'disabled'
+		return 0
+	fi
+	local pid
+	pid="$(cat /tmp/owrt-veil/pid 2>/dev/null)"
+	case "$pid" in
+		''|*[!0-9]*) printf 'offline'; return 0 ;;
+	esac
+	kill -0 "$pid" 2>/dev/null || { printf 'offline'; return 0; }
+	local state
+	state="$(grep -o '"state":[[:space:]]*"[^"]*"' /tmp/owrt-veil/status.json 2>/dev/null | head -n 1 | sed 's/^.*"\([^"]*\)"$/\1/')"
+	case "$state" in
+		starting|connecting|online|error) printf '%s' "$state" ;;
+		connected) printf 'online' ;;        # обратная совместимость со старым демоном
+		disconnected) printf 'connecting' ;; # обратная совместимость со старым демоном
+		disabled) printf 'disabled' ;;
+		*) printf 'offline' ;;
+	esac
 }
 
 active_ssh_session() {
@@ -916,6 +957,7 @@ heartbeat_json() {
   "flash": $(json_string "$(flash_text)"),
   "temperature": $(json_string "$(temperature_text)"),
   "xray": $(json_string "$xray_state"),
+  "veil": $(json_string "$(veil_state)"),
   "xray_control": $([ -r "$CONTROL_HELPER" ] && printf 1 || printf 0),
   "vps_host_control": $([ -r "$CONTROL_HELPER" ] && command -v vps_host_control_execute >/dev/null 2>&1 && printf 1 || printf 0),
   "xray_control_result": $(xray_control_result_json || printf null),
@@ -2223,7 +2265,14 @@ case "$cmd" in
 		xray_package_diagnostics
 		;;
 	stop-xray)
-		stop_xray
+		# Ручная остановка Xray должна быть персистентной: маркер
+		# control/stopped, удаление procd instance `xray` и проверка процесса.
+		# Иначе procd (respawn) или WAN-recovery молча перезапустят Xray в
+		# течение следующего heartbeat-цикла (см. TASK-OWRT-VEIL-FORCED-ROUTING-CARD-STATUS.md, раздел 5).
+		xray_control_execute stop
+		;;
+	start-xray|restore-xray)
+		xray_control_execute start
 		;;
 	xray-control-worker)
 		xray_control_worker "$@"

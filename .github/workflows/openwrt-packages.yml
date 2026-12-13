@@ -164,7 +164,18 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: packages-${{ matrix.series }}
-          path: artifacts/*
+          path: |
+            artifacts/luci-app-owrt-remote_*
+            artifacts/test-fixtures/
+            artifacts/SHA256SUMS
+            artifacts/report-*.json
+            artifacts/owrt-remote-packages.pem
+          if-no-files-found: warn
+      - name: Keep Veil package for this architecture
+        uses: actions/upload-artifact@v4
+        with:
+          name: veil-packages-${{ matrix.series }}-${{ matrix.id }}
+          path: artifacts/owrt-veil-c_*
           if-no-files-found: error
 
   install-test:
@@ -218,8 +229,16 @@ jobs:
           merge-multiple: true
           github-token: ${{ github.token }}
           run-id: ${{ needs.matrix.outputs.artifact_run || github.run_id }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: veil-packages-*
+          path: veil-assets
+          merge-multiple: true
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.matrix.outputs.artifact_run || github.run_id }}
       - name: Write combined SHA256 checksums
         run: |
+          if compgen -G 'veil-assets/*' > /dev/null; then cp -f veil-assets/* release-assets/; fi
           cd release-assets
           sha256sum *.ipk *.apk > SHA256SUMS
           if [[ -f owrt-remote-packages.pem ]]; then sha256sum owrt-remote-packages.pem >> SHA256SUMS; fi

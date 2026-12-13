@@ -217,6 +217,47 @@ owrt-remote status
 owrt-remote heartbeat
 ```
 
+### OWRT Veil — резервный транспорт (OpenWrt)
+
+OWRT Veil держит SSH и LuCI доступными через ваш VPS, когда основной Xray
+недоступен. Ставится нативный клиент (пакет `owrt-veil-c`, около 0,32 МиБ с libsodium
+вместо Python-стека ~18 МиБ). `install.sh` ставит или обновляет Veil
+автоматически, если платформа поддерживается (OpenWrt 23.05/24.10/25.12,
+opkg/apk) и хватает места в writable overlay и `/tmp`; при нехватке места или
+неподдерживаемой платформе Veil пропускается, а панель всё равно ставится.
+
+Команды ниже предназначены только для OpenWrt — запускайте их на роутере по SSH.
+
+Установка или обновление Veil (идемпотентно, ключи и регистрация сохраняются):
+
+```sh
+wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/files/usr/lib/owrt-remote/veil.sh?v=$(date +%s)" | sh -s install
+```
+
+Удаление Veil (основной пакет панели и общие зависимости libsodium/libgcc сохраняются):
+
+```sh
+sh /usr/lib/owrt-remote/veil.sh remove
+```
+
+Полное удаление вместе с ключами и регистрацией:
+
+```sh
+OWRT_VEIL_REMOVE_PURGE=1 sh /usr/lib/owrt-remote/veil.sh remove
+```
+
+Проверка состояния:
+
+```sh
+owrt-veil status
+owrt-veil device-pub
+```
+
+При удалении без `OWRT_VEIL_REMOVE_PURGE=1` ключи (`/etc/owrt-veil/device.key`,
+`device.pub`, `hub.pub`) и регистрация (`/etc/config/owrtveil`) сохраняются —
+повторная установка подхватит их без новой регистрации на гейтвее. При миграции
+со старого Python-клиента ключи и регистрация также переносятся автоматически.
+
 <div align="center">
 
 ### 📱 Android-приложение OWRT Hub

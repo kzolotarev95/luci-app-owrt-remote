@@ -429,6 +429,21 @@ install_xray_runtime() {
 	fi
 }
 
+install_veil_runtime() {
+	# OWRT Veil (native) is an optional reserve transport. It is installed only
+	# on a real root (never during ROOT= offline staging) and is strictly
+	# non-fatal: an unsupported platform, an unpublished artifact or insufficient
+	# space must never block the panel install.
+	local veil
+	[ "${ROOT%/}" = "" ] || return 0
+	veil="$(target_path usr/lib/owrt-remote/veil.sh)"
+	[ -s "$veil" ] || { warn "veil.sh отсутствует; Veil не установлен"; return 0; }
+	info "Подготовка резервного транспорта OWRT Veil (native)..."
+	run_step veil-install sh "$veil" install || \
+		warn 'Veil не установлен/не обновлён; панель остаётся работоспособной (причины выше).'
+	return 0
+}
+
 verify_heartbeat() {
 	# The response may contain a command or fresh Hub configuration; show only
 	# the existing redacted diagnostic fields, never the raw HTTP body.
@@ -476,6 +491,7 @@ install_file "usr/lib/owrt-remote/tachyon.sh" 0644
 install_file "usr/lib/owrt-remote/retire-logs.sh" 0644
 install_file "usr/lib/owrt-remote/panel-update.sh" 0644
 install_file "usr/lib/owrt-remote/panel-download.sh" 0644
+install_file "usr/lib/owrt-remote/veil.sh" 0644
 install_file "usr/share/owrt-remote/panel-version" 0644
 run_step retire-journal env OWRT_REMOTE_RETIRE_ROOT="$ROOT" sh "$(target_path usr/lib/owrt-remote/retire-logs.sh)"
 install_file "etc/init.d/owrt-remote" 0755
@@ -513,6 +529,7 @@ if [ -x "$(target_path etc/init.d/uhttpd)" ]; then
 fi
 
 install_xray_runtime
+install_veil_runtime
 
 if [ "${ROOT%/}" = "" ]; then
 	# Respect disabled clients and an intentional Remote stop. First-time
@@ -550,3 +567,8 @@ info "LuCI:   Службы -> OpenWrt Remote"
 info "Панель: http://$ip/cgi-bin/owrt-remote?key=$key"
 info "CLI:    owrt-remote doctor"
 info "Xray:   если пишет 'нет Xray', нажми в панели 'Поставить Xray в /tmp' или выполни: owrt-remote install-xray-tmp"
+if [ -x /usr/sbin/owrt-veil ]; then
+	info "Veil:   установлен (status: owrt-veil status; pubkey: owrt-veil device-pub)"
+else
+	info "Veil:   не установлен (резервный транспорт; см. README — команда установки для OpenWrt)"
+fi

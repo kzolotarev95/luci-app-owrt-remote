@@ -339,7 +339,9 @@ run_action() {
 			uci_set enabled 0
 			uci commit owrtremote >>"$output" 2>&1 || rc=$?
 			/etc/init.d/owrt-remote stop >>"$output" 2>&1 || rc=$?
-			"$AGENT" stop-xray >>"$output" 2>&1 || rc=$?
+			# Полная остановка сервиса уже останавливает Xray (stop_service ->
+			# stop_xray_processes). Не вызываем персистентный `stop-xray`: он ставит
+			# маркер control/stopped и тогда последующий «Старт» не вернул бы Xray.
 			/etc/init.d/owrt-remote disable >>"$output" 2>&1 || rc=$?
 			"$AGENT" heartbeat >>"$output" 2>&1 || true
 			set_result "Сервис остановлен" "$(cat "$output")" "warn"

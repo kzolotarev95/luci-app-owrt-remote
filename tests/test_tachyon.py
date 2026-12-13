@@ -399,7 +399,11 @@ class ProxyTests(unittest.TestCase):
             self.addCleanup(self.close, server, thread)
         with self.app.conn() as conn:
             hub.upsert_router(conn, {'id': 'main', 'entry_port': 18880})
-            hub.heartbeat(conn, {'id': 'main', 'tachyon': detected()})
+            # Пишем состояние Tachyon напрямую в status_json: heartbeat теперь
+            # требует agent_identity (heartbeat_requires_identity=1) и не
+            # принимает анонимные тестовые вызовы.
+            conn.execute("update routers set status_json=? where id='main'",
+                         (json.dumps({'tachyon': detected()}),))
             conn.execute("update routers set tachyon_entry_port=? where id='main'", (self.backend.server_port,))
             hub.upsert_router(conn, {'id': 'absent'})
 
@@ -446,6 +450,39 @@ class ProxyTests(unittest.TestCase):
         self.assertNotIn(b'body>*:not(.seasonalFx)', raw)
         self.assertIn(b'.tachyon-bg-layer{position:fixed;inset:0}', raw)
         self.assertIn(b'const prefix = "/tachyon/main"', raw, 'URL forwarding still applies')
+
+    def test_tachyon_via_veil_standalone_returns_502_no_silent_xray(self):
+        # Standalone-панель Tachyon живёт на отдельном порту роутера (1680),
+        # который туннель Veil не несёт (Veil: LuCI 80 + SSH 22). После
+        # ?via=veil Hub обязан НЕ переключаться незаметно на Xray — вместо
+        # этого честный 502 с локальным адресом роутера.
+        status, raw, _ = self.request('/tachyon/main/?via=veil')
+        self.assertEqual(status, 502, raw)
+        text = raw.decode('utf-8')
+        self.assertIn('Tachyon standalone', text)
+        self.assertIn(hub.VEIL_LOCAL_ADDRESS, text)
+
+    def test_tachyon_via_veil_luci_mode_redirects_with_via_veil(self):
+        # LuCI-режим Tachyon (luci-app-tachyon) доступен через Veil по обычному
+        # LuCI-потоку (порт 80): /tachyon/{id}/?via=veil редиректит на
+        # /access/{id}/cgi-bin/luci/admin/services/tachyon с сохранением via=veil.
+        with self.app.conn() as conn:
+            hub.upsert_router(conn, {'id': 'luci-main', 'entry_port': 18881})
+            value = detected(); value.update(mode='luci', port=0)
+            conn.execute("update routers set status_json=? where id='luci-main'",
+                         (json.dumps({'tachyon': value}),))
+        status, raw, headers = self.request('/tachyon/luci-main/?via=veil')
+        self.assertEqual(status, 302, raw)
+        location = next(v for k, v in headers if k.lower() == 'location')
+        self.assertEqual(location, '/access/luci-main/cgi-bin/luci/admin/services/tachyon?via=veil')
+
+    def test_tachyon_via_param_stripped_before_backend(self):
+        # ?via=xray — явный Xray-first; параметр НЕ пересылается устройству.
+        status, raw, _ = self.request('/tachyon/main/api/status?via=xray')
+        self.assertEqual(status, 200, raw)
+        result = json.loads(raw)
+        self.assertEqual(result['path'], '/api/status')
+        self.assertNotIn('via', result['path'])
 
 
 if __name__ == '__main__':

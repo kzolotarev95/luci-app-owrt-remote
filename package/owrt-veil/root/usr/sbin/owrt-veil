@@ -1,0 +1,821 @@
+#!/usr/bin/env python3
+"""OWRT Veil — device-side daemon (client).
+
+Reserve management transport for OpenWrt: keeps SSH and LuCI reachable through
+the Veil gateway when the primary Xray transport is unavailable.
+
+The daemon is always the connection initiator (like the existing Xray reverse
+tunnel): it dials the gateway, authenticates with a per-session ephemeral X25519
+handshake signed by the long-term Ed25519 device key, and then multiplexes
+SSH / LuCI streams plus an authenticated control channel for commands such as
+``restart-xray``.
+
+Only vetted primitives are used (X25519, Ed25519, ChaCha20-Poly1305 AEAD,
+HKDF-SHA256, SHA-256) via the bundled ``veil`` module backed by
+``python3-pynacl`` (libsodium). There is no custom cryptography.
+
+Subcommands:
+  gen-keys   generate /etc/owrt-veil/device.key (Ed25519, mode 0600) if missing
+  device-pub print the device public key for registration on the gateway
+  status     print a JSON status summary (no secrets)
+  run        foreground daemon loop (managed by procd)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import selectors
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+# Never write .pyc into the (typically read-only) package directory.
+sys.dont_write_bytecode = True
+
+# Bundled protocol module ships next to this script.
+_VEIL_LIB = os.environ.get("OWRT_VEIL_LIB", "/usr/lib/owrt-veil")
+if _VEIL_LIB not in sys.path:
+    sys.path.insert(0, _VEIL_LIB)
+
+from veil import (  # noqa: E402
+    CLOSE,
+    COMMAND,
+    COMMAND_RESULT,
+    CONTROL_STREAM,
+    DATA,
+    HELLO_ACK,
+    OPEN,
+    OPEN_ACK,
+    PING,
+    PONG,
+    DeviceHandshake,
+    Session,
+    decode_command,
+    decode_frame,
+    encode_command_result,
+)
+from veil.crypto import (  # noqa: E402
+    ED25519_PUB_LEN,
+    ed25519_keypair,
+    ed25519_public,
+)
+
+# ---------------------------------------------------------------------------
+# Paths and defaults
+# ---------------------------------------------------------------------------
+
+KEY_DIR = os.environ.get("OWRT_VEIL_DIR", "/etc/owrt-veil")
+DEVICE_KEY = os.path.join(KEY_DIR, "device.key")
+DEVICE_PUB = os.path.join(KEY_DIR, "device.pub")
+HUB_PUB = os.path.join(KEY_DIR, "hub.pub")
+STATE_DIR = os.environ.get("OWRT_VEIL_STATE_DIR", "/tmp/owrt-veil")
+STATE_FILE = os.path.join(STATE_DIR, "status.json")
+PID_FILE = os.path.join(STATE_DIR, "pid")
+
+CONFIG_NAME = "owrtveil"
+CONFIG_SECTION = "main"
+
+DEFAULTS = {
+    "enabled": "0",
+    "device_id": "",
+    "hub_host": "",
+    "hub_port": "8446",
+    "ping_interval": "30",
+    "ping_timeout": "10",
+    "connect_timeout": "15",
+    "reconnect_min": "2",
+    "reconnect_max": "60",
+    "ssh_host": "127.0.0.1",
+    "ssh_port": "22",
+    "luci_host": "127.0.0.1",
+    "luci_port": "80",
+    "tachyon_port": "1680",
+    "restart_xray_cmd": "/usr/sbin/owrt-remote xray-control-execute restart",
+    "max_frame_payload": "16384",
+}
+
+# Прикладное соглашение stream_id (см. docs/OWRT-VEIL-PROTOCOL.md §11):
+#   0                 — управление (PING/PONG, OPEN/CLOSE, COMMAND/COMMAND_RESULT);
+#   1..0x7FFF         — LuCI HTTP-прокси (поток на запрос);
+#   0x8000..0xFFFE    — SSH (долгоживущий поток);
+#   0xFFFF            — Tachyon HTTP-прокси (поток на запрос, loopback 1680).
+LUCI_STREAM_MIN = 1
+LUCI_STREAM_MAX = 0x7FFF
+SSH_STREAM_MIN = 0x8000
+SSH_STREAM_MAX = 0xFFFE
+# 0xFFFF — единственный stream_id вне диапазонов LuCI и SSH; закреплён за
+# standalone-панелью Tachyon (только loopback роутера, наружу не публикуется).
+TACHYON_STREAM = 0xFFFF
+
+# Commands accepted over the authenticated control channel.
+ALLOWED_COMMANDS = {
+    "restart-xray",
+    "status",
+    "ping",
+}
+
+_SECRET_PATTERNS = ("hub_token", "vless_uuid", "password", "passwd", "device.key")
+
+
+def _now() -> float:
+    return time.monotonic()
+
+
+def truthy(value: str) -> bool:
+    return str(value).strip().lower() in ("1", "yes", "true", "on", "enabled")
+
+
+def _int(value: str, default: int) -> int:
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+def uci_get(key: str) -> str:
+    try:
+        proc = subprocess.run(
+            ["uci", "-q", "get", f"{CONFIG_NAME}.{CONFIG_SECTION}.{key}"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if proc.returncode == 0:
+            return proc.stdout.strip()
+    except Exception:
+        pass
+    return ""
+
+
+def load_config() -> dict:
+    """Load configuration from UCI, or from a JSON file in local emulation."""
+    cfg = dict(DEFAULTS)
+    env_json = os.environ.get("OWRT_VEIL_CONFIG")
+    if env_json:
+        with open(env_json, "r", encoding="utf-8") as stream:
+            data = json.load(stream)
+        for key in DEFAULTS:
+            if key in data and data[key] is not None:
+                cfg[key] = str(data[key])
+        return cfg
+    for key in DEFAULTS:
+        value = uci_get(key)
+        if value:
+            cfg[key] = value
+    return cfg
+
+
+def derive_device_id(cfg: dict) -> str:
+    if cfg.get("device_id"):
+        return cfg["device_id"]
+    for source in (
+        "/etc/machine-info",
+        "/proc/sys/kernel/hostname",
+    ):
+        try:
+            with open(source, "r", encoding="utf-8") as stream:
+                value = stream.read().strip()
+            if value:
+                return value
+        except OSError:
+            continue
+    try:
+        return socket.gethostname() or "owrt-device"
+    except Exception:
+        return "owrt-device"
+
+
+# ---------------------------------------------------------------------------
+# Keys
+# ---------------------------------------------------------------------------
+
+def load_device_key() -> bytes:
+    if not os.path.isfile(DEVICE_KEY):
+        raise RuntimeError("device.key missing; run gen-keys first")
+    with open(DEVICE_KEY, "rb") as stream:
+        key = stream.read()
+    if len(key) != 32:
+        raise RuntimeError("device.key has invalid length")
+    return key
+
+
+def load_hub_pub() -> bytes:
+    if not os.path.isfile(HUB_PUB):
+        raise RuntimeError("hub.pub missing; install the trusted gateway key")
+    with open(HUB_PUB, "rb") as stream:
+        key = stream.read()
+    if len(key) != ED25519_PUB_LEN:
+        raise RuntimeError("hub.pub has invalid length")
+    return key
+
+
+def gen_keys() -> bytes:
+    """Generate the long-term Ed25519 device key (0600) if absent."""
+    os.umask(0o077)
+    os.makedirs(KEY_DIR, exist_ok=True)
+    if os.path.isfile(DEVICE_KEY) and os.path.getsize(DEVICE_KEY) == 32:
+        priv = load_device_key()
+    else:
+        priv, pub = ed25519_keypair()
+        tmp = DEVICE_KEY + ".tmp"
+        with open(tmp, "wb") as stream:
+            stream.write(priv)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, DEVICE_KEY)
+        with open(DEVICE_PUB + ".tmp", "wb") as stream:
+            stream.write(pub)
+        os.chmod(DEVICE_PUB + ".tmp", 0o644)
+        os.replace(DEVICE_PUB + ".tmp", DEVICE_PUB)
+    os.chmod(DEVICE_KEY, 0o600)
+    if not os.path.isfile(DEVICE_PUB):
+        with open(DEVICE_PUB + ".tmp", "wb") as stream:
+            stream.write(ed25519_public(priv))
+        os.chmod(DEVICE_PUB + ".tmp", 0o644)
+        os.replace(DEVICE_PUB + ".tmp", DEVICE_PUB)
+    os.chmod(DEVICE_PUB, 0o644)
+    if not os.path.exists(HUB_PUB):
+        with open(HUB_PUB, "wb"):
+            pass
+        os.chmod(HUB_PUB, 0o644)
+    return priv
+
+
+def device_pub_bytes() -> bytes:
+    return ed25519_public(load_device_key())
+
+
+# ---------------------------------------------------------------------------
+# State file
+# ---------------------------------------------------------------------------
+
+def write_state(state: dict) -> None:
+    state.setdefault("ts", int(time.time()))
+    state.setdefault("state", "unknown")
+    os.makedirs(STATE_DIR, exist_ok=True)
+    tmp = STATE_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as stream:
+        json.dump(state, stream)
+    os.replace(tmp, STATE_FILE)
+
+
+def redact(text: str) -> str:
+    for pattern in _SECRET_PATTERNS:
+        text = text.replace(pattern, "[secret]")
+    return text
+
+
+# ---------------------------------------------------------------------------
+# Framing
+# ---------------------------------------------------------------------------
+
+class FrameBuffer:
+    def __init__(self) -> None:
+        self.data = bytearray()
+
+    def feed(self, chunk: bytes) -> None:
+        self.data += chunk
+
+    def next_frame(self) -> bytes | None:
+        data = self.data
+        if len(data) < 28:
+            return None
+        length = struct.unpack_from("<H", data, 14)[0]
+        total = 28 + length
+        if len(data) < total:
+            return None
+        frame = bytes(data[:total])
+        del data[:total]
+        return frame
+
+
+class Stream:
+    def __init__(self, stream_id: int, sock: socket.socket, target: str) -> None:
+        self.stream_id = stream_id
+        self.sock = sock
+        self.target = target
+        self.out = bytearray()
+        self.closing = False
+
+
+# ---------------------------------------------------------------------------
+# Daemon
+# ---------------------------------------------------------------------------
+
+class ReconnectNeeded(Exception):
+    pass
+
+
+def stream_target(cfg: dict, stream_id: int) -> str | None:
+    # Tachyon публикуется ТОЛЬКО на loopback роутера — host фиксирован 127.0.0.1,
+    # чтобы панель нельзя было отдать наружу через конфигурацию.
+    if stream_id == TACHYON_STREAM:
+        return f"127.0.0.1:{cfg['tachyon_port']}"
+    if SSH_STREAM_MIN <= stream_id <= SSH_STREAM_MAX:
+        return f"{cfg['ssh_host']}:{cfg['ssh_port']}"
+    if LUCI_STREAM_MIN <= stream_id <= LUCI_STREAM_MAX:
+        return f"{cfg['luci_host']}:{cfg['luci_port']}"
+    return None
+
+
+def parse_target(target: str) -> tuple[str, int]:
+    host, _, port = target.rpartition(":")
+    return host, int(port)
+
+
+def run_command(command: str, params: bytes, cfg: dict, session_id: bytes) -> tuple[int, str]:
+    if command == "ping":
+        return 0, "pong"
+    if command == "status":
+        return 0, json.dumps({
+            "command": "status",
+            "connected": True,
+            "session_id": session_id.hex(),
+        })
+    if command == "restart-xray":
+        cmdline = cfg["restart_xray_cmd"]
+        try:
+            proc = subprocess.run(
+                cmdline,
+                shell=True,
+                capture_output=True,
+                text=True,
+                timeout=45,
+            )
+            output = redact((proc.stdout + proc.stderr).strip()[-1200:])
+            if proc.returncode == 0:
+                return 0, output or "Xray restarted"
+            return 1, output or f"restart-xray failed rc={proc.returncode}"
+        except subprocess.TimeoutExpired:
+            return 1, "restart-xray timed out after 45s"
+        except Exception as exc:  # noqa: BLE001
+            return 1, f"restart-xray error: {exc}"
+    return 1, f"unknown command: {command}"
+
+
+class VeilDaemon:
+    def __init__(self, cfg: dict) -> None:
+        self.cfg = cfg
+        self.device_priv = load_device_key()
+        self.hub_pub = load_hub_pub()
+        self.device_id = derive_device_id(cfg)
+        self.selector = selectors.DefaultSelector()
+        self.gateway: socket.socket | None = None
+        self.gw_in = FrameBuffer()
+        self.gw_out = bytearray()
+        self.session: Session | None = None
+        self.session_id = b""
+        self.streams: dict[int, Stream] = {}
+        self.executed: dict[bytes, tuple[int, str]] = {}
+        self.handshake: DeviceHandshake | None = None
+        self.established = False
+        self.last_activity = _now()
+        self.ping_sent_at: float | None = None
+        self.ping_seq = 0
+        self.started = time.time()
+
+    # --- connection setup ---
+
+    def connect(self) -> None:
+        host = self.cfg["hub_host"]
+        port = _int(self.cfg["hub_port"], 8446)
+        timeout = _int(self.cfg["connect_timeout"], 15)
+        # python3-light on OpenWrt omits the 'idna' stdlib codec that CPython's
+        # socket.getaddrinfo otherwise uses to encode str hosts (raises
+        # "unknown encoding: idna" even for an IP literal). Passing the host as
+        # ASCII bytes skips that codec; hub_host is an IP literal or an ASCII
+        # hostname, so this is safe and needs no extra dependency.
+        sock = socket.create_connection((host.encode("ascii"), port), timeout=timeout)
+        sock.setblocking(False)
+        self.gateway = sock
+        self.selector.register(sock, selectors.EVENT_READ)
+        self.handshake = DeviceHandshake(self.device_priv, self.device_id)
+        self.gw_out += self.handshake.hello_frame
+        self._arm_write()
+
+    def close(self) -> None:
+        if self.gateway is not None:
+            try:
+                self.selector.unregister(self.gateway)
+            except Exception:
+                pass
+            try:
+                self.gateway.close()
+            except Exception:
+                pass
+            self.gateway = None
+        for stream in list(self.streams.values()):
+            self._close_stream(stream, send_close=False)
+        self.streams.clear()
+        self.gw_in = FrameBuffer()
+        self.gw_out = bytearray()
+        self.session = None
+        self.established = False
+        self.handshake = None
+
+    # --- send helpers ---
+
+    def _queue(self, frame: bytes) -> None:
+        self.gw_out += frame
+        self.last_activity = _now()
+        self._arm_write()
+
+    def _arm_write(self) -> None:
+        if self.gateway is not None and self.gw_out:
+            try:
+                self.selector.modify(self.gateway, selectors.EVENT_READ | selectors.EVENT_WRITE)
+            except KeyError:
+                self.selector.register(self.gateway, selectors.EVENT_READ | selectors.EVENT_WRITE)
+
+    def _disarm_write(self) -> None:
+        if self.gateway is not None and not self.gw_out:
+            try:
+                self.selector.modify(self.gateway, selectors.EVENT_READ)
+            except KeyError:
+                pass
+
+    def send_control(self, ftype: int, payload: bytes) -> None:
+        assert self.session is not None
+        self._queue(self.session.seal(ftype, CONTROL_STREAM, payload))
+
+    def send_ping(self) -> None:
+        self.ping_seq += 1
+        self.send_control(PING, struct.pack(">I", self.ping_seq))
+        self.ping_sent_at = _now()
+
+    def send_pong(self, ping_id: int) -> None:
+        self.send_control(PONG, struct.pack(">I", ping_id))
+
+    def send_command_result(self, command_id: bytes, status: int, result: str) -> None:
+        self.send_control(COMMAND_RESULT, encode_command_result(command_id, status, result.encode("utf-8", "replace")))
+
+    def send_data(self, stream_id: int, payload: bytes) -> None:
+        assert self.session is not None
+        self._queue(self.session.seal(DATA, stream_id, payload))
+
+    def send_close(self, stream_id: int) -> None:
+        assert self.session is not None
+        self._queue(self.session.seal(CLOSE, stream_id, b""))
+
+    def send_open_ack(self, stream_id: int) -> None:
+        assert self.session is not None
+        self._queue(self.session.seal(OPEN_ACK, stream_id, b""))
+
+    # --- stream management ---
+
+    def _open_stream(self, stream_id: int) -> None:
+        if stream_id in self.streams:
+            self.send_open_ack(stream_id)
+            return
+        target = stream_target(self.cfg, stream_id)
+        if target is None:
+            return
+        host, port = parse_target(target)
+        try:
+            # ASCII bytes host skips the 'idna' codec absent from python3-light
+            # (same reason as connect()); local targets are IP literals here.
+            sock = socket.create_connection((host.encode("ascii"), port), timeout=5)
+            sock.setblocking(False)
+        except OSError:
+            self.send_close(stream_id)
+            return
+        stream = Stream(stream_id, sock, target)
+        self.streams[stream_id] = stream
+        self.selector.register(sock, selectors.EVENT_READ, stream_id)
+        self.send_open_ack(stream_id)
+
+    def _close_stream(self, stream: Stream, send_close: bool = True) -> None:
+        try:
+            self.selector.unregister(stream.sock)
+        except Exception:
+            pass
+        try:
+            stream.sock.close()
+        except Exception:
+            pass
+        self.streams.pop(stream.stream_id, None)
+        if send_close and self.session is not None:
+            self.send_close(stream.stream_id)
+
+    # --- inbound dispatch ---
+
+    def _dispatch(self, frame) -> None:
+        self.last_activity = _now()
+        if self.session is None:
+            return
+        ftype = frame.type
+        if ftype == DATA:
+            stream = self.streams.get(frame.stream_id)
+            if stream is not None:
+                stream.out += frame.payload
+                self._arm_stream_write(stream)
+        elif ftype == PING:
+            ping_id = int.from_bytes(frame.payload[:4], "big") if len(frame.payload) >= 4 else 0
+            self.send_pong(ping_id)
+        elif ftype == PONG:
+            self.ping_sent_at = None
+        elif ftype == OPEN:
+            self._open_stream(frame.stream_id)
+        elif ftype == CLOSE:
+            stream = self.streams.get(frame.stream_id)
+            if stream is not None:
+                self._close_stream(stream, send_close=False)
+        elif ftype == COMMAND:
+            command = decode_command(frame.payload)
+            self._handle_command(command.command_id, command.command, command.params)
+        elif ftype == COMMAND_RESULT:
+            pass  # device does not receive command results in normal flow
+
+    def _handle_command(self, command_id: bytes, command: str, params: bytes) -> None:
+        if command not in ALLOWED_COMMANDS:
+            self.send_command_result(command_id, 1, f"command not allowed: {command}")
+            return
+        if command_id in self.executed:
+            status, result = self.executed[command_id]
+            self.send_command_result(command_id, status, result)
+            return
+        status, result = run_command(command, params, self.cfg, self.session_id)
+        self.executed[command_id] = (status, result)
+        self.send_command_result(command_id, status, result)
+
+    def _arm_stream_write(self, stream: Stream) -> None:
+        if stream.out:
+            try:
+                self.selector.modify(stream.sock, selectors.EVENT_READ | selectors.EVENT_WRITE, stream.stream_id)
+            except KeyError:
+                self.selector.register(stream.sock, selectors.EVENT_READ | selectors.EVENT_WRITE, stream.stream_id)
+
+    def _disarm_stream_write(self, stream: Stream) -> None:
+        if not stream.out:
+            try:
+                self.selector.modify(stream.sock, selectors.EVENT_READ, stream.stream_id)
+            except KeyError:
+                pass
+
+    def _read_stream(self, stream: Stream) -> None:
+        max_payload = _int(self.cfg["max_frame_payload"], 16384)
+        try:
+            chunk = stream.sock.recv(max_payload)
+        except OSError:
+            chunk = b""
+        if chunk:
+            self.send_data(stream.stream_id, chunk)
+        else:
+            self._close_stream(stream, send_close=True)
+
+    def _write_stream(self, stream: Stream) -> None:
+        if not stream.out:
+            self._disarm_stream_write(stream)
+            return
+        try:
+            sent = stream.sock.send(bytes(stream.out))
+        except OSError as exc:
+            self._close_stream(stream, send_close=True)
+            return
+        del stream.out[:sent]
+        if not stream.out:
+            self._disarm_stream_write(stream)
+
+    # --- gateway I/O ---
+
+    def _read_gateway(self) -> None:
+        assert self.gateway is not None
+        try:
+            chunk = self.gateway.recv(65536)
+        except OSError:
+            chunk = b""
+        if not chunk:
+            raise ReconnectNeeded("gateway closed connection")
+        self.gw_in.feed(chunk)
+        while True:
+            frame_bytes = self.gw_in.next_frame()
+            if frame_bytes is None:
+                break
+            self._on_frame(frame_bytes)
+
+    def _on_frame(self, frame_bytes: bytes) -> None:
+        if self.session is None:
+            # Handshake phase: expect the signed, unencrypted HELLO_ACK.
+            try:
+                frame = decode_frame(frame_bytes)
+            except ValueError:
+                raise ReconnectNeeded("bad handshake frame")
+            if frame.type != HELLO_ACK:
+                raise ReconnectNeeded("expected HELLO_ACK")
+            assert self.handshake is not None
+            try:
+                self.session_id, keys = self.handshake.finish(frame_bytes, self.hub_pub)
+            except ValueError:
+                raise ReconnectNeeded("handshake failed")
+            self.session = Session(keys, role="device")
+            self.established = True
+            self.handshake = None
+            self.last_activity = _now()
+            write_state({
+                "state": "online",
+                "device_id": self.device_id,
+                "session_id": self.session_id.hex(),
+                "hub": f"{self.cfg['hub_host']}:{self.cfg['hub_port']}",
+                "uptime": int(time.time() - self.started),
+            })
+            return
+        try:
+            frame = self.session.open(frame_bytes)
+        except Exception:
+            raise ReconnectNeeded("decrypt failed")
+        self._dispatch(frame)
+
+    def _write_gateway(self) -> None:
+        assert self.gateway is not None
+        if not self.gw_out:
+            self._disarm_write()
+            return
+        try:
+            sent = self.gateway.send(bytes(self.gw_out))
+        except OSError:
+            raise ReconnectNeeded("gateway send failed")
+        del self.gw_out[:sent]
+        if not self.gw_out:
+            self._disarm_write()
+
+    # --- heartbeat ---
+
+    def _heartbeat(self) -> None:
+        if not self.established:
+            return
+        now = _now()
+        ping_interval = _int(self.cfg["ping_interval"], 30)
+        ping_timeout = _int(self.cfg["ping_timeout"], 10)
+        if self.ping_sent_at is not None and now - self.ping_sent_at >= ping_timeout:
+            raise ReconnectNeeded("ping timeout")
+        if self.ping_sent_at is None and now - self.last_activity >= ping_interval:
+            self.send_ping()
+
+    # --- main loop ---
+
+    def run(self) -> None:
+        write_state({"state": "connecting", "device_id": self.device_id})
+        while True:
+            self._heartbeat()
+            events = self.selector.select(timeout=0.5)
+            for key, mask in events:
+                sock = key.fileobj
+                if sock is self.gateway:
+                    if mask & selectors.EVENT_READ:
+                        self._read_gateway()
+                    if mask & selectors.EVENT_WRITE:
+                        self._write_gateway()
+                else:
+                    stream = self.streams.get(key.data) if isinstance(key.data, int) else None
+                    if stream is None:
+                        continue
+                    if mask & selectors.EVENT_READ:
+                        self._read_stream(stream)
+                    if mask & selectors.EVENT_WRITE:
+                        self._write_stream(stream)
+
+
+# ---------------------------------------------------------------------------
+# Top-level run loop with reconnect backoff
+# ---------------------------------------------------------------------------
+
+def run_forever() -> int:
+    os.umask(0o077)
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(PID_FILE, "w", encoding="utf-8") as stream:
+        stream.write(str(os.getpid()))
+
+    def _shutdown(*_args):
+        # Clean stop: report offline so the Hub never shows a stale Online.
+        try:
+            write_state({"state": "offline"})
+        except Exception:
+            pass
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, _shutdown)
+    signal.signal(signal.SIGINT, _shutdown)
+
+    gen_keys()
+    cfg = load_config()
+    if not truthy(cfg["enabled"]):
+        write_state({"state": "disabled", "device_id": derive_device_id(cfg)})
+        return 0
+
+    backoff = _int(cfg["reconnect_min"], 2)
+    backoff_max = _int(cfg["reconnect_max"], 60)
+    write_state({"state": "starting", "device_id": derive_device_id(cfg)})
+    while True:
+        cfg = load_config()
+        if not truthy(cfg["enabled"]):
+            write_state({"state": "disabled"})
+            time.sleep(5)
+            continue
+        write_state({"state": "connecting", "device_id": derive_device_id(cfg)})
+        daemon = None
+        try:
+            daemon = VeilDaemon(cfg)
+            daemon.connect()
+            daemon.run()
+        except RuntimeError as exc:
+            # Необратимая ошибка ключей/конфигурации (device.key/hub.pub и т.п.).
+            write_state({
+                "state": "error",
+                "device_id": derive_device_id(cfg),
+                "error": redact(str(exc)),
+            })
+        except (ReconnectNeeded, OSError, ValueError) as exc:
+            # Сетевая/транзиентная ошибка — демон переподключится.
+            write_state({
+                "state": "connecting",
+                "device_id": derive_device_id(cfg),
+                "error": redact(str(exc)),
+                "backoff": backoff,
+            })
+        finally:
+            if daemon is not None:
+                daemon.close()
+        time.sleep(backoff)
+        backoff = min(backoff * 2, backoff_max)
+
+
+# ---------------------------------------------------------------------------
+# Subcommands
+# ---------------------------------------------------------------------------
+
+def cmd_status() -> int:
+    state = {}
+    try:
+        with open(STATE_FILE, "r", encoding="utf-8") as stream:
+            state = json.load(stream)
+    except Exception:
+        state = {"state": "unknown"}
+    running = False
+    try:
+        with open(PID_FILE, "r", encoding="utf-8") as stream:
+            pid = int(stream.read().strip())
+        os.kill(pid, 0)
+        running = True
+    except Exception:
+        running = False
+    cfg = load_config()
+    out = {
+        "running": running,
+        "enabled": truthy(cfg["enabled"]),
+        "device_id": derive_device_id(cfg),
+        "hub": f"{cfg['hub_host']}:{cfg['hub_port']}",
+        "keys": {
+            "device_key": os.path.isfile(DEVICE_KEY),
+            "hub_pub": os.path.isfile(HUB_PUB) and os.path.getsize(HUB_PUB) == ED25519_PUB_LEN,
+        },
+        "state": state,
+    }
+    print(json.dumps(out))
+    return 0
+
+
+def cmd_gen_keys() -> int:
+    gen_keys()
+    print("device.key ready at " + DEVICE_KEY)
+    return 0
+
+
+def cmd_device_pub() -> int:
+    pub = device_pub_bytes()
+    print(pub.hex())
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="OWRT Veil device daemon")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("gen-keys")
+    sub.add_parser("device-pub")
+    sub.add_parser("status")
+    sub.add_parser("run")
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    if args.command == "gen-keys":
+        return cmd_gen_keys()
+    if args.command == "device-pub":
+        return cmd_device_pub()
+    if args.command == "status":
+        return cmd_status()
+    if args.command == "run":
+        return run_forever()
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
