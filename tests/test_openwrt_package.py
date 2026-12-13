@@ -112,6 +112,17 @@ class PackageTests(unittest.TestCase):
         self.assertEqual((directory / "Makefile").read_bytes(), (p.RECIPE / "Makefile").read_bytes())
         self.assertFalse((directory / "root/etc/owrt-remote/web.key").exists())
 
+    def test_veil_sdk_staging_normalizes_windows_init_script(self):
+        recipe = self.root / "recipe"
+        relative = Path("files/etc/init.d/owrt-veil")
+        init = recipe / relative
+        init.parent.mkdir(parents=True)
+        init.write_bytes(b"#!/bin/sh /etc/rc.common\r\nSTART=95\r\n")
+        with mock.patch.object(p, "VEIL_RECIPE", recipe):
+            staged = p.prepare_veil(self.root / "sdk")
+        self.assertEqual((staged / relative).read_bytes(), b"#!/bin/sh /etc/rc.common\nSTART=95\n")
+        self.assertIn(b"\r\n", init.read_bytes())
+
     def test_staging_never_deletes_nonempty_directory(self):
         keep = self.root / "keep"
         keep.write_text("do not delete")
