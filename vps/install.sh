@@ -32,6 +32,7 @@
 #     install     полная установка Hub (по умолчанию)
 #     configure   перезаписать /etc/owrt-remote/hub.env (мастер или env)
 #     preflight   только проверка портов выбранного режима
+#     veil        установить/обновить Veil Gateway на существующем VPS (r8→r9)
 #
 #   vps/install-vps.sh остаётся совместимым именем для старых команд и
 #   вызывает этот файл; второй установки в репозитории нет.
@@ -991,6 +992,50 @@ open_firewall() {
 	info "UFW: ${UFW_STATE:-статус неизвестен}"
 }
 
+# ---- 8b. Veil Gateway ---------------------------------------------------------
+apply_veil_ufw() {
+	# 8446/tcp — публичный порт Veil Gateway. Правило добавляется аддитивно:
+	# текущий режим ufw (вкл/выкл) и существующие правила не меняются, ufw не
+	# включается принудительно.
+	if [ "$OWRT_REMOTE_UFW" = "off" ]; then
+		return 0
+	fi
+	if ! command -v ufw >/dev/null 2>&1; then
+		warn "ufw не установлен: правило 8446/tcp для Veil Gateway не добавлено. Открой TCP 8446 вручную."
+		return 0
+	fi
+	if ! $SUDO ufw status 2>/dev/null | grep -qi '^Status: active'; then
+		warn "ufw выключен: правило 8446/tcp не добавлено (firewall не включаю). Включите вручную: sudo ufw allow 8446/tcp && sudo ufw enable"
+		return 0
+	fi
+	if $SUDO ufw allow 8446/tcp >/dev/null 2>&1; then
+		info "UFW: правило 8446/tcp для Veil Gateway добавлено."
+	else
+		warn "не удалось добавить правило ufw allow 8446/tcp. Добавьте вручную."
+	fi
+}
+
+install_veil_gateway() {
+	# Загружает и выполняет vps/install-veil-gateway.sh (идемпотентно), затем
+	# открывает 8446/tcp. Ошибка установки/запуска остаётся видимой в выводе и в
+	# итоговом состоянии VEIL_STATE; установка Hub при этом не откатывается.
+	veil_installer="$(mktemp)" || die "не удалось создать временный файл"
+	if ! curl -fsSL --max-time 60 "$RAW_BASE/vps/install-veil-gateway.sh" -o "$veil_installer"; then
+		rm -f "$veil_installer"
+		VEIL_STATE="не установлен: не удалось загрузить install-veil-gateway.sh"
+		warn "$VEIL_STATE"
+		return 0
+	fi
+	if $SUDO env RAW_BASE="$RAW_BASE" sh "$veil_installer"; then
+		VEIL_STATE="активен (TCP 8446)"
+		apply_veil_ufw
+	else
+		VEIL_STATE="не запущен (см. ошибку выше)"
+		warn "Hub установлен, но Veil Gateway не запущен — причина в выводе выше. Повторно: curl -fsSL ${RAW_BASE}/vps/install-veil-gateway.sh -o /tmp/install-veil-gateway.sh && sudo sh /tmp/install-veil-gateway.sh"
+	fi
+	rm -f "$veil_installer"
+}
+
 # ---- 9. Старт и проверка ----------------------------------------------------
 start_hub() {
 	$SUDO "$HUB_DIR/owrt-remote-run.sh" init >/tmp/owrt-remote-init.log 2>&1 || {
@@ -1123,10 +1168,17 @@ print_result() {
 	esac
 	info "Xray reverse: ${XRAY_STATE:-не проверялся}"
 	info "UFW: ${UFW_STATE:-не проверялся}"
+	info "Veil Gateway: ${VEIL_STATE:-не проверялся}"
 	info "Проверка:"
 	info "  sudo systemctl status owrt-remote --no-pager -l"
 	info "  sudo ss -lntp | grep -E ':(${OWRT_REMOTE_PORT}|${OWRT_REMOTE_VLESS_PUBLIC_PORT}|${OWRT_REMOTE_HTTP_PORT}|${OWRT_REMOTE_HTTPS_PORT})'"
 	info "  curl -sS http://127.0.0.1:${OWRT_REMOTE_PORT}/health"
+	if [ "${VEIL_STATE:-}" = "активен (TCP 8446)" ]; then
+		info "  sudo systemctl status owrt-veil-gateway --no-pager -l"
+		info "  sudo ss -lntp | grep ':8446'"
+		info "  curl -sS http://127.0.0.1:8098/health"
+		info "  sudo ufw status | grep 8446"
+	fi
 	if [ "$OWRT_REMOTE_TLS_MODE" = "external" ]; then
 		info "  cat /etc/owrt-remote/reverse-proxy-snippet.conf"
 	fi
@@ -1244,24 +1296,41 @@ do_install() {
 	install_owrt_account
 	install_log_limits
 	if [ "${OWRT_REMOTE_INSTALL_VEIL:-1}" = "1" ]; then
-		veil_installer="$(mktemp)" || die "не удалось создать временный файл"
-		if curl -fsSL --max-time 60 "$RAW_BASE/vps/install-veil-gateway.sh" -o "$veil_installer" &&
-			$SUDO sh "$veil_installer"; then
-			if [ "$OWRT_REMOTE_UFW" != "off" ] && command -v ufw >/dev/null 2>&1 &&
-				$SUDO ufw status 2>/dev/null | grep -qi '^Status: active'; then
-				$SUDO ufw allow 8446/tcp || warn "откройте TCP 8446 для Veil Gateway"
-			fi
-		else
-			warn "Hub установлен. Veil Gateway не запущен. Для повторной установки используйте vps/install-veil-gateway.sh."
-		fi
-		rm -f "$veil_installer"
+		install_veil_gateway
+	else
+		VEIL_STATE="пропущен (OWRT_REMOTE_INSTALL_VEIL=0)"
 	fi
 	print_result
+}
+
+do_veil() {
+	# Обновление с r8 / повторная установка Gateway на существующем VPS.
+	# Не требует новой установки Hub (в отличие от `install`) и не трогает
+	# остальную систему. Идемпотентно сохраняет ключи и конфигурацию Gateway.
+	load_env_file
+	if [ "${OWRT_REMOTE_INSTALL_VEIL:-1}" != "1" ]; then
+		info "OWRT_REMOTE_INSTALL_VEIL=0: установка Veil Gateway пропущена."
+		exit 0
+	fi
+	install_veil_gateway
+	info ""
+	info "Veil Gateway: ${VEIL_STATE:-не проверялся}"
+	info "Проверка:"
+	info "  sudo systemctl status owrt-veil-gateway --no-pager -l"
+	info "  sudo ss -lntp | grep ':8446'"
+	info "  curl -sS http://127.0.0.1:8098/health"
+	if [ "${VEIL_STATE:-}" != "активен (TCP 8446)" ]; then
+		# Команда `veil` — выделенный путь обновления Gateway: при сбое она
+		# обязана завершаться с ошибкой, чтобы результат был виден вызывающему
+		# (в отличие от `install`, где сбой Gateway не откатывает установку Hub).
+		die "Veil Gateway не установлен/не запущен: ${VEIL_STATE:-причина не определена}"
+	fi
 }
 
 case "${1:-install}" in
 	install)   do_install ;;
 	configure) do_configure ;;
 	preflight) do_preflight ;;
-	*) echo "Usage: $0 install|configure|preflight" >&2; exit 2 ;;
+	veil)      do_veil ;;
+	*) echo "Usage: $0 install|configure|preflight|veil" >&2; exit 2 ;;
 esac

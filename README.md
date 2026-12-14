@@ -1059,13 +1059,40 @@ wget -O /tmp/repair-router-update.sh https://raw.githubusercontent.com/kzolotare
 
 ### Veil Gateway на VPS
 
-Новая установка Hub из `main` автоматически ставит Veil Gateway. Чтобы пропустить
-этот шаг, установите `OWRT_REMOTE_INSTALL_VEIL=0`.
+Новая установка Hub из `main` автоматически ставит Veil Gateway и, при
+включённом UFW, добавляет правило `ufw allow 8446/tcp` (текущий режим UFW и
+существующие правила сохраняются). Чтобы пропустить этот шаг при установке,
+задайте `OWRT_REMOTE_INSTALL_VEIL=0`.
 
-Если Hub уже установлен, выполните по SSH на VPS:
+Установщик идемпотентен: повторный запуск сохраняет ключи (`/var/lib/owrt-veil/`)
+и конфигурацию (`/etc/owrt-veil/gateway.env`).
+
+Если Hub уже установлен (например, после обновления с v202-r8), установите или
+обновите Gateway одной из команд по SSH на VPS:
 
 ```sh
+curl -fsSL https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/install.sh -o /tmp/owrt-install.sh && sudo sh /tmp/owrt-install.sh veil
+# или эквивалент без Hub-установщика:
 curl -fsSL https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/install-veil-gateway.sh -o /tmp/install-veil-gateway.sh && sudo sh /tmp/install-veil-gateway.sh
+```
+
+Проверка после установки (на VPS):
+
+```sh
+sudo systemctl status owrt-veil-gateway --no-pager -l
+sudo ss -lntp | grep ':8446'
+curl -sS http://127.0.0.1:8098/health
+sudo ufw status | grep 8446
+```
+
+Подключение Veil-клиента проверяется из карточки роутера: кнопка
+«Подключить Veil» выдаёт одноразовую команду для первого соединения роутера.
+
+Откат: перед обновлением сделайте резервную копию, после сбоя восстановите её:
+
+```sh
+sudo /opt/owrt-veil/owrt-veil-backup.sh /root/veil-backup-$(date +%Y%m%d).tar.gz
+sudo /opt/owrt-veil/owrt-veil-rollback.sh /root/veil-backup-YYYYMMDD.tar.gz
 ```
 
 Разрешите входящий TCP 8446, если его фильтрует VPS или провайдер. API Gateway

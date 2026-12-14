@@ -8,7 +8,7 @@ android {
         applicationId 'ru.owrthub.app'
         minSdk 26
         targetSdk 35
-        versionCode 31
+        versionCode 32
         versionName '0.3.21-v202'
         testInstrumentationRunner project.hasProperty('nativeSecurity')
                 ? 'ru.owrthub.app.NativeDeviceSecurityInstrumentation' : project.hasProperty('nativeRedesign')

@@ -498,5 +498,68 @@ class ProxyTests(unittest.TestCase):
         self.assertNotIn('via', result['path'])
 
 
+class ProbeTests(unittest.TestCase):
+    """probe_tachyon_http не должен порождать failed_auth в honeypot Tachyon.
+
+    Раньше probe POST-ил `{}` в /login — панель трактовала это как неудачный
+    вход (failed_auth) с loopback-адреса ::ffff:127.0.0.1 и засчитывала его в
+    лимит неудачных попыток. Теперь проверка /login выполняется GET без тела.
+    """
+
+    def setUp(self):
+        self.requests = []
+
+        class Panel(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.server.server_requests.append(('GET', self.path))
+                if self.path in ('/', ''):
+                    data = (b'<html><head><title>Tachyon v2.0.1</title>'
+                            b'<style>x{}</style></head><body><script>1</script></body></html>')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html')
+                elif self.path == '/login':
+                    data = b'{"error":"unauthorized"}'
+                    self.send_response(401)
+                    self.send_header('Content-Type', 'application/json; charset=utf-8')
+                else:
+                    data = b'{}'
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_POST(self):
+                self.server.server_requests.append(('POST', self.path))
+                data = b'{"error":"invalid credentials"}'
+                self.send_response(401)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        class PanelServer(ThreadingHTTPServer):
+            def __init__(self, requests, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.server_requests = requests
+
+        self.server = PanelServer(self.requests, ('127.0.0.1', 0), Panel)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self.server.shutdown)
+        self.addCleanup(self.server.server_close)
+
+    def test_login_probe_is_get_and_never_posts_credentials(self):
+        probe = hub.probe_tachyon_http('127.0.0.1', self.server.server_port, '/')
+        self.assertTrue(probe['ok'], probe)
+        self.assertTrue(probe['api_ok'], probe)
+        self.assertEqual(probe['title_version'], 'Tachyon v2.0.1')
+        login_methods = [method for method, path in self.requests if path == '/login']
+        self.assertEqual(login_methods, ['GET'], self.requests)
+
+
 if __name__ == '__main__':
     unittest.main()
