@@ -1243,6 +1243,19 @@ do_install() {
 	open_firewall
 	install_owrt_account
 	install_log_limits
+	if [ "${OWRT_REMOTE_INSTALL_VEIL:-1}" = "1" ]; then
+		veil_installer="$(mktemp)" || die "не удалось создать временный файл"
+		if curl -fsSL --max-time 60 "$RAW_BASE/vps/install-veil-gateway.sh" -o "$veil_installer" &&
+			$SUDO sh "$veil_installer"; then
+			if [ "$OWRT_REMOTE_UFW" != "off" ] && command -v ufw >/dev/null 2>&1 &&
+				$SUDO ufw status 2>/dev/null | grep -qi '^Status: active'; then
+				$SUDO ufw allow 8446/tcp || warn "откройте TCP 8446 для Veil Gateway"
+			fi
+		else
+			warn "Hub установлен. Veil Gateway не запущен. Для повторной установки используйте vps/install-veil-gateway.sh."
+		fi
+		rm -f "$veil_installer"
+	fi
 	print_result
 }
 

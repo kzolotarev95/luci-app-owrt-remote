@@ -1071,3 +1071,18 @@ wget -O /tmp/repair-router-update.sh https://raw.githubusercontent.com/kzolotare
 ```
 
 Скрипт проверяет подпись манифеста встроенным публичным ключом роутера, сверяет хеш обновляющего скрипта и сохраняет старую копию. Затем он запускает штатное обновление. Для v202-r6 сначала используйте обычную команду `sh /usr/lib/owrt-remote/upgrade.sh`.
+
+### Veil Gateway на VPS
+
+Новая установка Hub из `main` автоматически ставит Veil Gateway. Чтобы пропустить
+этот шаг, установите `OWRT_REMOTE_INSTALL_VEIL=0`.
+
+Если Hub уже установлен, выполните по SSH на VPS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/install-veil-gateway.sh -o /tmp/install-veil-gateway.sh && sudo sh /tmp/install-veil-gateway.sh
+```
+
+Разрешите входящий TCP 8446, если его фильтрует VPS или провайдер. API Gateway
+слушает только локальный адрес. Затем откройте карточку роутера и нажмите
+«Подключить Veil».

@@ -21,7 +21,7 @@ download "$raw/router-update.manifest" "$work/manifest"
 download "$raw/router-update.manifest.sig" "$work/manifest.sig"
 openssl pkeyutl -verify -pubin -inkey "$key" -rawin -in "$work/manifest" -sigfile "$work/manifest.sig"
 path=usr/lib/owrt-remote/panel-update.sh
-expected=$(awk -v path="$path" '$2 == "0755" && $3 == path { print $1 }' "$work/manifest")
+expected=$(awk -v path="$path" '$2 == "0644" && $3 == path { print $1 }' "$work/manifest")
 [ "${#expected}" -eq 64 ]
 download "$raw/files/$path" "$work/worker"
 actual=$(sha256sum "$work/worker")
@@ -31,8 +31,8 @@ backup=$(mktemp /etc/owrt-remote/panel-update.repair.XXXXXX)
 cp "$worker" "$backup"
 staged=$(mktemp "${worker}.repair.XXXXXX")
 cp "$work/worker" "$staged"
-chmod 0755 "$staged"
+chmod 0644 "$staged"
 mv -f "$staged" "$worker"
 printf 'Backup saved at %s\n' "$backup"
-printf 'Rollback: cp %s %s && chmod 0755 %s\n' "$backup" "$worker" "$worker"
+printf 'Rollback: cp %s %s && chmod 0644 %s\n' "$backup" "$worker" "$worker"
 sh /usr/lib/owrt-remote/upgrade.sh
