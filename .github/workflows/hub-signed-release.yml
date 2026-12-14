@@ -90,3 +90,4 @@ jobs:
             signed-hub/hub_fleet_api.py
             signed-hub/hub_fleet_driver.py
             signed-hub/hub_fleet_bootstrap.py
+            vps/owrt-veil-gateway.py
