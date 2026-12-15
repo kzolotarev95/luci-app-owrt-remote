@@ -19,8 +19,6 @@
   <img alt="License" src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square">
 </p>
 
-<h3>Удалённый доступ к OpenWrt через свой VPS</h3>
-
 <p align="center">
   <a href="https://donate.zks95.ugnss.ru/donate#supporters">
     <img src="https://img.shields.io/badge/_Спасибо_каждому_за_поддержку-OWRT_Hub-00D084?style=for-the-badge" alt="Спасибо каждому за поддержку">
