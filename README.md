@@ -21,7 +21,11 @@
 
 <h3>Удалённый доступ к OpenWrt через свой VPS</h3>
 
-<h2>Спасибо за поддержку</h2>
+<p align="center">
+  <a href="https://donate.zks95.ugnss.ru/donate#supporters">
+    <img src="https://img.shields.io/badge/❤️_Спасибо_каждому_за_поддержку-OWRT_Hub-00D084?style=for-the-badge" alt="Спасибо каждому за поддержку">
+  </a>
+</p>
 
 <img src="docs/supporter-wall.svg" width="800" alt="Ники донатеров ZKS95. Текстовый список доступен по ссылке ниже." />
 
