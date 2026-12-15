@@ -271,7 +271,7 @@ OWRT Hub для Android 8.0+. Версия приложения - **0.3.21-v202*
 </div>
 
 <p align="center">
-  <img src="assets/screenshots/scheme.svg" alt="Схема работы OWRT Hub" width="900">
+  <img src="assets/screenshots/scheme.svg?v=dark-20261215" alt="Схема работы OWRT Hub" width="900">
 </p>
 
 ---
@@ -1032,4 +1032,5 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 <img src="assets/owrt-hub-readme-footer.png" alt="OWRT Hub — LuCI и SSH через свой VPS" width="100%" />
 
 </div>
+
 
