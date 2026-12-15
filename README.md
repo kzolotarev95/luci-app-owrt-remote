@@ -10,12 +10,12 @@
 </p>
 
 <p>
-  <img alt="OpenWrt" src="https://img.shields.io/badge/OpenWrt-24.10.x-00A3E0?style=flat-square&logo=openwrt&logoColor=white">
+  <img alt="OpenWrt" src="https://img.shields.io/badge/OpenWrt-23.05%20%7C%2024.10%20%7C%2025.12-00A3E0?style=flat-square&logo=openwrt&logoColor=white">
   <img alt="LuCI" src="https://img.shields.io/badge/LuCI-supported-44CC11?style=flat-square">
   <img alt="VPS" src="https://img.shields.io/badge/VPS-hub-7C3AED?style=flat-square">
   <img alt="Xray" src="https://img.shields.io/badge/Xray-reverse-F97316?style=flat-square">
   <img alt="Nginx" src="https://img.shields.io/badge/Nginx-HTTPS-22C55E?style=flat-square&logo=nginx&logoColor=white">
-  <img alt="Build" src="https://img.shields.io/badge/Build-v202--r7-A855F7?style=flat-square">
+  <a href="https://github.com/kzolotarev95/luci-app-owrt-remote/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/kzolotarev95/luci-app-owrt-remote?label=Build&color=A855F7&style=flat-square"></a>
   <img alt="License" src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square">
 </p>
 
@@ -155,7 +155,7 @@ curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/
 > [!WARNING]
 > <div align="center">
 >
-> Заранее откройте порты в firewall VPS-провайдера, иначе панель и сертификат не поднимутся: `80/tcp` — для выдачи сертификата Let's Encrypt, `443/tcp` — для панели и подключения роутеров, `8445/tcp` — для Xray/reverse endpoint в режиме `managed`.
+> Заранее откройте порты в firewall VPS-провайдера, иначе панель и сертификат не поднимутся: `80/tcp` — для выдачи сертификата Let's Encrypt, `443/tcp` — для панели и подключения роутеров, `8445/tcp` — для Xray в режиме `managed`, `8446/tcp` — для Veil Gateway.
 >
 > </div>
 
@@ -217,10 +217,18 @@ owrt-remote status
 owrt-remote heartbeat
 ```
 
+### Пакеты OpenWrt
+
+В [релизе v202-r9](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/tag/v202-r9)
+доступны IPK для OpenWrt 23.05 и 24.10 и APK для OpenWrt 25.12. Версия интерфейса
+Hub и панели роутера — v202, ревизия сборки — r9.
+
 ### OWRT Veil - резервный транспорт (OpenWrt)
 
 OWRT Veil держит SSH и LuCI доступными через ваш VPS, когда основной Xray
-недоступен. Ставится нативный клиент (пакет `owrt-veil-c`, около 0,32 МиБ.
+недоступен. Релиз v202-r9 включает нативный клиент `owrt-veil-c` версии 1-r4.
+Установщик VPS разворачивает или обновляет Veil Gateway с сохранением ключей
+и конфигурации. При активном UFW он добавляет правило для `8446/tcp`.
 
 Установка или обновление Veil (идемпотентно, ключи и регистрация сохраняются):
 
@@ -255,6 +263,13 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 
 </div>
 
+В карточке роутера приложение показывает состояние Veil и активный канал.
+При доступном Veil можно открыть LuCI или SSH через резервный туннель.
+
+Если старая установка Android подписана другим сертификатом, экспортируйте
+настройки через **Настройки → Резервная копия → Экспорт**. Затем удалите старое
+приложение, установите новый APK, импортируйте копию и войдите в Hub.
+
 ---
 
 <div align="center">
@@ -275,13 +290,13 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 
 </div>
 
-<p align="center"><sub>Архив снимков OWRT Hub v125 · Android 0.3.12-v125. Снимки прежних интерфейсов с демонстрационными данными. Нажмите на изображение, чтобы открыть его в полном размере.</sub></p>
+<p align="center"><sub>Hub и панель OpenWrt v202-r9 с демонстрационными данными. Нажмите на изображение, чтобы открыть его в полном размере.</sub></p>
 
 <div align="center">
 
 <table align="center">
 <tr><td align="center">
-<a href="assets/screenshots/v125-hub-dashboard.jpg"><img src="assets/screenshots/v125-hub-dashboard.jpg" alt="OWRT Hub v125 — новый дашборд VPS с картой подключений и фотографиями моделей" width="100%" /></a>
+<a href="assets/screenshots/v202-hub-dashboard.jpg"><img src="assets/screenshots/v202-hub-dashboard.jpg" alt="OWRT Hub v202 — новый дашборд VPS с картой подключений и фотографиями моделей" width="100%" /></a>
 <br><b>Дашборд VPS</b><br>
 <sub>Статистика с мини-графиками, карта подключений, доступность за 6/12/24 часа, диск VPS и фотографии роутеров.</sub>
 </td></tr>
@@ -294,12 +309,12 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 <table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-router-card.jpg"><img src="assets/screenshots/v125-router-card.jpg" alt="OWRT Hub v125 — полное содержимое раскрытой карточки роутера" width="360" /></a>
+<a href="assets/screenshots/v202-router-card.jpg"><img src="assets/screenshots/v202-router-card.jpg" alt="OWRT Hub v202 — полное содержимое раскрытой карточки роутера" width="360" /></a>
 <br><b>Карточка роутера</b><br>
-<sub>Фото модели, показатели устройства, Tachyon и кнопки управления. Полное содержимое карточки с прокруткой.</sub>
+<sub>Фото модели и показатели устройства. <a href="assets/screenshots/v202-router-actions.jpg">Veil, Tachyon и кнопки управления</a> доступны в нижней части карточки.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-hub-access.jpg"><img src="assets/screenshots/v125-hub-access.jpg" alt="OWRT Hub v125 — настройки доступа и безопасности" width="460" /></a>
+<a href="assets/screenshots/v202-hub-access.jpg"><img src="assets/screenshots/v202-hub-access.jpg" alt="OWRT Hub v202 — настройки доступа и безопасности" width="460" /></a>
 <br><b>Доступ к Hub</b><br>
 <sub>Безопасность, сервисы, сессии, пользователи, уведомления и резервные копии.</sub>
 </td>
@@ -313,12 +328,12 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 <table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-hub-login.jpg"><img src="assets/screenshots/v125-hub-login.jpg" alt="OWRT Hub v125 — экран авторизации в новом дизайне" width="400" /></a>
+<a href="assets/screenshots/v202-hub-login.jpg"><img src="assets/screenshots/v202-hub-login.jpg" alt="OWRT Hub v202 — экран авторизации в новом дизайне" width="400" /></a>
 <br><b>Вход в Hub</b><br>
 <sub>Парольный и быстрый вход. Поле 2FA показывается при включённой защите.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-hub-effects.jpg"><img src="assets/screenshots/v125-hub-effects.jpg" alt="OWRT Hub v125 — дизайн и эффекты" width="310" /></a>
+<a href="assets/screenshots/v202-hub-effects.jpg"><img src="assets/screenshots/v202-hub-effects.jpg" alt="OWRT Hub v202 — дизайн и эффекты" width="310" /></a>
 <br><b>Дизайн и эффекты</b><br>
 <sub>Обычный и зимний дизайн, облегчённый режим, снег, потоки и другие эффекты.</sub>
 </td>
@@ -331,7 +346,7 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 
 <table align="center">
 <tr><td align="center">
-<a href="assets/screenshots/v125-router-panel.jpg"><img src="assets/screenshots/v125-router-panel.jpg" alt="OWRT Hub v125 — текущая панель роутера OpenWrt" width="100%" /></a>
+<a href="assets/screenshots/v202-router-panel.jpg"><img src="assets/screenshots/v202-router-panel.jpg" alt="OWRT Hub v202 — текущая панель роутера OpenWrt" width="100%" /></a>
 <br><b>Панель роутера OpenWrt</b><br>
 <sub>Состояние Remote и Xray, схема подключения, настройки и боковое меню. Обновление панели из GitHub с проверкой SHA256 и резервной копией. <a href="docs/ROUTER_PANEL_UPDATE.md">Обновление и откат</a>.</sub>
 </td></tr>
@@ -344,12 +359,12 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 <table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-hub-mobile.jpg"><img src="assets/screenshots/v125-hub-mobile.jpg" alt="OWRT Hub v125 — мобильный веб-интерфейс VPS" width="330" /></a>
+<a href="assets/screenshots/v202-hub-mobile.jpg"><img src="assets/screenshots/v202-hub-mobile.jpg" alt="OWRT Hub v202 — мобильный веб-интерфейс VPS" width="330" /></a>
 <br><b>Hub на телефоне</b><br>
 <sub>Мобильный дашборд VPS: статистика, фотографии устройств, карта и график доступности.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-router-mobile.jpg"><img src="assets/screenshots/v125-router-mobile.jpg" alt="OWRT Hub v125 — мобильная панель роутера" width="330" /></a>
+<a href="assets/screenshots/v202-router-mobile.jpg"><img src="assets/screenshots/v202-router-mobile.jpg" alt="OWRT Hub v202 — мобильная панель роутера" width="330" /></a>
 <br><b>Панель роутера на телефоне</b><br>
 <sub>Состояние сервиса и Xray, схема подключения и настройки в мобильной раскладке.</sub>
 </td>
@@ -366,7 +381,7 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 
 </div>
 
-<p align="center"><sub>APK приложение.
+<p align="center"><sub>Архив Android 0.3.12-v125. Актуальный APK 0.3.21-v202 доступен по ссылке выше.</sub></p>
 
 <div align="center">
 
@@ -566,7 +581,7 @@ curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/
 
 </div>
 
-Если HTTPS не включился автоматически, HTTP-панель всё равно остаётся рабочей. После проверки firewall можно запустить:
+Если HTTPS в режиме `managed` не включился, проверьте DNS и доступность `80/tcp`, затем запустите:
 
 <div align="left">
 
@@ -595,22 +610,25 @@ Internet -> 443/nginx -> Hub -> Xray reverse -> OpenWrt
 
 </div>
 
-Hub работает внутри на `80` и `8088`, а HTTPS на `443` принимает nginx и прокидывает запросы в Hub.
+Hub по умолчанию слушает `127.0.0.1:8088`. В режиме `managed` nginx принимает
+HTTPS панели, а роутеры подключаются к Xray отдельно. В режиме `sni-mux`
+nginx распределяет трафик на `443/tcp` по доменам панели и Reality.
 
 Для установки должны быть открыты порты:
 
 <div align="left">
 
 ```text
-80/tcp    - HTTP-панель и проверка Let's Encrypt
-443/tcp   - HTTPS-панель через nginx
-8088/tcp  - прямой HTTP-порт Hub, можно закрыть позже в firewall провайдера
-8445/tcp  - Xray / reverse endpoint
+80/tcp    - проверка Let's Encrypt в managed и sni-mux
+443/tcp   - HTTPS панели, в sni-mux также подключение роутеров
+8445/tcp  - порт Xray по умолчанию в managed
+8446/tcp  - Veil Gateway
+8447/tcp  - порт Xray по умолчанию в external
 ```
 
 </div>
 
-Включить HTTPS вручную на IP:
+Включить HTTPS вручную на IP в режиме `managed`:
 
 <div align="left">
 
@@ -620,7 +638,7 @@ curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/
 
 </div>
 
-Включить HTTPS вручную на домен:
+Включить HTTPS вручную на домен в режиме `managed`:
 
 <div align="left">
 
@@ -637,7 +655,7 @@ curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/
 ```sh
 sudo ss -lntp | grep -E ':(80|443|8088)\b'
 curl -sS http://127.0.0.1:8088/health
-curl -k https://127.0.0.1/health
+curl -fsS https://hub.example.com/health
 sudo nginx -t
 ```
 
@@ -646,7 +664,7 @@ sudo nginx -t
 Нормальная картина:
 
 • `443` слушает `nginx`<br>
-• `80` и `8088` слушает `python3` Hub<br>
+• Hub слушает `127.0.0.1:8088`<br>
 • certbot ставит auto-renew<br>
 • скрипт добавляет hook для перезагрузки nginx после обновления сертификата
 
@@ -691,9 +709,10 @@ sudo nginx -t
 ```sh
 sudo systemctl status owrt-remote --no-pager -l
 sudo systemctl status owrt-remote-xray --no-pager -l
-sudo ss -lntp | grep -E ':(80|443|8088|8445|18080|18090|19080|19090)\b'
+sudo systemctl status owrt-veil-gateway --no-pager -l
+sudo ss -lntp | grep -E ':(80|443|8088|8443|8445|8446|8447|18080|18090|19080|19090)\b'
 curl -sS http://127.0.0.1:8088/health
-curl -k https://127.0.0.1/health
+curl -fsS https://hub.example.com/health
 ```
 
 </div>
@@ -702,7 +721,7 @@ curl -k https://127.0.0.1/health
 
 • `owrt-remote` active/running<br>
 • `owrt-remote-xray` active/running<br>
-• `*:80`, `*:443`, `*:8088`, `*:8445`<br>
+• Публичные порты соответствуют режиму TLS, а при включённом Veil Gateway доступен `8446/tcp`<br>
 • `127.0.0.1:18080` для LuCI первого роутера<br>
 • `127.0.0.1:19080` для SSH первого роутера
 
@@ -733,7 +752,7 @@ owrt-remote heartbeat
 > [!WARNING]
 > <div align="center">
 >
-> Если на VPS `curl -sS http://127.0.0.1:8088/health` отвечает `{"ok":true}`, а снаружи панель не открывается, проблема почти всегда в firewall VPS-провайдера. Откройте `80/tcp`, `443/tcp`, `8088/tcp` и `8445/tcp` в личном кабинете.
+> Если локальный health-check Hub проходит, проверьте DNS, nginx и правила firewall провайдера для выбранного режима TLS.
 >
 > </div>
 
@@ -755,20 +774,7 @@ curl -sS http://127.0.0.1:8088/health
 
 </div>
 
-Если на VPS `curl` отвечает `{"ok":true}`, но снаружи сайт не открывается, проблема почти всегда в firewall VPS-провайдера.
-
-Открой в личном кабинете VPS:
-
-<div align="left">
-
-```text
-80/tcp
-443/tcp
-8088/tcp
-8445/tcp
-```
-
-</div>
+Если локальный health-check проходит, проверьте DNS и доступ к `443/tcp` для `managed` и `sni-mux`. В режиме `external` проверьте настройки внешнего прокси.
 
 </details>
 
@@ -831,9 +837,7 @@ owrt-remote heartbeat
 <div align="left">
 
 ```text
-https://YOUR_VPS_IP/
-http://YOUR_VPS_IP/
-http://YOUR_VPS_IP:8088/
+https://hub.example.com/
 ```
 
 </div>
@@ -888,7 +892,7 @@ curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/
 • `/etc/xray/owrt-remote.json`<br>
 • `/var/lib/owrt-remote`<br>
 • nginx-конфиг HTTPS, certbot renewal hook и старые TLS override-файлы<br>
-• правила `ufw` для `80/tcp`, `443/tcp`, `8088/tcp`, `8443/tcp` и `8445/tcp`
+• правила `ufw` для портов Hub и Xray из конфигурации, а также правила старых установок
 
 Удалить Hub, но оставить базу роутеров:
 
