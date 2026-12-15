@@ -21,7 +21,6 @@
 
 <h3>Удалённый доступ к OpenWrt через свой VPS</h3>
 
-<p>Сказать спасибо ❤️ - <a href="https://donate.zks95.ugnss.ru">donate.zks95.ugnss.ru</a></p>
 
 </div>
 
