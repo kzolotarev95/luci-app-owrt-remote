@@ -29,12 +29,13 @@
 <path class="line" d="M942 250 V290 H755 V315"/>
 <path class="line" d="M1040 250 V315"/>
 <text x="147" y="193" class="label" font-size="21">Браузер</text><text x="147" y="221" class="small">HTTPS :443</text>
-<text x="412" y="190" class="label" font-size="18">SNI-mux</text><text x="412" y="216" class="small" font-size="13">панель + Reality</text>
+<text x="412" y="190" class="label" font-size="18">SNI-mux</text><text x="412" y="214" class="small" font-size="13">домен панели</text><text x="412" y="234" class="small" font-size="13">домен Reality</text>
 <text x="677" y="193" class="label" font-size="21">Hub-панель</text><text x="677" y="221" class="small">OWRT Hub</text>
 <text x="942" y="193" class="label" font-size="21">OpenWrt роутер</text><text x="942" y="221" class="small">исходящий Xray Reverse</text>
 <text x="1035" y="358" class="label" font-size="20">LuCI</text><text x="1035" y="383" class="small">веб-интерфейс</text>
 <text x="755" y="358" class="label" font-size="20">SSH / Dropbear</text><text x="755" y="383" class="small">терминал в браузере</text>
 <text x="600" y="445" class="small">Роутер сам устанавливает исходящее соединение с VPS; входящие порты не нужны</text>
 </svg>
+
 
 
