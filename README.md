@@ -1027,12 +1027,6 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 
 <div align="center">
 
-<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=20&duration=2800&pause=800&color=00A3E0&center=true&vCenter=true&width=760&lines=OpenWrt+Remote+Hub;LuCI+%2B+SSH+through+your+own+VPS;No+direct+router+ports+exposed;Built+for+remote+router+control" alt="Typing SVG" />
+<img src="assets/owrt-hub-readme-footer.png" alt="OWRT Hub — LuCI и SSH через свой VPS" width="100%" />
 
-<br>
-
-<b>OWRT Hub</b> - свой VPS, свой доступ, свои роутеры под контролем.
-
-<br><br>
-
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:F97316,45:7C3AED,100:00A3E0&height=120&section=footer" alt="Footer" width="100%" />
+</div>
