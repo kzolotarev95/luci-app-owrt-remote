@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 398">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 432">
   <style>
         .name { animation: colors 7s ease-in-out infinite; }
         @keyframes colors {
@@ -9,7 +9,7 @@
         }
         @media (prefers-reduced-motion: reduce) { .name { animation: none; } }
     </style>
-  <rect width="800" height="398" rx="14" fill="#080e1b" />
+  <rect width="800" height="432" rx="14" fill="#080e1b" />
   <rect x="12" y="12" width="188" height="29" rx="6" fill="#111b2d" />
   <text class="name" x="106" y="32" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">Bronsvn</text>
   <rect x="208" y="12" width="188" height="29" rx="6" fill="#111b2d" />
@@ -19,83 +19,85 @@
   <rect x="600" y="12" width="188" height="29" rx="6" fill="#111b2d" />
   <text class="name" x="694" y="32" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">liveslash</text>
   <rect x="12" y="46" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="106" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">@Romik_fl</text>
+  <text class="name" x="106" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">k4reon</text>
   <rect x="208" y="46" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="302" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">𝖁. 𝕻𝖑𝖞𝖚𝖘𝖓𝖎𝖓</text>
+  <text class="name" x="302" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">@Romik_fl</text>
   <rect x="404" y="46" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="498" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">@Felixcos</text>
+  <text class="name" x="498" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">𝖁. 𝕻𝖑𝖞𝖚𝖘𝖓𝖎𝖓</text>
   <rect x="600" y="46" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="694" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">kir69</text>
+  <text class="name" x="694" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">@Felixcos</text>
   <rect x="12" y="80" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="106" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">Krmz</text>
+  <text class="name" x="106" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">kir69</text>
   <rect x="208" y="80" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="302" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">Vlad2977</text>
+  <text class="name" x="302" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">Krmz</text>
   <rect x="404" y="80" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="498" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">yanzit</text>
+  <text class="name" x="498" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">Vlad2977</text>
   <rect x="600" y="80" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="694" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">Eng64q</text>
+  <text class="name" x="694" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">yanzit</text>
   <rect x="12" y="114" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="106" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">Константин Сало</text>
+  <text class="name" x="106" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">Eng64q</text>
   <rect x="208" y="114" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="302" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">@eng64q</text>
+  <text class="name" x="302" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">Константин Сало</text>
   <rect x="404" y="114" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="498" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">FreZZe52</text>
+  <text class="name" x="498" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">@eng64q</text>
   <rect x="600" y="114" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="694" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">A G</text>
+  <text class="name" x="694" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">FreZZe52</text>
   <rect x="12" y="148" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="106" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">LoIA</text>
+  <text class="name" x="106" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">A G</text>
   <rect x="208" y="148" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="302" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">Deni$</text>
+  <text class="name" x="302" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">LoIA</text>
   <rect x="404" y="148" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="498" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">VoDker</text>
+  <text class="name" x="498" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">Deni$</text>
   <rect x="600" y="148" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="694" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">Hakcer1990</text>
+  <text class="name" x="694" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">VoDker</text>
   <rect x="12" y="182" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="106" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">ninoseoul</text>
+  <text class="name" x="106" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">Hakcer1990</text>
   <rect x="208" y="182" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="302" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">@Blackorange22</text>
+  <text class="name" x="302" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">ninoseoul</text>
   <rect x="404" y="182" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="498" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">Bonus Alexander</text>
+  <text class="name" x="498" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">@Blackorange22</text>
   <rect x="600" y="182" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="694" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">alaksii sochi</text>
+  <text class="name" x="694" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">Bonus Alexander</text>
   <rect x="12" y="216" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="106" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">@PeMoHT_IT</text>
+  <text class="name" x="106" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">alaksii sochi</text>
   <rect x="208" y="216" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="302" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">Тк</text>
+  <text class="name" x="302" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">@PeMoHT_IT</text>
   <rect x="404" y="216" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="498" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">rpi6</text>
+  <text class="name" x="498" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">Тк</text>
   <rect x="600" y="216" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="694" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s" textLength="172" lengthAdjust="spacingAndGlyphs">CfgSvetlanaSKills</text>
+  <text class="name" x="694" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">rpi6</text>
   <rect x="12" y="250" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="106" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">Spawn</text>
+  <text class="name" x="106" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s" textLength="172" lengthAdjust="spacingAndGlyphs">CfgSvetlanaSKills</text>
   <rect x="208" y="250" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="302" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">hohnermax</text>
+  <text class="name" x="302" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">Spawn</text>
   <rect x="404" y="250" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="498" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s" textLength="172" lengthAdjust="spacingAndGlyphs">NikolaiDolgopyatov</text>
+  <text class="name" x="498" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">hohnermax</text>
   <rect x="600" y="250" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="694" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">NigtWell</text>
+  <text class="name" x="694" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s" textLength="172" lengthAdjust="spacingAndGlyphs">NikolaiDolgopyatov</text>
   <rect x="12" y="284" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="106" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">Twilightangelo</text>
+  <text class="name" x="106" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">NigtWell</text>
   <rect x="208" y="284" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="302" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">bgm5110</text>
+  <text class="name" x="302" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">Twilightangelo</text>
   <rect x="404" y="284" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="498" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">TashaLebed</text>
+  <text class="name" x="498" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">bgm5110</text>
   <rect x="600" y="284" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="694" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">TvinkRef</text>
+  <text class="name" x="694" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">TashaLebed</text>
   <rect x="12" y="318" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="106" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">Strrongmann</text>
+  <text class="name" x="106" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">TvinkRef</text>
   <rect x="208" y="318" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="302" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">N1keAir</text>
+  <text class="name" x="302" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">Strrongmann</text>
   <rect x="404" y="318" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="498" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">Chigra89</text>
+  <text class="name" x="498" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">N1keAir</text>
   <rect x="600" y="318" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="694" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">Simsalabim_ept</text>
+  <text class="name" x="694" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">Chigra89</text>
   <rect x="12" y="352" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="106" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">Lexghost</text>
+  <text class="name" x="106" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">Simsalabim_ept</text>
   <rect x="208" y="352" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="302" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">Marioberlusconi</text>
+  <text class="name" x="302" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">Lexghost</text>
   <rect x="404" y="352" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="498" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">PeMoHT_IT</text>
+  <text class="name" x="498" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">Marioberlusconi</text>
   <rect x="600" y="352" width="188" height="29" rx="6" fill="#111b2d" />
-  <text class="name" x="694" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">Halcer1990</text>
+  <text class="name" x="694" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">PeMoHT_IT</text>
+  <rect x="12" y="386" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="406" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">Halcer1990</text>
 </svg>
