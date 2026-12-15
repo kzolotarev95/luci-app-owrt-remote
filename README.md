@@ -217,12 +217,6 @@ owrt-remote status
 owrt-remote heartbeat
 ```
 
-### Пакеты OpenWrt
-
-В [релизе v202-r9](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/tag/v202-r9)
-доступны IPK для OpenWrt 23.05 и 24.10 и APK для OpenWrt 25.12. Версия интерфейса
-Hub и панели роутера — v202, ревизия сборки — r9.
-
 ### OWRT Veil - резервный транспорт (OpenWrt)
 
 OWRT Veil держит SSH и LuCI доступными через ваш VPS, когда основной Xray
