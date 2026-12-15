@@ -43,13 +43,6 @@
 >
 > </div>
 
-> [!NOTE]
-> <div align="center">
->
-> Удалённое обновление прошивки роутера (ASU/`owut`) в этот релиз **не входит** — это осознанное решение, задокументированное в [docs/FIRMWARE-NOT-IN-RELEASE.md](docs/FIRMWARE-NOT-IN-RELEASE.md).
->
-> </div>
-
 <div align="center">
 
 <table width="100%" align="center">
@@ -162,7 +155,7 @@ curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/
 > [!WARNING]
 > <div align="center">
 >
-> Заранее откройте порты в firewall VPS-провайдера, иначе панель и сертификат не поднимутся: `80/tcp` — для выдачи сертификата Let's Encrypt, `443/tcp` — для панели и подключения роутеров, `8445/tcp` — для Xray в режиме `managed`, `8446/tcp` — для Veil Gateway.
+> Заранее откройте порты в firewall VPS-провайдера, иначе панель и сертификат не поднимутся: `80/tcp` - для выдачи сертификата Let's Encrypt, `443/tcp` — для панели и подключения роутеров, `8445/tcp` — для Xray в режиме `managed`, `8446/tcp` — для Veil Gateway.
 >
 > </div>
 
