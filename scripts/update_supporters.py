@@ -41,17 +41,16 @@ def main():
         "xmlns": "http://www.w3.org/2000/svg", "viewBox": f"0 0 640 {height}",
     })
     ET.SubElement(svg, "style").text = """
-        .signal { animation: travel 3s ease-out both; }
-        @keyframes travel { from { stroke-dashoffset: 210; } to { stroke-dashoffset: -210; } }
+        .signal { animation: travel 2.8s linear infinite; }
+        @keyframes travel { from { stroke-dashoffset: 80; } to { stroke-dashoffset: -610; } }
         @media (prefers-reduced-motion: reduce) { .signal { display: none; } }
     """
     ET.SubElement(svg, "rect", width="640", height=str(height), rx="14", fill="#080e1b")
     trace = "M 28 14 H 252 L 264 22 H 376 L 388 14 H 612"
     ET.SubElement(svg, "path", d=trace, fill="none", stroke="#284459")
     ET.SubElement(svg, "path", {"class": "signal", "d": trace, "fill": "none",
-                              "stroke": "#7dd3fc", "stroke-width": "2",
-                              "stroke-linecap": "round", "stroke-dasharray": "32 700",
-                              "pathLength": "200"})
+                              "stroke": "#a5e8ff", "stroke-width": "4",
+                              "stroke-linecap": "round", "stroke-dasharray": "76 700"})
     rails = ET.SubElement(svg, "path", stroke="#284459")
     last_row = 42 + 30 * ((len(names) - 1) // 2)
     rails.set("d", f"M 28 14 V {last_row} M 340 22 V {last_row}")

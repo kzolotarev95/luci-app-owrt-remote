@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 692">
   <style>
-        .signal { animation: travel 3s ease-out both; }
-        @keyframes travel { from { stroke-dashoffset: 210; } to { stroke-dashoffset: -210; } }
+        .signal { animation: travel 2.8s linear infinite; }
+        @keyframes travel { from { stroke-dashoffset: 80; } to { stroke-dashoffset: -610; } }
         @media (prefers-reduced-motion: reduce) { .signal { display: none; } }
     </style>
   <rect width="640" height="692" rx="14" fill="#080e1b" />
   <path d="M 28 14 H 252 L 264 22 H 376 L 388 14 H 612" fill="none" stroke="#284459" />
-  <path class="signal" d="M 28 14 H 252 L 264 22 H 376 L 388 14 H 612" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-dasharray="32 700" pathLength="200" />
+  <path class="signal" d="M 28 14 H 252 L 264 22 H 376 L 388 14 H 612" fill="none" stroke="#a5e8ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="76 700" />
   <path stroke="#284459" d="M 28 14 V 672 M 340 22 V 672" />
   <path d="M 28 42 h 12" stroke="#284459" />
   <circle cx="28" cy="42" r="3" fill="#7dd3fc" />
