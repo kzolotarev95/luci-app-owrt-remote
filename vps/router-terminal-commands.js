@@ -42,31 +42,4 @@ function initRouterTerminalCommands() {
     render(); editor.open = false;
   });
   render();
-  initRouterVeilCommands();
-}
-
-/* Fixed OWRT Veil quick commands. These target OpenWrt only and are not part of
- * the editable three-slot set: Veil is managed by the router-side veil.sh
- * helper (installed by install.sh). Insertion never presses Enter. */
-const VEIL_COMMANDS = {
-  install: 'wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/files/usr/lib/owrt-remote/veil.sh?v=$(date +%s)" | sh -s install',
-  remove: 'sh /usr/lib/owrt-remote/veil.sh remove',
-  status: 'owrt-veil status'
-};
-
-function initRouterVeilCommands() {
-  const host = document.getElementById('routerVeilCommands');
-  if (!host) return;
-  Array.from(host.querySelectorAll('[data-veil-command]')).forEach((button) => {
-    button.addEventListener('click', async () => {
-      const command = VEIL_COMMANDS[button.getAttribute('data-veil-command')];
-      if (!command) return;
-      if (!term || passwordPromptActive || (terminalMode === 'http' ? !httpSid : !ws || ws.readyState !== 1)) {
-        notice('Сначала подключитесь к роутеру и завершите вход в SSH.', '33');
-        return;
-      }
-      await sendData(command, true);
-      term.focus();
-    });
-  });
 }

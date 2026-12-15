@@ -41,8 +41,9 @@
 set -u
 
 APP_NAME="OWRT Hub"
-INSTALLER_VERSION="202-5"
+INSTALLER_VERSION="202-10"
 RAW_BASE="${RAW_URL:-https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main}"
+HUB_RELEASE_SOURCE="${HUB_RELEASE_SOURCE:-https://github.com/kzolotarev95/luci-app-owrt-remote/releases/latest/download}"
 XRAY_INSTALL_SCRIPT_URL="${XRAY_INSTALL_SCRIPT_URL:-https://github.com/XTLS/Xray-install/raw/main/install-release.sh}"
 STATE_DIR="${OWRT_REMOTE_STATE_DIR:-/var/lib/owrt-remote}"
 HUB_ENV="/etc/owrt-remote/hub.env"
@@ -275,6 +276,34 @@ check_port() { # check_port <port> <назначение> — прервать �
 	die "порт $port занят другой службой (нужен для: $purpose). Выбери свободный порт в hub.env."
 }
 
+# --- Диагностика nginx для sni-mux (до изменений) ----------------------------
+# Проверяем, что к существующему nginx можно безопасно добавить stream-маршруты:
+# нет чужого stream на 443 и нет конфликта SNI с прежними vhost. Запускается в
+# preflight, то есть до установки пакетов и до записи конфигов.
+sni_mux_nginx_conflicts() {
+	[ -d /etc/nginx ] || return 0
+	# Чужой stream-блок на 443 (уже существующий SNI-мультиплексор).
+	foreign="$(grep -REl -- '^[[:space:]]*listen[[:space:]]+([^[:space:];]*:)?443([[:space:];]|$)' \
+		/etc/nginx/modules-enabled /etc/nginx/stream.d 2>/dev/null |
+		grep -v '/99-owrt-remote-stream.conf$' || true)"
+	if [ -n "$foreign" ]; then
+		die "Найден чужой stream-блок на 443 ($foreign). sni-mux не добавляет маршруты к существующему stream — остановка до изменений."
+	fi
+	# Конфликт SNI: домен панели/Reality уже обслуживается прежним vhost.
+	names="$(grep -REh -- '^[[:space:]]*server_name[[:space:]]' \
+		/etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null |
+		sed -E 's/^[[:space:]]*server_name[[:space:]]+//; s/;[[:space:]]*$//; s/[[:space:]]*#.*$//' |
+		tr ' ' '\n' | grep -v '^_' | grep -v '^$' | sort -u || true)"
+	for domain in "${OWRT_REMOTE_DOMAIN:-}" "${OWRT_REMOTE_CAMO_DOMAIN:-}"; do
+		[ -n "$domain" ] || continue
+		for name in $names; do
+			if [ "$name" = "$domain" ]; then
+				die "Конфликт SNI: домен $domain уже обслуживается прежним nginx-vhost. Выберите другой домен; файлы Hub ещё не изменены."
+			fi
+		done
+	done
+}
+
 preflight() {
 	check_tls_port_compatibility
 	case "$OWRT_REMOTE_TLS_MODE" in
@@ -288,6 +317,7 @@ preflight() {
 	if [ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ]; then
 		check_port "$OWRT_REMOTE_PANEL_TLS_PORT" "loopback TLS-терминатор панели"
 		check_port "$OWRT_REMOTE_REALITY_CAMO_PORT" "камуфляжный сайт Reality"
+		sni_mux_nginx_conflicts
 	fi
 	info "Префлайт портов: OK (режим ${OWRT_REMOTE_TLS_MODE})"
 }
@@ -493,14 +523,61 @@ PY
 	fi
 }
 
+install_hub_release() {
+	# Подписанный комплект Hub берётся из releases/latest/download — ровно тот
+	# же источник и та же политика версий, что у обновления из панели.
+	# Верификатор hub_release.py и доверенный ключ — bootstrap-файлы установщика
+	# из main: они не входят в подписанный комплект и заменяются только
+	# установщиком, поэтому их источник остаётся на GitHub main.
+	cache_bust="$(date +%s)"
+	$SUDO wget -O /opt/owrt-remote/hub_release.py "$RAW_BASE/vps/hub_release.py?v=$cache_bust" || die "не удалось загрузить проверку подписанных релизов"
+	$SUDO wget -O /opt/owrt-remote/update-public-key.pem "$RAW_BASE/vps/update-public-key.pem?v=$cache_bust" || die "не удалось загрузить доверенный ключ подписи"
+	hub_release_id="$($SUDO python3 - /opt/owrt-remote/hub_release.py /opt/owrt-remote/update-public-key.pem /opt/owrt-remote "$HUB_RELEASE_SOURCE" <<'PY'
+import importlib.util
+import pathlib
+import re
+import sys
+
+verifier_path, key_path, target_dir, source = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+spec = importlib.util.spec_from_file_location('owrt_signed_release', verifier_path)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+# download() скачивает hub-release.json/.sig, проверяет Ed25519-подпись
+# доверенным ключом и sha256 каждого файла — то же, что делает обновление
+# панели. Возвращает байты строго одной опубликованной ревизии.
+files, manifest, signature, info = module.download(source=source, public_key=key_path, minimum_sequence=0)
+hub_source = files['owrt-remote-hub.py']
+version_match = re.search(rb'appBannerVersion[^>]*>(v[0-9]+)', hub_source)
+if not version_match:
+    raise SystemExit('В сборке не указана версия панели')
+release_match = re.search(rb'(?m)^HUB_PACKAGE_RELEASE\s*=[ \t]*([1-9][0-9]*)[ \t]*(?:#.*)?\r?$', hub_source)
+release = int(release_match.group(1)) if release_match else 1
+version_text = version_match.group(1).decode('ascii')
+if int(version_text[1:]) * 10000 + release != info['sequence']:
+    raise SystemExit('Версия или ревизия сборки не соответствует подписанному манифесту')
+
+target = pathlib.Path(target_dir)
+for name, data in files.items():
+    destination = target / name
+    destination.write_bytes(data)
+    destination.chmod(0o755 if name == 'owrt-remote-hub.py' else 0o644)
+
+print('%s %s' % (version_text, release))
+PY
+	)" || die "не удалось загрузить и проверить подписанный комплект Hub"
+	[ -n "$hub_release_id" ] || die "не удалось определить версию установленного Hub"
+	HUB_INSTALLED_VERSION="$(printf '%s\n' "$hub_release_id" | awk '{print $1}')"
+	HUB_INSTALLED_RELEASE="$(printf '%s\n' "$hub_release_id" | awk '{print $2}')"
+	info "Установлен подписанный комплект Hub: $HUB_INSTALLED_VERSION-r$HUB_INSTALLED_RELEASE"
+}
+
 install_files() {
 	cache_bust="$(date +%s)"
 	$SUDO mkdir -p /opt/owrt-remote/static "$STATE_DIR" /etc/xray
-	$SUDO wget -O /opt/owrt-remote/owrt-remote-hub.py "$RAW_BASE/vps/owrt-remote-hub.py?v=$cache_bust" || die "не удалось загрузить Hub"
-	for component in hub_release.py hub_import.py hub_extensions.py hub_fleet_migration.py hub_fleet_api.py hub_fleet_driver.py hub_fleet_bootstrap.py update-public-key.pem log-maintenance.py router-models.json; do
-		$SUDO wget -O "/opt/owrt-remote/$component" "$RAW_BASE/vps/$component?v=$cache_bust" || die "не удалось загрузить $component"
-	done
-	install_mobile_api
+	install_hub_release
+	# Служебные файлы установщика (не входят в подписанный комплект) — из main.
+	$SUDO wget -O /opt/owrt-remote/hub_extensions.py "$RAW_BASE/vps/hub_extensions.py?v=$cache_bust" || die "не удалось загрузить hub_extensions.py"
 	$SUDO wget -O /opt/owrt-remote/owrt-remote-run.sh "$RAW_BASE/vps/owrt-remote-run.sh?v=$cache_bust"
 	$SUDO wget -O /etc/systemd/system/owrt-remote.service "$RAW_BASE/vps/owrt-remote.service?v=$cache_bust"
 	$SUDO wget -O /opt/owrt-remote/enable-https.sh "$RAW_BASE/vps/enable-https.sh?v=$cache_bust"
@@ -1109,7 +1186,12 @@ check_web_entry() {
 print_result() {
 	info ""
 	info "============================================================"
-	info "$APP_NAME — итог установки ($INSTALLER_VERSION)"
+	if [ -n "${HUB_INSTALLED_VERSION:-}" ] && [ -n "${HUB_INSTALLED_RELEASE:-}" ]; then
+		info "$APP_NAME — итог установки (Hub $HUB_INSTALLED_VERSION-r$HUB_INSTALLED_RELEASE)"
+	else
+		info "$APP_NAME — итог установки (версия Hub не определена)"
+	fi
+	info "Установщик: $INSTALLER_VERSION (диагностический номер)"
 	info "============================================================"
 	info "Режим TLS: ${OWRT_REMOTE_TLS_MODE}"
 	info "Конфиг:    $HUB_ENV"

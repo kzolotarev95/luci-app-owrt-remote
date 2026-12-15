@@ -43,6 +43,13 @@
 >
 > </div>
 
+> [!NOTE]
+> <div align="center">
+>
+> Удалённое обновление прошивки роутера (ASU/`owut`) в этот релиз **не входит** — это осознанное решение, задокументированное в [docs/FIRMWARE-NOT-IN-RELEASE.md](docs/FIRMWARE-NOT-IN-RELEASE.md).
+>
+> </div>
+
 <div align="center">
 
 <table width="100%" align="center">

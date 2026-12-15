@@ -13,6 +13,16 @@ HTTPS_PORT="${OWRT_REMOTE_HTTPS_PORT:-443}"
 PANEL_TLS_PORT="${OWRT_REMOTE_PANEL_TLS_PORT:-8444}"
 XRAY_LISTEN_PORT="${OWRT_REMOTE_XRAY_LISTEN_PORT:-8443}"
 CAMO_PORT="${OWRT_REMOTE_REALITY_CAMO_PORT:-9443}"
+# Внутренний слушатель прежних HTTPS-vhost (3x-ui/Xray): публичный 443 забирает
+# stream-мультиплексор, чужие домены и соединения без SNI уходят сюда.
+LEGACY_HTTPS_PORT="${OWRT_REMOTE_LEGACY_HTTPS_PORT:-10443}"
+# Временный loopback-вход для проверки SNI-маршрута до переключения публичного 443.
+SNI_TEST_PORT="${OWRT_REMOTE_SNI_TEST_PORT:-12443}"
+# Каталоги, где ищем чужие vhost (http) и stream-блоки. Только Debian/Ubuntu
+# layout — первая поддерживаемая схема по ТЗ; переопределяются для тестов/иных
+# layout через OWRT_REMOTE_NGINX_*_CONF_DIRS.
+NGINX_HTTP_CONF_DIRS="${OWRT_REMOTE_NGINX_HTTP_CONF_DIRS:-/etc/nginx/sites-enabled /etc/nginx/conf.d}"
+NGINX_STREAM_CONF_DIRS="${OWRT_REMOTE_NGINX_STREAM_CONF_DIRS:-/etc/nginx/modules-enabled /etc/nginx/stream.d}"
 EMAIL="${EMAIL:-}"
 STAGING="${STAGING:-0}"
 TLS_CERT_MODE=""
@@ -67,6 +77,12 @@ restore_nginx_state() {
 	[ -n "${SNAPSHOT_DIR:-}" ] || return 0
 	[ -f "$SNAPSHOT_DIR/nginx-config.tar" ] || return 0
 	warn "Возвращаю сохранённую конфигурацию nginx (откат)..."
+	# Восстанавливаем ровно то, что было в снапшоте: удаляем текущее дерево и
+	# распаковываем снапшот заново. `tar -x` сам по себе не удаляет файлы,
+	# созданные этим прогоном (stream-конфиг, перенесённые vhost), поэтому они
+	# остались бы и конфликтовали с восстановленными слушателями 443.
+	$SUDO rm -rf /etc/nginx
+	$SUDO mkdir -p /etc/nginx
 	$SUDO tar -C /etc/nginx -xf "$SNAPSHOT_DIR/nginx-config.tar"
 	# Снапшот снят до чистки дублей, поэтому откат возвращает и их: после untar
 	# на один порт снова два владельца, `nginx -t` красный (duplicate default
@@ -142,6 +158,123 @@ cleanup_stale_nginx_configs() {
 	$SUDO rmdir /etc/nginx/stream.d >/dev/null 2>&1 || true
 }
 
+# --- sni-mux: совместимость с работающей 3x-ui за nginx ----------------------
+# Публичные 80/443 остаются за nginx. Прежние HTTPS-vhost (3x-ui/Xray и другие
+# сайты) переносятся на внутренний слушатель $LEGACY_HTTPS_PORT, а публичный 443
+# забирает stream-мультиплексор по SNI. Переключение транзакционное: до правок
+# выясняем владельцев портов, наличие чужого stream и конфликты SNI; при
+# неоднозначности завершаемся с конкретной диагностикой, а сбой переключения
+# возвращает прежнюю конфигурацию (restore_nginx_state в EXIT-ловушке).
+
+# Все прежние сайты: слушают публичный 443 (до переноса) или внутренний
+# $LEGACY_HTTPS_PORT (после). Наши файлы (sites-*/owrt-remote) исключены.
+legacy_vhost_files() {
+	# Порт считается отдельным токеном: после `listen` и пробелов идёт либо
+	# `адрес:порт`, либо сразу `порт`. Так `listen 443 ssl` ловится, а `10443`
+	# или `8443` не путаются с `443`.
+	grep -REl -- '^[[:space:]]*listen[[:space:]]+([^[:space:];]*:)?(443|'"$LEGACY_HTTPS_PORT"')([[:space:];]|$)' \
+		$NGINX_HTTP_CONF_DIRS 2>/dev/null |
+		grep -vE '/sites-(enabled|available)/owrt-remote$' |
+		sort -u
+}
+
+# Только те прежние vhost, что ещё на публичном 443 — их и переносим.
+legacy_https_vhost_files() {
+	legacy_vhost_files | while IFS= read -r f; do
+		grep -Eq '^[[:space:]]*listen[[:space:]]+([^[:space:];]*:)?443([[:space:];]|$)' "$f" 2>/dev/null &&
+			printf '%s\n' "$f"
+	done
+}
+
+# Чужой stream-блок на публичном 443 (уже существующий SNI-мультиплексор).
+foreign_stream_files() {
+	grep -REl -- '^[[:space:]]*listen[[:space:]]+([^[:space:];]*:)?443([[:space:];]|$)' \
+		$NGINX_STREAM_CONF_DIRS 2>/dev/null |
+		grep -v '/99-owrt-remote-stream.conf$' |
+		sort -u
+}
+
+# server_name прежних vhost (точные имена без wildcard/regex) — для поиска
+# конфликта SNI с новыми доменами и для проверки старых маршрутов.
+legacy_server_names() {
+	files="$(legacy_vhost_files)"
+	[ -n "$files" ] || return 0
+	# shellcheck disable=SC2086
+	grep -Eh -- '^[[:space:]]*server_name[[:space:]]' $files 2>/dev/null |
+		sed -E 's/^[[:space:]]*server_name[[:space:]]+//; s/;[[:space:]]*$//; s/[[:space:]]*#.*$//' |
+		tr ' ' '\n' |
+		grep -vE '^(_|~|\*|\.)' |
+		grep -v '^$' |
+		sort -u
+}
+
+# Конфликт доменов: новый домен панели или Reality уже обслуживается прежним
+# vhost — sni-mux затенял бы этот сайт. Остановка до переключения.
+detect_sni_conflict() {
+	[ -n "$REALITY_HOST" ] || return 0
+	conflict=""
+	for name in $(legacy_server_names); do
+		case "$name" in
+			"$host"|"$REALITY_HOST") conflict="$conflict $name" ;;
+		esac
+	done
+	if [ -n "$conflict" ]; then
+		die "Конфликт SNI: домен(ы)$conflict уже обслуживаются прежним nginx-vhost. Выберите другие домены или освободите их в nginx; sni-mux не переключал публичный 443."
+	fi
+}
+
+# Перенос `listen ... 443 ... ssl` прежних vhost на внутренний слушатель
+# 127.0.0.1:$LEGACY_HTTPS_PORT (IPv6 — на [::1]). Меняются только listen-строки;
+# upstream, пути, TLS, WebSocket/gRPC и остальные директивы не трогаются.
+rewrite_legacy_https_listeners() {
+	files="$(legacy_https_vhost_files)"
+	[ -n "$files" ] || return 0
+	seen=""
+	for f in $files; do
+		[ -e "$f" ] || [ -L "$f" ] || continue
+		# Debian-компоновка: sites-enabled/x — симлинк на sites-available/x.
+		# Правка по симлинку через `sed -i` заменяет сам симлинк обычным файлом
+		# (цель остаётся старой), поэтому резолвим реальный путь и дедуплицируем.
+		real="$(readlink -f "$f" 2>/dev/null || printf '%s' "$f")"
+		case " $seen " in *" $real "*) continue ;; esac
+		seen="$seen $real"
+		info "Переношу HTTPS-vhost $real на внутренний слушатель 127.0.0.1:$LEGACY_HTTPS_PORT"
+		$SUDO sed -i --follow-symlinks -E \
+			-e "s#^([[:space:]]*listen[[:space:]]+)\\[::\\]:443([[:space:];].*)\$#\\1[::1]:${LEGACY_HTTPS_PORT}\\2#" \
+			-e "s#^([[:space:]]*listen[[:space:]]+)0\\.0\\.0\\.0:443([[:space:];].*)\$#\\1127.0.0.1:${LEGACY_HTTPS_PORT}\\2#" \
+			-e "s#^([[:space:]]*listen[[:space:]]+)\\*:443([[:space:];].*)\$#\\1127.0.0.1:${LEGACY_HTTPS_PORT}\\2#" \
+			-e "s#^([[:space:]]*listen[[:space:]]+)[^;[:space:]:]+:443([[:space:];].*)\$#\\1127.0.0.1:${LEGACY_HTTPS_PORT}\\2#" \
+			-e "s#^([[:space:]]*listen[[:space:]]+)443([[:space:];].*)\$#\\1127.0.0.1:${LEGACY_HTTPS_PORT}\\2#" \
+			"$real" || die "не удалось перенести $real на внутренний слушатель"
+	done
+}
+
+# После переноса на loopback прежние vhost видят адрес 127.0.0.1 (stream-мульти-
+# плексор), а не реальный IP клиента. Явно предупреждаем об IP-зависимых правилах,
+# чтобы изменение семантики ACL/журналов не прошло молча.
+warn_legacy_ip_acl() {
+	files="$(legacy_vhost_files)"
+	[ -n "$files" ] || return 0
+	# shellcheck disable=SC2086
+	if grep -REq -- '(^|[[:space:]])(allow|deny|geo|limit_conn|limit_req|real_ip)[[:space:]]' \
+		$files 2>/dev/null; then
+		warn "Перенесённые vhost содержат IP-зависимые правила (allow/deny/geo/limit_*/real_ip). После sni-mux они видят 127.0.0.1. Проверь ACL/журналы и при необходимости включи proxy_protocol вручную."
+	fi
+}
+
+# Подготовка sni-mux рядом с работающими сайтами: диагностика конфликтов ДО
+# правок, перенос прежних HTTPS-vhost на внутренний слушатель.
+prepare_sni_mux_legacy() {
+	[ -n "$REALITY_HOST" ] || return 0
+	foreign="$(foreign_stream_files)"
+	if [ -n "$foreign" ]; then
+		die "Найден чужой stream-блок на 443: $foreign. sni-mux не может безопасно добавить маршруты к существующему stream — остановка до переключения."
+	fi
+	detect_sni_conflict
+	rewrite_legacy_https_listeners
+	warn_legacy_ip_acl
+}
+
 apt_get() {
 	if ! command -v apt-get >/dev/null 2>&1; then
 		die "нужен Ubuntu/Debian с apt-get"
@@ -210,6 +343,22 @@ install_certbot() {
 	fi
 }
 
+remove_stock_default_site() {
+	# Убираем только штатный «Welcome to nginx» default-сайт: он забирает
+	# `listen 80 default_server` и конфликтует с нашим HTTP-vhost. Если default
+	# переделан админом под 3x-ui или свой сайт — не трогаем (совместимость).
+	for f in /etc/nginx/sites-enabled/default /etc/nginx/sites-available/default; do
+		[ -e "$f" ] || [ -L "$f" ] || continue
+		if grep -qi 'Welcome to nginx' "$f" 2>/dev/null ||
+			grep -qE '^[[:space:]]*#[[:space:]]*(Please see|You should look)' "$f" 2>/dev/null; then
+			$SUDO rm -f "$f"
+			info "Удалён штатный default-сайт nginx: $f"
+		else
+			warn "$f не похож на штатный default-сайт nginx — не удаляю; проверь, что на порту $HTTP_PORT нет лишнего default_server."
+		fi
+	done
+}
+
 install_nginx() {
 	info "Ставлю nginx для стабильного HTTPS..."
 	apt_get update
@@ -235,7 +384,7 @@ EOF
 	if [ "$policy_created" = "1" ]; then
 		$SUDO rm -f /usr/sbin/policy-rc.d
 	fi
-	$SUDO rm -f /etc/nginx/sites-enabled/default /etc/nginx/sites-available/default
+	remove_stock_default_site
 }
 
 ensure_openssl() {
@@ -274,7 +423,7 @@ server {
 }
 EOF
 	$SUDO ln -sf /etc/nginx/sites-available/owrt-remote /etc/nginx/sites-enabled/owrt-remote
-	$SUDO rm -f /etc/nginx/sites-enabled/default /etc/nginx/sites-available/default
+	remove_stock_default_site
 }
 
 start_nginx_http_bootstrap() {
@@ -417,6 +566,7 @@ EOF
 }
 
 write_reality_nginx() {
+	default_backend="${1:-$LEGACY_HTTPS_PORT}"
 	$SUDO mkdir -p /var/www/owrt-remote-status
 	if [ ! -e /var/www/owrt-remote-status/index.html ]; then
 		$SUDO tee /var/www/owrt-remote-status/index.html >/dev/null <<'EOF'
@@ -451,22 +601,27 @@ server {
 	root /var/www/owrt-remote-status;
 }
 EOF
-	# Debian/Ubuntu includes modules-enabled at nginx's top level.
-	# SNI-маршрут: панель → loopback TLS-терминатор; камуфляж и прочие SNI →
-	# Xray (8443). Камуфляж отдаёт Reality-fallback (dest=127.0.0.1:$CAMO_PORT),
-	# а не напрямую из stream: Reality-клиент приходит с SNI=$REALITY_HOST и
-	# должен попадать именно в Xray.
+	# Debian/Ubuntu включает modules-enabled на верхнем уровне nginx.
+	# SNI-маршрут: панель → loopback TLS-терминатор; камуфляж (Reality) → Xray
+	# Hub; чужие домены и без SNI → прежний маршрут по умолчанию (внутренний
+	# слушатель с перенесёнными HTTPS-vhost 3x-ui/Xray, либо камуфляж Reality,
+	# если прежних сайтов нет). Камуфляж отдаёт Reality-fallback
+	# (dest=127.0.0.1:$CAMO_PORT), а не напрямую из stream: Reality-клиент
+	# приходит с SNI=$REALITY_HOST и должен попадать именно в Xray.
 	$SUDO tee /etc/nginx/modules-enabled/99-owrt-remote-stream.conf >/dev/null <<EOF
 stream {
 	map \$ssl_preread_server_name \$owrt_remote_backend {
 		$host 127.0.0.1:$PANEL_TLS_PORT;
 		$REALITY_HOST 127.0.0.1:$XRAY_LISTEN_PORT;
-		default 127.0.0.1:$XRAY_LISTEN_PORT;
+		default 127.0.0.1:$default_backend;
 	}
 
 	server {
 		listen $HTTPS_PORT;
 		listen [::]:$HTTPS_PORT;
+		# Диагностический loopback-вход: тот же map, что и публичный 443, —
+		# позволяет проверять SNI-маршрут до/после переключения и при откате.
+		listen 127.0.0.1:$SNI_TEST_PORT;
 		ssl_preread on;
 		proxy_pass \$owrt_remote_backend;
 	}
@@ -497,7 +652,15 @@ enable_nginx_tls() {
 	hsts_line=""
 	panel_listen="listen $HTTPS_PORT ssl;"
 	if [ -n "$REALITY_HOST" ]; then
-		write_reality_nginx
+		# Перенос прежних HTTPS-vhost на внутренний слушатель и диагностика
+		# конфликтов ДО переключения публичного 443.
+		prepare_sni_mux_legacy
+		# default-маршрут stream: прежние сайты (если есть) — на внутренний
+		# слушатель 10443; при чистой установке чужие SNI и соединения без SNI
+		# уходят на камуфляж Reality.
+		legacy_default="$LEGACY_HTTPS_PORT"
+		[ -z "$(legacy_vhost_files)" ] && legacy_default="$CAMO_PORT"
+		write_reality_nginx "$legacy_default"
 		panel_listen="listen 127.0.0.1:$PANEL_TLS_PORT ssl;"
 	fi
 	[ -f "$cert_path" ] || die "не найден сертификат: $cert_path"
@@ -585,7 +748,7 @@ $hsts_line
 }
 EOF
 	$SUDO ln -sf /etc/nginx/sites-available/owrt-remote /etc/nginx/sites-enabled/owrt-remote
-	$SUDO rm -f /etc/nginx/sites-enabled/default /etc/nginx/sites-available/default
+	remove_stock_default_site
 
 	$SUDO mkdir -p /etc/letsencrypt/renewal-hooks/deploy
 	$SUDO tee /etc/letsencrypt/renewal-hooks/deploy/owrt-remote-restart.sh >/dev/null <<'EOF'
@@ -631,6 +794,35 @@ http_code() { # http_code <url> [resolve-host:port]
 	fi
 }
 
+verify_legacy_routes() {
+	# Прежние HTTPS-сайты обязаны отвечать и напрямую (внутренний слушатель
+	# $LEGACY_HTTPS_PORT), и через публичный 443 (stream default → тот же
+	# слушатель). Проверяем по точным server_name прежних vhost; «000»/пусто —
+	# это разрыв соединения/TLS, а не ответ сайта.
+	names="$(legacy_server_names)"
+	[ -n "$names" ] || { info "Прежних HTTPS-vhost не обнаружено — default-маршрут sni-mux ведёт на камуфляж."; return 0; }
+	broken=0
+	count=0
+	for name in $names; do
+		count=$((count + 1))
+		[ "$count" -le 10 ] || break
+		direct="$(http_code "https://$name:$LEGACY_HTTPS_PORT/" "$name:$LEGACY_HTTPS_PORT:127.0.0.1")"
+		public="$(http_code "https://$name/" "$name:$HTTPS_PORT:127.0.0.1")"
+		if [ -n "$direct" ] && [ "$direct" != "000" ]; then
+			info "Старый сайт $name: внутренний :$LEGACY_HTTPS_PORT → $direct, публичный :$HTTPS_PORT → ${public:-нет ответа}"
+		else
+			warn "Старый сайт $name не отвечает на внутреннем слушателе :$LEGACY_HTTPS_PORT (код: ${direct:-нет ответа})"
+			broken=1
+		fi
+		if [ -z "$public" ] || [ "$public" = "000" ]; then
+			warn "Старый сайт $name не отвечает через публичный :$HTTPS_PORT (stream default)"
+			broken=1
+		fi
+	done
+	[ "$count" -eq 0 ] || info "Проверено прежних HTTPS-сайтов: $count"
+	return "$broken"
+}
+
 verify_nginx_runtime() {
 	# nginx -t проверяет только синтаксис: два stream-сервера на одном порту и
 	# два блока на одном loopback-порту он пропускает. Поэтому проверяем
@@ -660,6 +852,15 @@ verify_nginx_runtime() {
 			warn "Камуфляжная страница 127.0.0.1:$CAMO_PORT не отвечает (код: ${camo_page:-нет ответа})"
 			broken=1
 		fi
+		# Диагностический loopback SNI-вход должен повторять маршрут публичного 443.
+		test_entry="$(http_code "https://$host:$SNI_TEST_PORT/health" "$host:$SNI_TEST_PORT:127.0.0.1")"
+		if [ "$test_entry" = "200" ]; then
+			info "Временный SNI-вход 127.0.0.1:$SNI_TEST_PORT → панель: 200"
+		else
+			warn "Временный SNI-вход 127.0.0.1:$SNI_TEST_PORT не отвечает (код: ${test_entry:-нет ответа})"
+			broken=1
+		fi
+		verify_legacy_routes || broken=1
 	else
 		panel_code="$(http_code "https://$host/health" "$host:$HTTPS_PORT:127.0.0.1")"
 		if [ "$panel_code" = "200" ]; then
