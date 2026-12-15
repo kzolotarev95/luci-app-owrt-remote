@@ -373,19 +373,19 @@ OWRT Hub для Android 8.0+. Версия приложения - **0.3.21-v202*
 
 </div>
 
-<p align="center"><sub>Архив Android 0.3.12-v125. Актуальный APK 0.3.21-v202 доступен по ссылке выше.</sub></p>
+<p align="center"><sub>Экраны Android 0.3.21-v202 сняты в эмуляторе с демонстрационными данными.</sub></p>
 
 <div align="center">
 
 <table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-connect.jpg"><img src="assets/screenshots/v125-android-connect.jpg" alt="OWRT Hub Android 0.3.12-v125 — Подключение к своему Hub" width="300" /></a>
+<a href="assets/screenshots/v202-android-connect.png"><img src="assets/screenshots/v202-android-connect.png" alt="OWRT Hub Android 0.3.21-v202 — Подключение к своему Hub" width="300" /></a>
 <br><b>Подключение к своему Hub</b><br>
 <sub>Введите адрес своего Hub и порт подключения.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-login.jpg"><img src="assets/screenshots/v125-android-login.jpg" alt="OWRT Hub Android 0.3.12-v125 — Авторизация" width="300" /></a>
+<a href="assets/screenshots/v202-android-login.png"><img src="assets/screenshots/v202-android-login.png" alt="OWRT Hub Android 0.3.21-v202 — Авторизация" width="300" /></a>
 <br><b>Авторизация</b><br>
 <sub>Нативный вход с капчей и двухфакторной защитой.</sub>
 </td>
@@ -399,12 +399,12 @@ OWRT Hub для Android 8.0+. Версия приложения - **0.3.21-v202*
 <table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-dashboard.jpg"><img src="assets/screenshots/v125-android-dashboard.jpg" alt="OWRT Hub Android 0.3.12-v125 — Дашборд Android" width="300" /></a>
+<a href="assets/screenshots/v202-android-dashboard.png"><img src="assets/screenshots/v202-android-dashboard.png" alt="OWRT Hub Android 0.3.21-v202 — Дашборд Android" width="300" /></a>
 <br><b>Дашборд Android</b><br>
 <sub>Количество роутеров, состояние Xray, ресурсы VPS и карта подключений.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-map.jpg"><img src="assets/screenshots/v125-android-map.jpg" alt="OWRT Hub Android 0.3.12-v125 — Карта подключений" width="300" /></a>
+<a href="assets/screenshots/v202-android-map.png"><img src="assets/screenshots/v202-android-map.png" alt="OWRT Hub Android 0.3.21-v202 — Карта подключений" width="300" /></a>
 <br><b>Карта подключений</b><br>
 <sub>Фотографии моделей, онлайн/офлайн и раскрытие полного списка.</sub>
 </td>
@@ -418,12 +418,12 @@ OWRT Hub для Android 8.0+. Версия приложения - **0.3.21-v202*
 <table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-routers.jpg"><img src="assets/screenshots/v125-android-routers.jpg" alt="OWRT Hub Android 0.3.12-v125 — Роутеры" width="300" /></a>
+<a href="assets/screenshots/v202-android-routers.png"><img src="assets/screenshots/v202-android-routers.png" alt="OWRT Hub Android 0.3.21-v202 — Роутеры" width="300" /></a>
 <br><b>Роутеры</b><br>
 <sub>Группы, заметки, фотографии, показатели и изменение порядка карточек.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-router.jpg"><img src="assets/screenshots/v125-android-router.jpg" alt="OWRT Hub Android 0.3.12-v125 — Состояние устройства" width="300" /></a>
+<a href="assets/screenshots/v202-android-router.png"><img src="assets/screenshots/v202-android-router.png" alt="OWRT Hub Android 0.3.21-v202 — Состояние устройства" width="300" /></a>
 <br><b>Состояние устройства</b><br>
 <sub>Данные выбранного роутера, настройки Xray, админка и SSH.</sub>
 </td>
@@ -437,12 +437,12 @@ OWRT Hub для Android 8.0+. Версия приложения - **0.3.21-v202*
 <table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-settings.jpg"><img src="assets/screenshots/v125-android-settings.jpg" alt="OWRT Hub Android 0.3.12-v125 — Настройки приложения" width="300" /></a>
+<a href="assets/screenshots/v202-android-settings.png"><img src="assets/screenshots/v202-android-settings.png" alt="OWRT Hub Android 0.3.21-v202 — Настройки приложения" width="300" /></a>
 <br><b>Настройки приложения</b><br>
 <sub>Рабочее пространство, инструменты управления и параметры Hub.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-menu.jpg"><img src="assets/screenshots/v125-android-menu.jpg" alt="OWRT Hub Android 0.3.12-v125 — Боковое меню" width="300" /></a>
+<a href="assets/screenshots/v202-android-menu.png"><img src="assets/screenshots/v202-android-menu.png" alt="OWRT Hub Android 0.3.21-v202 — Боковое меню" width="300" /></a>
 <br><b>Боковое меню</b><br>
 <sub>Быстрый переход между разделами, управление, настройки и сообщество.</sub>
 </td>
