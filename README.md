@@ -21,7 +21,7 @@
 
 <h3>Удалённый доступ к OpenWrt через свой VPS</h3>
 
-<p>Сказать спасибо ❤️ — <a href="https://donate.zks95.ugnss.ru">donate.zks95.ugnss.ru</a></p>
+<p>Сказать спасибо ❤️ - <a href="https://donate.zks95.ugnss.ru">donate.zks95.ugnss.ru</a></p>
 
 </div>
 
@@ -220,7 +220,7 @@ owrt-remote heartbeat
 ### OWRT Veil - резервный транспорт (OpenWrt)
 
 OWRT Veil держит SSH и LuCI доступными через ваш VPS, когда основной Xray
-недоступен. Ставится нативный клиент (пакет `owrt-veil-c`, около 0,32 МиБ с libsodium
+недоступен. Ставится нативный клиент (пакет `owrt-veil-c`, около 0,32 МиБ.
 
 Установка или обновление Veil (идемпотентно, ключи и регистрация сохраняются):
 
@@ -247,16 +247,11 @@ owrt-veil status
 owrt-veil device-pub
 ```
 
-При удалении без `OWRT_VEIL_REMOVE_PURGE=1` ключи (`/etc/owrt-veil/device.key`,
-`device.pub`, `hub.pub`) и регистрация (`/etc/config/owrtveil`) сохраняются —
-повторная установка подхватит их без новой регистрации на гейтвее. При миграции
-со старого Python-клиента ключи и регистрация также переносятся автоматически.
-
 <div align="center">
 
 ### 📱 Android-приложение OWRT Hub
 
-OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v202**. [Скачать APK из GitHub Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r6/OWRT-Hub-Android-0.3.21-v202.apk).
+OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v202**. [Скачать APK из GitHub Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r9/OWRT-Hub-Android-0.3.21-v202.apk).
 
 </div>
 
@@ -1038,63 +1033,8 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 
 <br>
 
-<b>OWRT Hub</b> — свой VPS, свой доступ, свои роутеры под контролем.
+<b>OWRT Hub</b> - свой VPS, свой доступ, свои роутеры под контролем.
 
 <br><br>
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:F97316,45:7C3AED,100:00A3E0&height=120&section=footer" alt="Footer" width="100%" />
-
-</div>
-> Обновление прошивки через панель и интеграция `owut` не входят в v202-r7. [Что входит в релиз](docs/FIRMWARE-NOT-IN-RELEASE.md).
-
-### Восстановление штатного обновления панели
-
-Если установленная сборка v202-r7 сообщает «неподдерживаемый или повреждённый манифест», выполните на роутере по SSH:
-
-```sh
-wget -O /tmp/repair-router-update.sh https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/repair-router-update.sh && sh /tmp/repair-router-update.sh
-```
-
-Скрипт проверяет подпись манифеста встроенным публичным ключом роутера, сверяет хеш обновляющего скрипта и сохраняет старую копию. Затем он запускает штатное обновление. Для v202-r6 сначала используйте обычную команду `sh /usr/lib/owrt-remote/upgrade.sh`.
-
-### Veil Gateway на VPS
-
-Новая установка Hub из `main` автоматически ставит Veil Gateway и, при
-включённом UFW, добавляет правило `ufw allow 8446/tcp` (текущий режим UFW и
-существующие правила сохраняются). Чтобы пропустить этот шаг при установке,
-задайте `OWRT_REMOTE_INSTALL_VEIL=0`.
-
-Установщик идемпотентен: повторный запуск сохраняет ключи (`/var/lib/owrt-veil/`)
-и конфигурацию (`/etc/owrt-veil/gateway.env`).
-
-Если Hub уже установлен (например, после обновления с v202-r8), установите или
-обновите Gateway одной из команд по SSH на VPS:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/install.sh -o /tmp/owrt-install.sh && sudo sh /tmp/owrt-install.sh veil
-# или эквивалент без Hub-установщика:
-curl -fsSL https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/install-veil-gateway.sh -o /tmp/install-veil-gateway.sh && sudo sh /tmp/install-veil-gateway.sh
-```
-
-Проверка после установки (на VPS):
-
-```sh
-sudo systemctl status owrt-veil-gateway --no-pager -l
-sudo ss -lntp | grep ':8446'
-curl -sS http://127.0.0.1:8098/health
-sudo ufw status | grep 8446
-```
-
-Подключение Veil-клиента проверяется из карточки роутера: кнопка
-«Подключить Veil» выдаёт одноразовую команду для первого соединения роутера.
-
-Откат: перед обновлением сделайте резервную копию, после сбоя восстановите её:
-
-```sh
-sudo /opt/owrt-veil/owrt-veil-backup.sh /root/veil-backup-$(date +%Y%m%d).tar.gz
-sudo /opt/owrt-veil/owrt-veil-rollback.sh /root/veil-backup-YYYYMMDD.tar.gz
-```
-
-Разрешите входящий TCP 8446, если его фильтрует VPS или провайдер. API Gateway
-слушает только локальный адрес. Затем откройте карточку роутера и нажмите
-«Подключить Veil».
