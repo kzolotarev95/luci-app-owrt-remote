@@ -15,7 +15,7 @@
   <img alt="VPS" src="https://img.shields.io/badge/VPS-hub-7C3AED?style=flat-square">
   <img alt="Xray" src="https://img.shields.io/badge/Xray-reverse-F97316?style=flat-square">
   <img alt="Nginx" src="https://img.shields.io/badge/Nginx-HTTPS-22C55E?style=flat-square&logo=nginx&logoColor=white">
-  <img alt="Build" src="https://img.shields.io/badge/Build-v201--r4-A855F7?style=flat-square">
+  <img alt="Build" src="https://img.shields.io/badge/Build-v202--r7-A855F7?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square">
 </p>
 
@@ -232,7 +232,7 @@ owrt-veil device-pub
 
 ### Android-приложение OWRT Hub
 
-OWRT Hub для Android 8.0+. Версия приложения — **0.3.18-v202**. [Скачать APK из GitHub Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r3/OWRT-Hub-Android-0.3.18-v202.apk).
+OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v202**. [Скачать APK из GitHub Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r9/OWRT-Hub-Android-0.3.21-v202.apk).
 
 <h2> Схема работы</h2>
 
@@ -254,7 +254,7 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.18-v20
 
 <h2> Скриншоты интерфейса</h2>
 
-<p><sub>Веб-панели OWRT Hub v125 и Android-приложение 0.3.21-v202. Демонстрационные данные. Нажмите на изображение, чтобы открыть его в полном размере.</sub></p>
+<p><sub>Архивные скриншоты веб-панели OWRT Hub v125 и актуальные экраны Android 0.3.21-v202. Демонстрационные данные. Нажмите на изображение, чтобы открыть его в полном размере.</sub></p>
 
 <table>
 <tr><td align="center">
@@ -952,3 +952,4 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:F97316,45:7C3AED,100:00A3E0&height=120&section=footer" alt="Footer" width="100%" />
 
 </div>
+
