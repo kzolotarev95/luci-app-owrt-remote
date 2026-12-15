@@ -142,6 +142,21 @@ password: <случайный пароль из вывода установщи�
 
 <div align="center">
 
+### Перед установкой
+
+Нужно: VPS Ubuntu 22.04/24.04/26.04, публичный IPv4, root или sudo, роутер OpenWrt 23.05/24.10/25.12. Для sni-mux нужны два домена с DNS A-записями на IP VPS. Откройте TCP 80 и 443.
+
+### Режимы подключения
+
+| Режим | Домены | Порты | Назначение |
+|---|---:|---:|---|
+| managed | 1 | 80, 443, 8445 | HTTPS и отдельный Xray |
+| sni-mux | 2 | 80, 443 | Hub и Reality через 443 |
+| external | зависит от прокси | зависит от прокси | Внешний прокси |
+| none | нет | HTTP | Локальная проверка |
+
+Пример DNS: hub.example.com и status.example.com должны иметь A-записи на IP VPS.
+
 ### VPS: поставить Hub, Xray, firewall и HTTPS одной командой
 
 </div>
@@ -737,6 +752,10 @@ owrt-remote heartbeat
 
 <div align="center">
 
+### Безопасность
+
+Сохраните пароль Hub и резервную копию. Не публикуйте пароли, токены и ключи. Не открывайте LuCI и SSH роутера в интернет.
+
 ## 🧯 Частые проблемы
 
 </div>
@@ -1032,6 +1051,7 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 <img src="assets/owrt-hub-readme-footer.png" alt="OWRT Hub — LuCI и SSH через свой VPS" width="100%" />
 
 </div>
+
 
 
 
