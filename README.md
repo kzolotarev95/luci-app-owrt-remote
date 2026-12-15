@@ -19,7 +19,14 @@
   <img alt="License" src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square">
 </p>
 
-<h3>Удалённый доступ к OpenWrt через свой VPS</h3> Сказать спасибо ❤️ : https://donate.zks95.ugnss.ru
+<h3>Удалённый доступ к OpenWrt через свой VPS</h3>
+
+
+<h2>Спасибо за поддержку</h2>
+
+<img src="docs/supporter-wall.svg" width="800" alt="Ники донатеров ZKS95. Текстовый список доступен по ссылке ниже." />
+
+<p><a href="https://donate.zks95.ugnss.ru/donate#supporters"><img src="docs/all-supporters.svg" width="176" height="44" alt="Все донатеры" /></a></p>
 
 
 <div align="center">
@@ -182,6 +189,47 @@ owrt-remote status
 owrt-remote heartbeat
 ```
 
+### OWRT Veil — резервный транспорт (OpenWrt)
+
+OWRT Veil держит SSH и LuCI доступными через ваш VPS, когда основной Xray
+недоступен. Ставится нативный клиент (пакет `owrt-veil-c`, бинарник ~0.32 МиБ
+вместо Python-стека ~18 МиБ). `install.sh` ставит или обновляет Veil
+автоматически, если платформа поддерживается (OpenWrt 23.05/24.10/25.12,
+opkg/apk) и хватает места в writable overlay и `/tmp`; при нехватке места или
+неподдерживаемой платформе Veil пропускается, а панель всё равно ставится.
+
+Команды ниже предназначены только для OpenWrt — запускайте их на роутере по SSH.
+
+Установка или обновление Veil (идемпотентно, ключи и регистрация сохраняются):
+
+```sh
+wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/files/usr/lib/owrt-remote/veil.sh?v=$(date +%s)" | sh -s install
+```
+
+Удаление Veil (основной пакет панели и общие зависимости libsodium/libgcc сохраняются):
+
+```sh
+sh /usr/lib/owrt-remote/veil.sh remove
+```
+
+Полное удаление вместе с ключами и регистрацией:
+
+```sh
+OWRT_VEIL_REMOVE_PURGE=1 sh /usr/lib/owrt-remote/veil.sh remove
+```
+
+Проверка состояния:
+
+```sh
+owrt-veil status
+owrt-veil device-pub
+```
+
+При удалении без `OWRT_VEIL_REMOVE_PURGE=1` ключи (`/etc/owrt-veil/device.key`,
+`device.pub`, `hub.pub`) и регистрация (`/etc/config/owrtveil`) сохраняются —
+повторная установка подхватит их без новой регистрации на гейтвее. При миграции
+со старого Python-клиента ключи и регистрация также переносятся автоматически.
+
 ### Android-приложение OWRT Hub
 
 OWRT Hub для Android 8.0+. Версия приложения — **0.3.18-v202**. [Скачать APK из GitHub Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r3/OWRT-Hub-Android-0.3.18-v202.apk).
@@ -194,6 +242,8 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.18-v20
   <img src="assets/screenshots/scheme.svg" alt="Схема работы OWRT Hub" width="900">
 </p>
 
+<p align="center"><sub>SNI-mux использует один внешний TCP 443. Панель Hub выбирается по домену панели, а Xray Reality — по SNI домена маскировки. Роутер устанавливает исходящее соединение с VPS, поэтому входящие порты на роутере не открываются.</sub></p>
+
 <div align="center">
 
 </div>
@@ -204,7 +254,7 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.18-v20
 
 <h2> Скриншоты интерфейса</h2>
 
-<p><sub>Архив снимков OWRT Hub v125 · Android 0.3.12-v125. Снимки прежних интерфейсов с демонстрационными данными. Нажмите на изображение, чтобы открыть его в полном размере.</sub></p>
+<p><sub>Веб-панели OWRT Hub v125 и Android-приложение 0.3.21-v202. Демонстрационные данные. Нажмите на изображение, чтобы открыть его в полном размере.</sub></p>
 
 <table>
 <tr><td align="center">
@@ -269,17 +319,17 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.18-v20
 
 <a id="android-screenshots"></a>
 <h3>Android-приложение</h3>
-<p><sub>Настоящие экраны APK 0.3.12-v125, снятые в Android-эмуляторе. <a href="android/README.md">Установка и возможности приложения</a>.</sub></p>
+<p><sub>Экраны Android 0.3.21-v202 сняты в эмуляторе с демонстрационными данными. <a href="android/README.md">Установка и возможности приложения</a>.</sub></p>
 
 <table>
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-connect.jpg"><img src="assets/screenshots/v125-android-connect.jpg" alt="OWRT Hub Android 0.3.12-v125 — Подключение к своему Hub" width="300" /></a>
+<a href="assets/screenshots/v202-android-connect.png"><img src="assets/screenshots/v202-android-connect.png" alt="OWRT Hub Android 0.3.21-v202 — Подключение к своему Hub" width="300" /></a>
 <br><b>Подключение к своему Hub</b><br>
 <sub>Введите адрес своего Hub и порт подключения.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-login.jpg"><img src="assets/screenshots/v125-android-login.jpg" alt="OWRT Hub Android 0.3.12-v125 — Авторизация" width="300" /></a>
+<a href="assets/screenshots/v202-android-login.png"><img src="assets/screenshots/v202-android-login.png" alt="OWRT Hub Android 0.3.21-v202 — Авторизация" width="300" /></a>
 <br><b>Авторизация</b><br>
 <sub>Нативный вход с капчей и двухфакторной защитой.</sub>
 </td>
@@ -289,12 +339,12 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.18-v20
 <table>
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-dashboard.jpg"><img src="assets/screenshots/v125-android-dashboard.jpg" alt="OWRT Hub Android 0.3.12-v125 — Дашборд Android" width="300" /></a>
+<a href="assets/screenshots/v202-android-dashboard.png"><img src="assets/screenshots/v202-android-dashboard.png" alt="OWRT Hub Android 0.3.21-v202 — Дашборд Android" width="300" /></a>
 <br><b>Дашборд Android</b><br>
 <sub>Количество роутеров, состояние Xray, ресурсы VPS и карта подключений.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-map.jpg"><img src="assets/screenshots/v125-android-map.jpg" alt="OWRT Hub Android 0.3.12-v125 — Карта подключений" width="300" /></a>
+<a href="assets/screenshots/v202-android-map.png"><img src="assets/screenshots/v202-android-map.png" alt="OWRT Hub Android 0.3.21-v202 — Карта подключений" width="300" /></a>
 <br><b>Карта подключений</b><br>
 <sub>Фотографии моделей, онлайн/офлайн и раскрытие полного списка.</sub>
 </td>
@@ -304,12 +354,12 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.18-v20
 <table>
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-routers.jpg"><img src="assets/screenshots/v125-android-routers.jpg" alt="OWRT Hub Android 0.3.12-v125 — Роутеры" width="300" /></a>
+<a href="assets/screenshots/v202-android-routers.png"><img src="assets/screenshots/v202-android-routers.png" alt="OWRT Hub Android 0.3.21-v202 — Роутеры" width="300" /></a>
 <br><b>Роутеры</b><br>
 <sub>Группы, заметки, фотографии, показатели и изменение порядка карточек.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-router.jpg"><img src="assets/screenshots/v125-android-router.jpg" alt="OWRT Hub Android 0.3.12-v125 — Состояние устройства" width="300" /></a>
+<a href="assets/screenshots/v202-android-router.png"><img src="assets/screenshots/v202-android-router.png" alt="OWRT Hub Android 0.3.21-v202 — Состояние устройства" width="300" /></a>
 <br><b>Состояние устройства</b><br>
 <sub>Данные выбранного роутера, настройки Xray, админка и SSH.</sub>
 </td>
@@ -319,12 +369,12 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.18-v20
 <table>
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-settings.jpg"><img src="assets/screenshots/v125-android-settings.jpg" alt="OWRT Hub Android 0.3.12-v125 — Настройки приложения" width="300" /></a>
+<a href="assets/screenshots/v202-android-settings.png"><img src="assets/screenshots/v202-android-settings.png" alt="OWRT Hub Android 0.3.21-v202 — Настройки приложения" width="300" /></a>
 <br><b>Настройки приложения</b><br>
 <sub>Рабочее пространство, инструменты управления и параметры Hub.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-android-menu.jpg"><img src="assets/screenshots/v125-android-menu.jpg" alt="OWRT Hub Android 0.3.12-v125 — Боковое меню" width="300" /></a>
+<a href="assets/screenshots/v202-android-menu.png"><img src="assets/screenshots/v202-android-menu.png" alt="OWRT Hub Android 0.3.21-v202 — Боковое меню" width="300" /></a>
 <br><b>Боковое меню</b><br>
 <sub>Быстрый переход между разделами, управление, настройки и сообщество.</sub>
 </td>
@@ -844,11 +894,18 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 │   │   └── пункт меню LuCI: Службы -> OpenWrt Remote
 │   └── usr/share/rpcd/acl.d/luci-app-owrt-remote.json
 │       └── права LuCI/rpcd
+├── package/
+│   └── пакеты OpenWrt для агента и owrt-veil
+├── scripts/
+│   ├── router-update-manifest.py
+│   │   └── генерация подписанного манифеста обновления роутера
+│   └── xray-router-port-policy.py
+│       └── проверка портов и транспортов Xray
 └── vps/
     ├── install-vps.sh
-    │   └── установка Hub, Xray, firewall и HTTPS через nginx
+    │   └── установка Hub, Xray, firewall и HTTPS/SNI-mux
     ├── enable-https.sh
-    │   └── включение HTTPS/443 через nginx вручную
+    │   └── включение HTTPS или SNI-mux для панели и Xray
     ├── uninstall-vps.sh
     │   └── удаление Hub с VPS
     ├── owrt-remote-hub.py
