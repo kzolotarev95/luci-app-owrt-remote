@@ -252,12 +252,9 @@ owrt-veil device-pub
 
 ### 📱 Android-приложение OWRT Hub
 
-OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v202**. [Скачать APK из GitHub Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r9/OWRT-Hub-Android-0.3.21-v202.apk).
+OWRT Hub для Android 8.0+. Версия приложения - **0.3.21-v202**. [Скачать APK из GitHub Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r9/OWRT-Hub-Android-0.3.21-v202.apk).
 
 </div>
-
-В карточке роутера приложение показывает состояние Veil и активный канал.
-При доступном Veil можно открыть LuCI или SSH через резервный туннель.
 
 ---
 
