@@ -561,6 +561,15 @@ OWRT Hub для Android 8.0+. Версия приложения - **0.3.21-v202*
 <td align="center"> <b>Doctor / Status</b></td>
 <td align="center">Команды диагностики на OpenWrt</td>
 </tr>
+
+<tr><td align="center"><b>SNI-mux</b></td><td align="center">Hub и Xray Reality через один TCP 443</td></tr>
+<tr><td align="center"><b>OWRT Veil</b></td><td align="center">Резервный транспорт через VPS</td></tr>
+<tr><td align="center"><b>Tachyon</b></td><td align="center">Проверка и восстановление доступности</td></tr>
+<tr><td align="center"><b>Обновления и откат</b></td><td align="center">SHA256, подпись и резервная копия</td></tr>
+<tr><td align="center"><b>Файловый менеджер</b></td><td align="center">Управление файлами роутера из Hub</td></tr>
+<tr><td align="center"><b>Метрики и карта</b></td><td align="center">Ресурсы VPS и доступность устройств</td></tr>
+<tr><td align="center"><b>Android-клиент</b></td><td align="center">Мобильный доступ к Hub</td></tr>
+<tr><td align="center"><b>Управление парком</b></td><td align="center">Группы, заметки и несколько роутеров</td></tr>
 </table>
 
 </div>
@@ -1051,6 +1060,7 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 <img src="assets/owrt-hub-readme-footer.png" alt="OWRT Hub — LuCI и SSH через свой VPS" width="100%" />
 
 </div>
+
 
 
 
