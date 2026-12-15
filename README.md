@@ -987,6 +987,10 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 │   │   └── пункт меню LuCI: Службы -> OpenWrt Remote
 │   └── usr/share/rpcd/acl.d/luci-app-owrt-remote.json
 │       └── права LuCI/rpcd
+├── package/
+│   └── пакеты OpenWrt для агента и owrt-veil
+├── scripts/
+│   └── служебные скрипты манифеста обновлений и политики Xray
 └── vps/
     ├── install-vps.sh
     │   └── установка Hub, Xray, firewall и HTTPS через nginx
@@ -1028,3 +1032,4 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 <img src="assets/owrt-hub-readme-footer.png" alt="OWRT Hub — LuCI и SSH через свой VPS" width="100%" />
 
 </div>
+
