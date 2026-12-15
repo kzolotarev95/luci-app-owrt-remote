@@ -36,32 +36,37 @@ def main():
     if not names:
         raise SystemExit("No donor names found")
 
-    height = 20 + 42 * ((len(names) + 1) // 2)
+    height = 32 + 30 * ((len(names) + 1) // 2)
     svg = ET.Element("svg", {
         "xmlns": "http://www.w3.org/2000/svg", "viewBox": f"0 0 640 {height}",
     })
     ET.SubElement(svg, "style").text = """
-        .snow { animation: fall 4s linear infinite; }
-        @keyframes fall { to { transform: translateY(84px); } }
-        @media (prefers-reduced-motion: reduce) { .snow { animation: none; } }
+        .signal { animation: travel 3s ease-out both; }
+        @keyframes travel { from { stroke-dashoffset: 210; } to { stroke-dashoffset: -210; } }
+        @media (prefers-reduced-motion: reduce) { .signal { display: none; } }
     """
     ET.SubElement(svg, "rect", width="640", height=str(height), rx="14", fill="#080e1b")
-    snow = ET.SubElement(svg, "g", {"class": "snow", "fill": "#73bddf"})
-    for y in range(-84, height, 42):
-        for x in (7, 318, 323, 633):
-            ET.SubElement(snow, "circle", cx=str(x), cy=str(y + x % 23), r="1.4")
+    trace = "M 28 14 H 252 L 264 22 H 376 L 388 14 H 612"
+    ET.SubElement(svg, "path", d=trace, fill="none", stroke="#284459")
+    ET.SubElement(svg, "path", {"class": "signal", "d": trace, "fill": "none",
+                              "stroke": "#7dd3fc", "stroke-width": "2",
+                              "stroke-linecap": "round", "stroke-dasharray": "32 700",
+                              "pathLength": "200"})
+    rails = ET.SubElement(svg, "path", stroke="#284459")
+    last_row = 42 + 30 * ((len(names) - 1) // 2)
+    rails.set("d", f"M 28 14 V {last_row} M 340 22 V {last_row}")
 
     for index, name in enumerate(names):
-        x = 16 + index % 2 * 312
-        y = 10 + index // 2 * 42
-        ET.SubElement(svg, "rect", x=str(x), y=str(y), width="296", height="36",
-                      rx="8", fill="#111b2d")
+        x = 28 + index % 2 * 312
+        y = 42 + index // 2 * 30
+        ET.SubElement(svg, "path", d=f"M {x} {y} h 12", stroke="#284459")
+        ET.SubElement(svg, "circle", cx=str(x), cy=str(y), r="3", fill="#7dd3fc")
         label = ET.SubElement(svg, "text", {
-            "x": str(x + 148), "y": str(y + 24), "text-anchor": "middle",
+            "x": str(x + 20), "y": str(y + 6),
             "font-family": "system-ui, sans-serif", "font-size": "20", "fill": "#eff6ff",
         })
-        if len(name) > 23:
-            label.set("textLength", "270")
+        if len(name) > 20:
+            label.set("textLength", "250")
             label.set("lengthAdjust", "spacingAndGlyphs")
         label.text = name
 
