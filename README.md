@@ -23,7 +23,7 @@
 
 <p align="center">
   <a href="https://donate.zks95.ugnss.ru/donate#supporters">
-    <img src="https://img.shields.io/badge/❤️_Спасибо_каждому_за_поддержку-OWRT_Hub-00D084?style=for-the-badge" alt="Спасибо каждому за поддержку">
+    <img src="https://img.shields.io/badge/_Спасибо_каждому_за_поддержку-OWRT_Hub-00D084?style=for-the-badge" alt="Спасибо каждому за поддержку">
   </a>
 </p>
 
