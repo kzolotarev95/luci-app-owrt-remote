@@ -1,140 +1,101 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 692">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 398">
   <style>
-        .signal { animation: travel 3s ease-out both; }
-        @keyframes travel { from { stroke-dashoffset: 210; } to { stroke-dashoffset: -210; } }
-        @media (prefers-reduced-motion: reduce) { .signal { display: none; } }
+        .name { animation: colors 7s ease-in-out infinite; }
+        @keyframes colors {
+            0%, 100% { fill: #a5e8ff; }
+            25% { fill: #d6bcff; }
+            50% { fill: #ffcfac; }
+            75% { fill: #adf0d2; }
+        }
+        @media (prefers-reduced-motion: reduce) { .name { animation: none; } }
     </style>
-  <rect width="640" height="692" rx="14" fill="#080e1b" />
-  <path d="M 28 14 H 252 L 264 22 H 376 L 388 14 H 612" fill="none" stroke="#284459" />
-  <path class="signal" d="M 28 14 H 252 L 264 22 H 376 L 388 14 H 612" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-dasharray="32 700" pathLength="200" />
-  <path stroke="#284459" d="M 28 14 V 672 M 340 22 V 672" />
-  <path d="M 28 42 h 12" stroke="#284459" />
-  <circle cx="28" cy="42" r="3" fill="#7dd3fc" />
-  <text x="48" y="48" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Bronsvn</text>
-  <path d="M 340 42 h 12" stroke="#284459" />
-  <circle cx="340" cy="42" r="3" fill="#7dd3fc" />
-  <text x="360" y="48" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">deyneko86</text>
-  <path d="M 28 72 h 12" stroke="#284459" />
-  <circle cx="28" cy="72" r="3" fill="#7dd3fc" />
-  <text x="48" y="78" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Stikol</text>
-  <path d="M 340 72 h 12" stroke="#284459" />
-  <circle cx="340" cy="72" r="3" fill="#7dd3fc" />
-  <text x="360" y="78" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">liveslash</text>
-  <path d="M 28 102 h 12" stroke="#284459" />
-  <circle cx="28" cy="102" r="3" fill="#7dd3fc" />
-  <text x="48" y="108" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">𝖁. 𝕻𝖑𝖞𝖚𝖘𝖓𝖎𝖓</text>
-  <path d="M 340 102 h 12" stroke="#284459" />
-  <circle cx="340" cy="102" r="3" fill="#7dd3fc" />
-  <text x="360" y="108" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">@Felixcos</text>
-  <path d="M 28 132 h 12" stroke="#284459" />
-  <circle cx="28" cy="132" r="3" fill="#7dd3fc" />
-  <text x="48" y="138" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">kir69</text>
-  <path d="M 340 132 h 12" stroke="#284459" />
-  <circle cx="340" cy="132" r="3" fill="#7dd3fc" />
-  <text x="360" y="138" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Krmz</text>
-  <path d="M 28 162 h 12" stroke="#284459" />
-  <circle cx="28" cy="162" r="3" fill="#7dd3fc" />
-  <text x="48" y="168" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Vlad2977</text>
-  <path d="M 340 162 h 12" stroke="#284459" />
-  <circle cx="340" cy="162" r="3" fill="#7dd3fc" />
-  <text x="360" y="168" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">yanzit</text>
-  <path d="M 28 192 h 12" stroke="#284459" />
-  <circle cx="28" cy="192" r="3" fill="#7dd3fc" />
-  <text x="48" y="198" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Eng64q</text>
-  <path d="M 340 192 h 12" stroke="#284459" />
-  <circle cx="340" cy="192" r="3" fill="#7dd3fc" />
-  <text x="360" y="198" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Константин Сало</text>
-  <path d="M 28 222 h 12" stroke="#284459" />
-  <circle cx="28" cy="222" r="3" fill="#7dd3fc" />
-  <text x="48" y="228" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">@eng64q</text>
-  <path d="M 340 222 h 12" stroke="#284459" />
-  <circle cx="340" cy="222" r="3" fill="#7dd3fc" />
-  <text x="360" y="228" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">FreZZe52</text>
-  <path d="M 28 252 h 12" stroke="#284459" />
-  <circle cx="28" cy="252" r="3" fill="#7dd3fc" />
-  <text x="48" y="258" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">A G</text>
-  <path d="M 340 252 h 12" stroke="#284459" />
-  <circle cx="340" cy="252" r="3" fill="#7dd3fc" />
-  <text x="360" y="258" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">LoIA</text>
-  <path d="M 28 282 h 12" stroke="#284459" />
-  <circle cx="28" cy="282" r="3" fill="#7dd3fc" />
-  <text x="48" y="288" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Deni$</text>
-  <path d="M 340 282 h 12" stroke="#284459" />
-  <circle cx="340" cy="282" r="3" fill="#7dd3fc" />
-  <text x="360" y="288" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">VoDker</text>
-  <path d="M 28 312 h 12" stroke="#284459" />
-  <circle cx="28" cy="312" r="3" fill="#7dd3fc" />
-  <text x="48" y="318" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Hakcer1990</text>
-  <path d="M 340 312 h 12" stroke="#284459" />
-  <circle cx="340" cy="312" r="3" fill="#7dd3fc" />
-  <text x="360" y="318" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">ninoseoul</text>
-  <path d="M 28 342 h 12" stroke="#284459" />
-  <circle cx="28" cy="342" r="3" fill="#7dd3fc" />
-  <text x="48" y="348" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">@Blackorange22</text>
-  <path d="M 340 342 h 12" stroke="#284459" />
-  <circle cx="340" cy="342" r="3" fill="#7dd3fc" />
-  <text x="360" y="348" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Bonus Alexander</text>
-  <path d="M 28 372 h 12" stroke="#284459" />
-  <circle cx="28" cy="372" r="3" fill="#7dd3fc" />
-  <text x="48" y="378" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">alaksii sochi</text>
-  <path d="M 340 372 h 12" stroke="#284459" />
-  <circle cx="340" cy="372" r="3" fill="#7dd3fc" />
-  <text x="360" y="378" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">@PeMoHT_IT</text>
-  <path d="M 28 402 h 12" stroke="#284459" />
-  <circle cx="28" cy="402" r="3" fill="#7dd3fc" />
-  <text x="48" y="408" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Тк</text>
-  <path d="M 340 402 h 12" stroke="#284459" />
-  <circle cx="340" cy="402" r="3" fill="#7dd3fc" />
-  <text x="360" y="408" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">rpi6</text>
-  <path d="M 28 432 h 12" stroke="#284459" />
-  <circle cx="28" cy="432" r="3" fill="#7dd3fc" />
-  <text x="48" y="438" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">CfgSvetlanaSKills</text>
-  <path d="M 340 432 h 12" stroke="#284459" />
-  <circle cx="340" cy="432" r="3" fill="#7dd3fc" />
-  <text x="360" y="438" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Spawn</text>
-  <path d="M 28 462 h 12" stroke="#284459" />
-  <circle cx="28" cy="462" r="3" fill="#7dd3fc" />
-  <text x="48" y="468" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">hohnermax</text>
-  <path d="M 340 462 h 12" stroke="#284459" />
-  <circle cx="340" cy="462" r="3" fill="#7dd3fc" />
-  <text x="360" y="468" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">NikolaiDolgopyatov</text>
-  <path d="M 28 492 h 12" stroke="#284459" />
-  <circle cx="28" cy="492" r="3" fill="#7dd3fc" />
-  <text x="48" y="498" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">NigtWell</text>
-  <path d="M 340 492 h 12" stroke="#284459" />
-  <circle cx="340" cy="492" r="3" fill="#7dd3fc" />
-  <text x="360" y="498" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Twilightangelo</text>
-  <path d="M 28 522 h 12" stroke="#284459" />
-  <circle cx="28" cy="522" r="3" fill="#7dd3fc" />
-  <text x="48" y="528" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">bgm5110</text>
-  <path d="M 340 522 h 12" stroke="#284459" />
-  <circle cx="340" cy="522" r="3" fill="#7dd3fc" />
-  <text x="360" y="528" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">TashaLebed</text>
-  <path d="M 28 552 h 12" stroke="#284459" />
-  <circle cx="28" cy="552" r="3" fill="#7dd3fc" />
-  <text x="48" y="558" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">TvinkRef</text>
-  <path d="M 340 552 h 12" stroke="#284459" />
-  <circle cx="340" cy="552" r="3" fill="#7dd3fc" />
-  <text x="360" y="558" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Strrongmann</text>
-  <path d="M 28 582 h 12" stroke="#284459" />
-  <circle cx="28" cy="582" r="3" fill="#7dd3fc" />
-  <text x="48" y="588" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">N1keAir</text>
-  <path d="M 340 582 h 12" stroke="#284459" />
-  <circle cx="340" cy="582" r="3" fill="#7dd3fc" />
-  <text x="360" y="588" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Chigra89</text>
-  <path d="M 28 612 h 12" stroke="#284459" />
-  <circle cx="28" cy="612" r="3" fill="#7dd3fc" />
-  <text x="48" y="618" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Simsalabim_ept</text>
-  <path d="M 340 612 h 12" stroke="#284459" />
-  <circle cx="340" cy="612" r="3" fill="#7dd3fc" />
-  <text x="360" y="618" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Lexghost</text>
-  <path d="M 28 642 h 12" stroke="#284459" />
-  <circle cx="28" cy="642" r="3" fill="#7dd3fc" />
-  <text x="48" y="648" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Marioberlusconi</text>
-  <path d="M 340 642 h 12" stroke="#284459" />
-  <circle cx="340" cy="642" r="3" fill="#7dd3fc" />
-  <text x="360" y="648" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">PeMoHT_IT</text>
-  <path d="M 28 672 h 12" stroke="#284459" />
-  <circle cx="28" cy="672" r="3" fill="#7dd3fc" />
-  <text x="48" y="678" font-family="system-ui, sans-serif" font-size="20" fill="#eff6ff">Halcer1990</text>
+  <rect width="800" height="398" rx="14" fill="#080e1b" />
+  <rect x="12" y="12" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="32" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">Bronsvn</text>
+  <rect x="208" y="12" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="302" y="32" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">deyneko86</text>
+  <rect x="404" y="12" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="498" y="32" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">Stikol</text>
+  <rect x="600" y="12" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="694" y="32" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">liveslash</text>
+  <rect x="12" y="46" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">@Romik_fl</text>
+  <rect x="208" y="46" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="302" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">𝖁. 𝕻𝖑𝖞𝖚𝖘𝖓𝖎𝖓</text>
+  <rect x="404" y="46" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="498" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">@Felixcos</text>
+  <rect x="600" y="46" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="694" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">kir69</text>
+  <rect x="12" y="80" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">Krmz</text>
+  <rect x="208" y="80" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="302" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">Vlad2977</text>
+  <rect x="404" y="80" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="498" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">yanzit</text>
+  <rect x="600" y="80" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="694" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">Eng64q</text>
+  <rect x="12" y="114" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">Константин Сало</text>
+  <rect x="208" y="114" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="302" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">@eng64q</text>
+  <rect x="404" y="114" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="498" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">FreZZe52</text>
+  <rect x="600" y="114" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="694" y="134" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">A G</text>
+  <rect x="12" y="148" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">LoIA</text>
+  <rect x="208" y="148" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="302" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">Deni$</text>
+  <rect x="404" y="148" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="498" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">VoDker</text>
+  <rect x="600" y="148" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="694" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">Hakcer1990</text>
+  <rect x="12" y="182" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">ninoseoul</text>
+  <rect x="208" y="182" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="302" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">@Blackorange22</text>
+  <rect x="404" y="182" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="498" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">Bonus Alexander</text>
+  <rect x="600" y="182" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="694" y="202" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">alaksii sochi</text>
+  <rect x="12" y="216" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">@PeMoHT_IT</text>
+  <rect x="208" y="216" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="302" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">Тк</text>
+  <rect x="404" y="216" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="498" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">rpi6</text>
+  <rect x="600" y="216" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="694" y="236" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s" textLength="172" lengthAdjust="spacingAndGlyphs">CfgSvetlanaSKills</text>
+  <rect x="12" y="250" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -0s">Spawn</text>
+  <rect x="208" y="250" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="302" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">hohnermax</text>
+  <rect x="404" y="250" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="498" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s" textLength="172" lengthAdjust="spacingAndGlyphs">NikolaiDolgopyatov</text>
+  <rect x="600" y="250" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="694" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">NigtWell</text>
+  <rect x="12" y="284" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -1s">Twilightangelo</text>
+  <rect x="208" y="284" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="302" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">bgm5110</text>
+  <rect x="404" y="284" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="498" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">TashaLebed</text>
+  <rect x="600" y="284" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="694" y="304" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">TvinkRef</text>
+  <rect x="12" y="318" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -2s">Strrongmann</text>
+  <rect x="208" y="318" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="302" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">N1keAir</text>
+  <rect x="404" y="318" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="498" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">Chigra89</text>
+  <rect x="600" y="318" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="694" y="338" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">Simsalabim_ept</text>
+  <rect x="12" y="352" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="106" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -3s">Lexghost</text>
+  <rect x="208" y="352" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="302" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -4s">Marioberlusconi</text>
+  <rect x="404" y="352" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="498" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -5s">PeMoHT_IT</text>
+  <rect x="600" y="352" width="188" height="29" rx="6" fill="#111b2d" />
+  <text class="name" x="694" y="372" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#a5e8ff" style="animation-delay: -6s">Halcer1990</text>
 </svg>
