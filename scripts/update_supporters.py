@@ -72,7 +72,7 @@ def main():
         label.text = name
 
     ET.indent(svg)
-    output = Path(__file__).resolve().parents[1] / "docs" / "supporters.svg"
+    output = Path(__file__).resolve().parents[1] / "docs" / "supporter-wall.svg"
     output.write_bytes(ET.tostring(svg, encoding="utf-8") + b"\n")
     print(f"Updated {len(names)} supporter names")
 

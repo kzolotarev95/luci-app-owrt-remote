@@ -23,7 +23,7 @@
 
 <h2>Спасибо за поддержку</h2>
 
-<img src="https://github.com/kzolotarev95/luci-app-owrt-remote/raw/refs/heads/main/docs/supporters.svg?v=4-columns" width="800" alt="Ники донатеров ZKS95. Текстовый список доступен по ссылке ниже." />
+<img src="docs/supporter-wall.svg" width="800" alt="Ники донатеров ZKS95. Текстовый список доступен по ссылке ниже." />
 
 <p><a href="https://donate.zks95.ugnss.ru/donate#supporters"><img src="docs/all-supporters.svg" width="176" height="44" alt="Все донатеры" /></a></p>
 
