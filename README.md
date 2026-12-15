@@ -29,7 +29,7 @@
 
 <img src="docs/supporter-wall.svg" width="800" alt="Ники донатеров ZKS95. Текстовый список доступен по ссылке ниже." />
 
-<p><a href="https://donate.zks95.ugnss.ru/donate#supporters"><img src="docs/all-supporters.svg" width="176" height="44" alt="Сказать спасибо" /></a></p>
+<p><a href="https://donate.zks95.ugnss.ru/donate#supporters"><img src="docs/all-supporters.svg" width="176" height="44" alt="Все донатеры" /></a></p>
 
 
 </div>
