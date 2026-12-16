@@ -9,7 +9,7 @@ import subprocess
 import threading
 import unittest
 
-import test_host_policy as shell_tests
+from tests import test_host_policy as shell_tests
 
 ROOT, SH = shell_tests.ROOT, shell_tests.SH
 

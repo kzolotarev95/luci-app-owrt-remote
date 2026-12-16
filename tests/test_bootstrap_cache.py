@@ -6,6 +6,12 @@ import unittest
 from tests import test_host_policy as base
 
 
+BOOTSTRAP = base.ROOT / 'files/usr/lib/owrt-remote/bootstrap.sh'
+BOOTSTRAP_SOURCE = BOOTSTRAP.read_text(encoding='utf-8')
+
+
+@unittest.skipUnless('Bootstrap was retired.' not in BOOTSTRAP_SOURCE,
+                     'Legacy bootstrap cache was retired in v126')
 @unittest.skipUnless(base.SH,'POSIX shell required')
 class BootstrapCacheTests(unittest.TestCase):
     setUpBase=base.RouterShellTests.setUp
@@ -13,7 +19,7 @@ class BootstrapCacheTests(unittest.TestCase):
 
     def setUp(self):
         self.setUpBase()
-        self.agent=(base.ROOT/'files/usr/lib/owrt-remote/bootstrap.sh').read_text(encoding='utf-8').rsplit('case "${1:-}" in',1)[0]
+        self.agent=BOOTSTRAP_SOURCE.rsplit('case "${1:-}" in',1)[0]
         self.env['OWRT_MIGRATION_ROOT']=self.directory.as_posix()
         binary=b"#!/bin/sh\nprintf 'Xray cache fixture\\n'\nexit 0\n#"+b'x'*2097152+b'\n'
         self.binary=self.directory/'tmp/owrt-xray/xray';self.binary.parent.mkdir(parents=True)

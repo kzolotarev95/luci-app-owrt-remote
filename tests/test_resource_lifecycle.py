@@ -517,7 +517,7 @@ class IntegrationTests(unittest.TestCase):
             "notes": "",
             "created_at": now,
             "updated_at": now,
-            "status_json": json.dumps({"heartbeat_interval": 30}),
+            "status_json": json.dumps({"heartbeat_interval": 30, "xray": "running"}),
         }
         router = hub.row_to_router({**base, "last_seen": now - 120})
         self.assertTrue(router["online"], "a short WAN/Xray rebind must not mark the router offline")
@@ -525,7 +525,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertFalse(router["online"])
         custom = hub.row_to_router({
             **base,
-            "status_json": json.dumps({"heartbeat_interval": 120}),
+            "status_json": json.dumps({"heartbeat_interval": 120, "xray": "running"}),
             "last_seen": now - 350,
         })
         self.assertTrue(custom["online"], "the grace period must follow a slower configured heartbeat")

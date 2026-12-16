@@ -39,15 +39,25 @@ class StateTests(unittest.TestCase):
             hub.upsert_router(self.conn, dict(id=rid, entry_port=port))
 
     def beat(self, rid='a', tachyon=None):
-        return hub.heartbeat(self.conn, dict(id=rid, xray='running', tachyon=tachyon))
+        row = hub.get_router(self.conn, rid)
+        return hub.heartbeat(self.conn, dict(id=rid, agent_identity=hub.router_agent_identity(row),
+                                             xray='running', tachyon=tachyon))
+
+    def observe_panel(self, status='ok'):
+        self.conn.execute("update routers set tachyon_xray_probe_at=?, tachyon_xray_probe_status=? where id='a'",
+                          (hub.now_ts(), status))
 
     def test_independent_install_stop_remove_reinstall_and_network_recovery(self):
+        a = self.beat(tachyon=detected())
+        self.assertFalse(a['tachyon']['online'], 'heartbeat alone does not confirm the panel')
+        self.assertTrue(a['_xray_reload_required'])
+        self.observe_panel()
         a = self.beat(tachyon=detected())
         self.assertTrue(a['tachyon']['online'])
         self.assertNotIn('tachyon', self.beat('b', {'checked': True, 'installed': False}))
         port = a['tachyon_entry_port']
-        self.assertTrue(a['_xray_reload_required'])
         value = detected(); value.update(service='stopped', available=False)
+        self.observe_panel('error')
         a = self.beat(tachyon=value)
         self.assertFalse(a['tachyon']['online'])
         self.assertFalse(a['_xray_reload_required'], 'service status must not restart every tunnel')
@@ -62,6 +72,7 @@ class StateTests(unittest.TestCase):
         self.assertEqual(a['tachyon_entry_port'], port)
         self.conn.execute("update routers set last_seen=1 where id='a'")
         self.assertFalse(hub.row_to_router(hub.get_router(self.conn, 'a'))['tachyon']['online'])
+        self.observe_panel()
         self.assertTrue(self.beat(tachyon=detected())['tachyon']['online'])
 
     def test_bad_endpoints_never_create_arbitrary_target(self):
@@ -75,6 +86,7 @@ class StateTests(unittest.TestCase):
 
     def test_unknown_probe_keeps_last_confirmation_without_extending_it_forever(self):
         with mock.patch.object(hub, 'now_ts', return_value=1000):
+            self.observe_panel()
             self.assertTrue(self.beat(tachyon=detected())['tachyon']['online'])
         with mock.patch.object(hub, 'now_ts', return_value=1030):
             state = self.beat(tachyon={'checked':False})['tachyon']
@@ -87,6 +99,7 @@ class StateTests(unittest.TestCase):
             self.assertTrue(state['checking'])
             self.assertEqual(state['observed_at'],1000)
         with mock.patch.object(hub, 'now_ts', return_value=1122):
+            self.observe_panel()
             self.assertTrue(self.beat(tachyon=detected())['tachyon']['online'])
 
     def test_both_generators_share_fixed_loopback_target_and_existing_reverse(self):
@@ -399,7 +412,11 @@ class ProxyTests(unittest.TestCase):
             self.addCleanup(self.close, server, thread)
         with self.app.conn() as conn:
             hub.upsert_router(conn, {'id': 'main', 'entry_port': 18880})
-            hub.heartbeat(conn, {'id': 'main', 'tachyon': detected()})
+            # Пишем состояние Tachyon напрямую в status_json: heartbeat теперь
+            # требует agent_identity (heartbeat_requires_identity=1) и не
+            # принимает анонимные тестовые вызовы.
+            conn.execute("update routers set status_json=? where id='main'",
+                         (json.dumps({'tachyon': detected()}),))
             conn.execute("update routers set tachyon_entry_port=? where id='main'", (self.backend.server_port,))
             hub.upsert_router(conn, {'id': 'absent'})
 
@@ -446,6 +463,102 @@ class ProxyTests(unittest.TestCase):
         self.assertNotIn(b'body>*:not(.seasonalFx)', raw)
         self.assertIn(b'.tachyon-bg-layer{position:fixed;inset:0}', raw)
         self.assertIn(b'const prefix = "/tachyon/main"', raw, 'URL forwarding still applies')
+
+    def test_tachyon_via_veil_standalone_returns_502_no_silent_xray(self):
+        # Standalone-панель Tachyon живёт на отдельном порту роутера (1680),
+        # который туннель Veil не несёт (Veil: LuCI 80 + SSH 22). После
+        # ?via=veil Hub обязан НЕ переключаться незаметно на Xray — вместо
+        # этого честный 502 с локальным адресом роутера.
+        status, raw, _ = self.request('/tachyon/main/?via=veil')
+        self.assertEqual(status, 502, raw)
+        text = raw.decode('utf-8')
+        self.assertIn('Tachyon standalone', text)
+        self.assertIn(hub.VEIL_LOCAL_ADDRESS, text)
+
+    def test_tachyon_via_veil_luci_mode_redirects_with_via_veil(self):
+        # LuCI-режим Tachyon (luci-app-tachyon) доступен через Veil по обычному
+        # LuCI-потоку (порт 80): /tachyon/{id}/?via=veil редиректит на
+        # /access/{id}/cgi-bin/luci/admin/services/tachyon с сохранением via=veil.
+        with self.app.conn() as conn:
+            hub.upsert_router(conn, {'id': 'luci-main', 'entry_port': 18881})
+            value = detected(); value.update(mode='luci', port=0)
+            conn.execute("update routers set status_json=? where id='luci-main'",
+                         (json.dumps({'tachyon': value}),))
+        status, raw, headers = self.request('/tachyon/luci-main/?via=veil')
+        self.assertEqual(status, 302, raw)
+        location = next(v for k, v in headers if k.lower() == 'location')
+        self.assertEqual(location, '/access/luci-main/cgi-bin/luci/admin/services/tachyon?via=veil')
+
+    def test_tachyon_via_param_stripped_before_backend(self):
+        # ?via=xray — явный Xray-first; параметр НЕ пересылается устройству.
+        status, raw, _ = self.request('/tachyon/main/api/status?via=xray')
+        self.assertEqual(status, 200, raw)
+        result = json.loads(raw)
+        self.assertEqual(result['path'], '/api/status')
+        self.assertNotIn('via', result['path'])
+
+
+class ProbeTests(unittest.TestCase):
+    """probe_tachyon_http не должен порождать failed_auth в honeypot Tachyon.
+
+    Раньше probe POST-ил `{}` в /login — панель трактовала это как неудачный
+    вход (failed_auth) с loopback-адреса ::ffff:127.0.0.1 и засчитывала его в
+    лимит неудачных попыток. Теперь проверка /login выполняется GET без тела.
+    """
+
+    def setUp(self):
+        self.requests = []
+
+        class Panel(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.server.server_requests.append(('GET', self.path))
+                if self.path in ('/', ''):
+                    data = (b'<html><head><title>Tachyon v2.0.1</title>'
+                            b'<style>x{}</style></head><body><script>1</script></body></html>')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html')
+                elif self.path == '/login':
+                    data = b'{"error":"unauthorized"}'
+                    self.send_response(401)
+                    self.send_header('Content-Type', 'application/json; charset=utf-8')
+                else:
+                    data = b'{}'
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_POST(self):
+                self.server.server_requests.append(('POST', self.path))
+                data = b'{"error":"invalid credentials"}'
+                self.send_response(401)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        class PanelServer(ThreadingHTTPServer):
+            def __init__(self, requests, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.server_requests = requests
+
+        self.server = PanelServer(self.requests, ('127.0.0.1', 0), Panel)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self.server.shutdown)
+        self.addCleanup(self.server.server_close)
+
+    def test_login_probe_is_get_and_never_posts_credentials(self):
+        probe = hub.probe_tachyon_http('127.0.0.1', self.server.server_port, '/')
+        self.assertTrue(probe['ok'], probe)
+        self.assertTrue(probe['api_ok'], probe)
+        self.assertEqual(probe['title_version'], 'Tachyon v2.0.1')
+        login_methods = [method for method, path in self.requests if path == '/login']
+        self.assertEqual(login_methods, ['GET'], self.requests)
 
 
 if __name__ == '__main__':

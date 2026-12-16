@@ -1,0 +1,344 @@
+/* OWRT Hub version selector widget — injected by nginx, release-independent.
+   One container `hub-version-controls`: status → selector → action block. */
+
+.hub-version-host {
+  flex-wrap: wrap;
+}
+
+.hubShellTopbar:not(.hub-version-ready) > .hubShellBreadcrumb {
+  animation: hub-breadcrumb-fallback 11s step-end both;
+}
+
+@keyframes hub-breadcrumb-fallback {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+
+.hub-version-host > .hubShellBreadcrumb {
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line, #303238);
+  border-radius: 7px;
+  background: var(--panel2, #1b1d22);
+}
+
+.hub-version-host > .hubShellBreadcrumb strong {
+  color: inherit;
+}
+
+.hub-version-controls {
+  --hub-control-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid var(--line, #303238);
+  border-radius: 8px;
+  background: var(--panel, #141519);
+  font-size: 10px;
+  line-height: 1.3;
+  -webkit-text-size-adjust: 100%;
+}
+
+.hub-version-controls[hidden] {
+  display: none !important;
+}
+
+.hub-version-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: var(--muted, #9a9aa2);
+}
+
+.hub-version-status,
+.hub-version-state {
+  box-sizing: border-box;
+  min-height: var(--hub-control-height);
+  padding: 6px 10px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  border-radius: 7px;
+  background: var(--panel2, rgba(255, 255, 255, 0.06));
+}
+
+.hub-version-status-label {
+  white-space: nowrap;
+}
+
+.hub-version-current {
+  color: var(--green, #34c759);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap; /* vNNN-rN must never wrap */
+}
+
+.hub-version-select,
+.hub-version-action,
+.hub-version-refresh {
+  box-sizing: border-box;
+  height: var(--hub-control-height);
+  min-height: var(--hub-control-height);
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  border-radius: 7px;
+  background: var(--panel2, rgba(255, 255, 255, 0.06));
+  color: var(--text, #f3e8ff);
+  font: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.hub-version-menu {
+  position: relative;
+  width: 176px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hub-version-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  list-style: none;
+  text-overflow: ellipsis;
+  background-color: #1b1d22;
+  color: var(--muted, #9a9aa2);
+}
+
+.hub-version-select::-webkit-details-marker {
+  display: none;
+}
+
+.hub-version-select::after {
+  content: '⌄';
+}
+
+.hub-version-options {
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  width: max(100%, 176px);
+  max-width: calc(100vw - 32px);
+  max-height: 240px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line, #303238);
+  border-radius: 8px;
+  background: #1b1d22;
+  box-shadow: 0 8px 20px #0006;
+}
+
+.hub-version-options button {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 8px;
+  text-align: start;
+  font: inherit;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #f3e8ff;
+}
+
+.hub-version-options button:is(:hover, :focus-visible, [aria-current]) {
+  background: #30343b;
+}
+
+.hub-version-options button:disabled {
+  opacity: .55;
+}
+
+.hub-version-select:focus-visible,
+.hub-version-action:focus-visible,
+.hub-version-refresh:focus-visible {
+  outline: 2px solid var(--cyan, #22d3ee);
+  outline-offset: 2px;
+}
+
+.hub-version-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hub-version-actions {
+  display: contents;
+}
+
+.hub-version-state {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--muted, #9a9aa2);
+  overflow-wrap: anywhere;
+}
+
+.hub-version-state:empty {
+  display: none;
+}
+
+.hub-version-state[data-kind="failed"] {
+  flex-basis: 100%;
+  white-space: normal;
+  color: var(--red, #ff4d4d);
+}
+
+.hub-version-state[data-kind="available"] {
+  color: var(--muted, #9a9aa2);
+  gap: 4px;
+}
+
+.hub-version-state-version {
+  color: #fde68a;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hub-version-state[data-kind="succeeded"] {
+  color: var(--green, #34c759);
+}
+
+.hub-version-action {
+  border-color: var(--red, #ff3030);
+  background: var(--red, #ff3030);
+  color: #141519;
+  font-weight: 800;
+}
+
+.hub-version-action[hidden] {
+  display: none !important;
+}
+
+.hub-version-action.is-rollback {
+  background: rgba(255, 48, 48, 0.18);
+  border-color: rgba(255, 48, 48, 0.42);
+  color: #ffd0d0;
+}
+
+.hub-version-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+  background: var(--panel2, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  color: var(--muted, #9a9aa2);
+}
+
+.hub-version-refresh {
+  width: 36px;
+  padding: 0;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+}
+
+.hub-version-refresh:disabled,
+.hub-version-action:disabled,
+.hub-version-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.hub-version-detail {
+  order: 2;
+  flex-basis: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 8px;
+  color: var(--muted, #9a9aa2);
+  font-size: 11px;
+}
+
+.hub-version-detail[hidden] {
+  display: none !important;
+}
+
+.hub-version-detail summary {
+  cursor: pointer;
+  color: var(--text, #f3e8ff);
+  font-weight: 600;
+  outline: none;
+}
+
+.hub-version-detail summary:focus-visible {
+  outline: 2px solid var(--cyan, #22d3ee);
+  outline-offset: 2px;
+}
+
+.hub-version-detail-body {
+  margin-top: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.5;
+  max-height: 160px;
+  overflow: auto;
+}
+
+/* Keep the controls centered on narrow screens. */
+@media (max-width: 680px), (max-width: 1024px) and (orientation: landscape) and (pointer: coarse) {
+  .hub-version-controls {
+    --hub-control-height: 32px;
+    grid-column: 1 / -1;
+    order: 20;
+    flex: 0 0 100%;
+    width: 100%;
+    justify-content: center;
+    gap: 6px;
+    padding-block: 6px;
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
+  }
+
+  .hub-version-status {
+    white-space: nowrap;
+  }
+
+  .hub-version-menu {
+    flex: 0 1 156px;
+  }
+
+  .hub-version-options {
+    inset-inline: 0 auto;
+    width: 100%;
+  }
+
+  .hub-version-options button {
+    min-height: 44px;
+  }
+
+  .hub-version-select {
+    min-width: 0;
+  }
+
+  .hub-version-state {
+    white-space: normal; /* long messages wrap by words */
+    justify-content: center;
+    text-align: center;
+    line-height: 1.45;
+  }
+
+  .hub-version-refresh {
+    width: var(--hub-control-height);
+    flex: 0 0 auto;
+  }
+}

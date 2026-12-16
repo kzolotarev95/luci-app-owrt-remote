@@ -1,6 +1,6 @@
 #!/bin/sh
 # =============================================================================
-# OWRT Hub — единый установщик серверной части (2.0.2, ветка 202-3)
+# OWRT Hub — единый установщик серверной части (2.0.2, ветка 202-5)
 #
 #   Один вход: установка + конфигуратор + префлайт портов + HTTPS.
 #   Реализует ТЗ "кастомные порты и выбор reverse-proxy" (PORT-CONFIG-DEV-SPEC):
@@ -32,6 +32,7 @@
 #     install     полная установка Hub (по умолчанию)
 #     configure   перезаписать /etc/owrt-remote/hub.env (мастер или env)
 #     preflight   только проверка портов выбранного режима
+#     veil        установить/обновить Veil Gateway на существующем VPS (r8→r9)
 #
 #   vps/install-vps.sh остаётся совместимым именем для старых команд и
 #   вызывает этот файл; второй установки в репозитории нет.
@@ -40,8 +41,9 @@
 set -u
 
 APP_NAME="OWRT Hub"
-INSTALLER_VERSION="202-3"
+INSTALLER_VERSION="202-10"
 RAW_BASE="${RAW_URL:-https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main}"
+HUB_RELEASE_SOURCE="${HUB_RELEASE_SOURCE:-https://github.com/kzolotarev95/luci-app-owrt-remote/releases/latest/download}"
 XRAY_INSTALL_SCRIPT_URL="${XRAY_INSTALL_SCRIPT_URL:-https://github.com/XTLS/Xray-install/raw/main/install-release.sh}"
 STATE_DIR="${OWRT_REMOTE_STATE_DIR:-/var/lib/owrt-remote}"
 HUB_ENV="/etc/owrt-remote/hub.env"
@@ -72,7 +74,9 @@ apt_get() {
 	if ! command -v apt-get >/dev/null 2>&1; then
 		die "поддерживается Ubuntu/Debian с apt-get"
 	fi
-	$SUDO apt-get -o DPkg::Lock::Timeout=300 "$@"
+	$SUDO env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get \
+		-o DPkg::Lock::Timeout=300 -o Acquire::Retries=2 \
+		-o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 "$@"
 }
 
 need_cmd() { command -v "$1" >/dev/null 2>&1 || die "не найдена команда: $1"; }
@@ -272,6 +276,34 @@ check_port() { # check_port <port> <назначение> — прервать �
 	die "порт $port занят другой службой (нужен для: $purpose). Выбери свободный порт в hub.env."
 }
 
+# --- Диагностика nginx для sni-mux (до изменений) ----------------------------
+# Проверяем, что к существующему nginx можно безопасно добавить stream-маршруты:
+# нет чужого stream на 443 и нет конфликта SNI с прежними vhost. Запускается в
+# preflight, то есть до установки пакетов и до записи конфигов.
+sni_mux_nginx_conflicts() {
+	[ -d /etc/nginx ] || return 0
+	# Чужой stream-блок на 443 (уже существующий SNI-мультиплексор).
+	foreign="$(grep -REl -- '^[[:space:]]*listen[[:space:]]+([^[:space:];]*:)?443([[:space:];]|$)' \
+		/etc/nginx/modules-enabled /etc/nginx/stream.d 2>/dev/null |
+		grep -v '/99-owrt-remote-stream.conf$' || true)"
+	if [ -n "$foreign" ]; then
+		die "Найден чужой stream-блок на 443 ($foreign). sni-mux не добавляет маршруты к существующему stream — остановка до изменений."
+	fi
+	# Конфликт SNI: домен панели/Reality уже обслуживается прежним vhost.
+	names="$(grep -REh -- '^[[:space:]]*server_name[[:space:]]' \
+		/etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null |
+		sed -E 's/^[[:space:]]*server_name[[:space:]]+//; s/;[[:space:]]*$//; s/[[:space:]]*#.*$//' |
+		tr ' ' '\n' | grep -v '^_' | grep -v '^$' | sort -u || true)"
+	for domain in "${OWRT_REMOTE_DOMAIN:-}" "${OWRT_REMOTE_CAMO_DOMAIN:-}"; do
+		[ -n "$domain" ] || continue
+		for name in $names; do
+			if [ "$name" = "$domain" ]; then
+				die "Конфликт SNI: домен $domain уже обслуживается прежним nginx-vhost. Выберите другой домен; файлы Hub ещё не изменены."
+			fi
+		done
+	done
+}
+
 preflight() {
 	check_tls_port_compatibility
 	case "$OWRT_REMOTE_TLS_MODE" in
@@ -285,6 +317,7 @@ preflight() {
 	if [ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ]; then
 		check_port "$OWRT_REMOTE_PANEL_TLS_PORT" "loopback TLS-терминатор панели"
 		check_port "$OWRT_REMOTE_REALITY_CAMO_PORT" "камуфляжный сайт Reality"
+		sni_mux_nginx_conflicts
 	fi
 	info "Префлайт портов: OK (режим ${OWRT_REMOTE_TLS_MODE})"
 }
@@ -357,8 +390,11 @@ configure_wizard() {
 
 # ---- 4. Базовые компоненты --------------------------------------------------
 install_packages() {
-	apt_get update
-	apt_get install -y curl wget unzip python3 python3-venv openssh-client ca-certificates ufw openssl
+	info "Обновляю индексы APT (при занятой блокировке ожидание до 300 секунд)..."
+	apt_get update || die "Не удалось обновить индексы APT."
+	info "Устанавливаю базовые пакеты..."
+	apt_get install -y curl wget unzip python3 python3-venv openssh-client ca-certificates ufw openssl ||
+		die "Не удалось установить базовые пакеты."
 }
 
 # ---- 5. Xray ---------------------------------------------------------------
@@ -487,16 +523,72 @@ PY
 	fi
 }
 
+install_hub_release() {
+	# Подписанный комплект Hub берётся из releases/latest/download — ровно тот
+	# же источник и та же политика версий, что у обновления из панели.
+	# Верификатор hub_release.py и доверенный ключ — bootstrap-файлы установщика
+	# из main: они не входят в подписанный комплект и заменяются только
+	# установщиком, поэтому их источник остаётся на GitHub main.
+	cache_bust="$(date +%s)"
+	$SUDO wget -O /opt/owrt-remote/hub_release.py "$RAW_BASE/vps/hub_release.py?v=$cache_bust" || die "не удалось загрузить проверку подписанных релизов"
+	$SUDO wget -O /opt/owrt-remote/update-public-key.pem "$RAW_BASE/vps/update-public-key.pem?v=$cache_bust" || die "не удалось загрузить доверенный ключ подписи"
+	hub_release_id="$($SUDO python3 - /opt/owrt-remote/hub_release.py /opt/owrt-remote/update-public-key.pem /opt/owrt-remote "$HUB_RELEASE_SOURCE" <<'PY'
+import importlib.util
+import pathlib
+import re
+import sys
+
+verifier_path, key_path, target_dir, source = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+spec = importlib.util.spec_from_file_location('owrt_signed_release', verifier_path)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+# download() скачивает hub-release.json/.sig, проверяет Ed25519-подпись
+# доверенным ключом и sha256 каждого файла — то же, что делает обновление
+# панели. Возвращает байты строго одной опубликованной ревизии.
+files, manifest, signature, info = module.download(source=source, public_key=key_path, minimum_sequence=0)
+hub_source = files['owrt-remote-hub.py']
+version_match = re.search(rb'appBannerVersion[^>]*>(v[0-9]+)', hub_source)
+if not version_match:
+    raise SystemExit('В сборке не указана версия панели')
+release_match = re.search(rb'(?m)^HUB_PACKAGE_RELEASE\s*=[ \t]*([1-9][0-9]*)[ \t]*(?:#.*)?\r?$', hub_source)
+release = int(release_match.group(1)) if release_match else 1
+version_text = version_match.group(1).decode('ascii')
+if int(version_text[1:]) * 10000 + release != info['sequence']:
+    raise SystemExit('Версия или ревизия сборки не соответствует подписанному манифесту')
+
+target = pathlib.Path(target_dir)
+for name, data in files.items():
+    destination = target / name
+    destination.write_bytes(data)
+    destination.chmod(0o755 if name == 'owrt-remote-hub.py' else 0o644)
+
+print('%s %s' % (version_text, release))
+PY
+	)" || die "не удалось загрузить и проверить подписанный комплект Hub"
+	[ -n "$hub_release_id" ] || die "не удалось определить версию установленного Hub"
+	HUB_INSTALLED_VERSION="$(printf '%s\n' "$hub_release_id" | awk '{print $1}')"
+	HUB_INSTALLED_RELEASE="$(printf '%s\n' "$hub_release_id" | awk '{print $2}')"
+	info "Установлен подписанный комплект Hub: $HUB_INSTALLED_VERSION-r$HUB_INSTALLED_RELEASE"
+}
+
 install_files() {
 	cache_bust="$(date +%s)"
 	$SUDO mkdir -p /opt/owrt-remote/static "$STATE_DIR" /etc/xray
-	$SUDO wget -O /opt/owrt-remote/owrt-remote-hub.py "$RAW_BASE/vps/owrt-remote-hub.py?v=$cache_bust" || die "не удалось загрузить Hub"
-	for component in hub_release.py hub_import.py hub_extensions.py hub_fleet_migration.py hub_fleet_api.py hub_fleet_driver.py hub_fleet_bootstrap.py update-public-key.pem log-maintenance.py router-models.json; do
-		$SUDO wget -O "/opt/owrt-remote/$component" "$RAW_BASE/vps/$component?v=$cache_bust" || die "не удалось загрузить $component"
-	done
-	install_mobile_api
+	install_hub_release
+	# Служебные файлы установщика (не входят в подписанный комплект) — из main.
+	$SUDO wget -O /opt/owrt-remote/hub_extensions.py "$RAW_BASE/vps/hub_extensions.py?v=$cache_bust" || die "не удалось загрузить hub_extensions.py"
 	$SUDO wget -O /opt/owrt-remote/owrt-remote-run.sh "$RAW_BASE/vps/owrt-remote-run.sh?v=$cache_bust"
 	$SUDO wget -O /etc/systemd/system/owrt-remote.service "$RAW_BASE/vps/owrt-remote.service?v=$cache_bust"
+	# Селектор версий — независимый bootstrap-сервис (не входит в подписанный
+	# комплект релиза): переживает установку/откат любой версии Hub, включая
+	# старые релизы без собственного селектора.
+	$SUDO wget -O /opt/owrt-remote/hub_selector.py "$RAW_BASE/vps/hub_selector.py?v=$cache_bust" || die "не удалось загрузить селектор версий"
+	$SUDO wget -O /etc/systemd/system/owrt-remote-selector.service "$RAW_BASE/vps/owrt-remote-selector.service?v=$cache_bust" || die "не удалось загрузить юнит селектора версий"
+	# Статический виджет селектора (JS/CSS): инжектируется nginx в HTML
+	# дашборда и не зависит от релизного файла Hub.
+	$SUDO wget -O /opt/owrt-remote/hub-selector-widget.js "$RAW_BASE/vps/hub-selector-widget.js?v=$cache_bust" || die "не удалось загрузить виджет селектора версий (js)"
+	$SUDO wget -O /opt/owrt-remote/hub-selector-widget.css "$RAW_BASE/vps/hub-selector-widget.css?v=$cache_bust" || die "не удалось загрузить виджет селектора версий (css)"
 	$SUDO wget -O /opt/owrt-remote/enable-https.sh "$RAW_BASE/vps/enable-https.sh?v=$cache_bust"
 	$SUDO wget -O /opt/owrt-remote/static/favicon.ico "$RAW_BASE/vps/static/favicon.ico?v=$cache_bust"
 	$SUDO wget -O /opt/owrt-remote/static/favicon-32.png "$RAW_BASE/vps/static/favicon-32.png?v=$cache_bust"
@@ -986,6 +1078,50 @@ open_firewall() {
 	info "UFW: ${UFW_STATE:-статус неизвестен}"
 }
 
+# ---- 8b. Veil Gateway ---------------------------------------------------------
+apply_veil_ufw() {
+	# 8446/tcp — публичный порт Veil Gateway. Правило добавляется аддитивно:
+	# текущий режим ufw (вкл/выкл) и существующие правила не меняются, ufw не
+	# включается принудительно.
+	if [ "$OWRT_REMOTE_UFW" = "off" ]; then
+		return 0
+	fi
+	if ! command -v ufw >/dev/null 2>&1; then
+		warn "ufw не установлен: правило 8446/tcp для Veil Gateway не добавлено. Открой TCP 8446 вручную."
+		return 0
+	fi
+	if ! $SUDO ufw status 2>/dev/null | grep -qi '^Status: active'; then
+		warn "ufw выключен: правило 8446/tcp не добавлено (firewall не включаю). Включите вручную: sudo ufw allow 8446/tcp && sudo ufw enable"
+		return 0
+	fi
+	if $SUDO ufw allow 8446/tcp >/dev/null 2>&1; then
+		info "UFW: правило 8446/tcp для Veil Gateway добавлено."
+	else
+		warn "не удалось добавить правило ufw allow 8446/tcp. Добавьте вручную."
+	fi
+}
+
+install_veil_gateway() {
+	# Загружает и выполняет vps/install-veil-gateway.sh (идемпотентно), затем
+	# открывает 8446/tcp. Ошибка установки/запуска остаётся видимой в выводе и в
+	# итоговом состоянии VEIL_STATE; установка Hub при этом не откатывается.
+	veil_installer="$(mktemp)" || die "не удалось создать временный файл"
+	if ! curl -fsSL --max-time 60 "$RAW_BASE/vps/install-veil-gateway.sh" -o "$veil_installer"; then
+		rm -f "$veil_installer"
+		VEIL_STATE="не установлен: не удалось загрузить install-veil-gateway.sh"
+		warn "$VEIL_STATE"
+		return 0
+	fi
+	if $SUDO env RAW_BASE="$RAW_BASE" sh "$veil_installer"; then
+		VEIL_STATE="активен (TCP 8446)"
+		apply_veil_ufw
+	else
+		VEIL_STATE="не запущен (см. ошибку выше)"
+		warn "Hub установлен, но Veil Gateway не запущен — причина в выводе выше. Повторно: curl -fsSL ${RAW_BASE}/vps/install-veil-gateway.sh -o /tmp/install-veil-gateway.sh && sudo sh /tmp/install-veil-gateway.sh"
+	fi
+	rm -f "$veil_installer"
+}
+
 # ---- 9. Старт и проверка ----------------------------------------------------
 start_hub() {
 	$SUDO "$HUB_DIR/owrt-remote-run.sh" init >/tmp/owrt-remote-init.log 2>&1 || {
@@ -999,6 +1135,13 @@ start_hub() {
 	$SUDO systemctl daemon-reload
 	$SUDO systemctl enable --now owrt-remote
 	$SUDO systemctl restart owrt-remote
+}
+
+# Селектор версий ставится и включается рядом с Hub: его API
+# (/api/hub-update/*) nginx направляет на 127.0.0.1:8089, а не в монолит.
+start_selector() {
+	$SUDO systemctl daemon-reload
+	$SUDO systemctl enable --now owrt-remote-selector
 }
 
 check_hub() {
@@ -1059,7 +1202,12 @@ check_web_entry() {
 print_result() {
 	info ""
 	info "============================================================"
-	info "$APP_NAME — итог установки ($INSTALLER_VERSION)"
+	if [ -n "${HUB_INSTALLED_VERSION:-}" ] && [ -n "${HUB_INSTALLED_RELEASE:-}" ]; then
+		info "$APP_NAME — итог установки (Hub $HUB_INSTALLED_VERSION-r$HUB_INSTALLED_RELEASE)"
+	else
+		info "$APP_NAME — итог установки (версия Hub не определена)"
+	fi
+	info "Установщик: $INSTALLER_VERSION (диагностический номер)"
 	info "============================================================"
 	info "Режим TLS: ${OWRT_REMOTE_TLS_MODE}"
 	info "Конфиг:    $HUB_ENV"
@@ -1118,10 +1266,17 @@ print_result() {
 	esac
 	info "Xray reverse: ${XRAY_STATE:-не проверялся}"
 	info "UFW: ${UFW_STATE:-не проверялся}"
+	info "Veil Gateway: ${VEIL_STATE:-не проверялся}"
 	info "Проверка:"
 	info "  sudo systemctl status owrt-remote --no-pager -l"
 	info "  sudo ss -lntp | grep -E ':(${OWRT_REMOTE_PORT}|${OWRT_REMOTE_VLESS_PUBLIC_PORT}|${OWRT_REMOTE_HTTP_PORT}|${OWRT_REMOTE_HTTPS_PORT})'"
 	info "  curl -sS http://127.0.0.1:${OWRT_REMOTE_PORT}/health"
+	if [ "${VEIL_STATE:-}" = "активен (TCP 8446)" ]; then
+		info "  sudo systemctl status owrt-veil-gateway --no-pager -l"
+		info "  sudo ss -lntp | grep ':8446'"
+		info "  curl -sS http://127.0.0.1:8098/health"
+		info "  sudo ufw status | grep 8446"
+	fi
 	if [ "$OWRT_REMOTE_TLS_MODE" = "external" ]; then
 		info "  cat /etc/owrt-remote/reverse-proxy-snippet.conf"
 	fi
@@ -1194,6 +1349,7 @@ do_install() {
 	info "Ставлю $APP_NAME ($INSTALLER_VERSION)..."
 	load_env_file
 	configure_wizard
+	info "Проверяю порты выбранного режима..."
 	preflight
 	install_packages
 	need_cmd curl
@@ -1217,6 +1373,7 @@ do_install() {
 	# http://127.0.0.1:<порт>/health и сам перезапускает службу.
 	start_hub
 	check_hub || die "Hub установлен, но сервис не поднялся. Лог выше."
+	start_selector
 	case "${OWRT_REMOTE_TLS_MODE}" in
 		managed|sni-mux)
 			[ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ] && install_camouflage_site
@@ -1237,12 +1394,42 @@ do_install() {
 	open_firewall
 	install_owrt_account
 	install_log_limits
+	if [ "${OWRT_REMOTE_INSTALL_VEIL:-1}" = "1" ]; then
+		install_veil_gateway
+	else
+		VEIL_STATE="пропущен (OWRT_REMOTE_INSTALL_VEIL=0)"
+	fi
 	print_result
+}
+
+do_veil() {
+	# Обновление с r8 / повторная установка Gateway на существующем VPS.
+	# Не требует новой установки Hub (в отличие от `install`) и не трогает
+	# остальную систему. Идемпотентно сохраняет ключи и конфигурацию Gateway.
+	load_env_file
+	if [ "${OWRT_REMOTE_INSTALL_VEIL:-1}" != "1" ]; then
+		info "OWRT_REMOTE_INSTALL_VEIL=0: установка Veil Gateway пропущена."
+		exit 0
+	fi
+	install_veil_gateway
+	info ""
+	info "Veil Gateway: ${VEIL_STATE:-не проверялся}"
+	info "Проверка:"
+	info "  sudo systemctl status owrt-veil-gateway --no-pager -l"
+	info "  sudo ss -lntp | grep ':8446'"
+	info "  curl -sS http://127.0.0.1:8098/health"
+	if [ "${VEIL_STATE:-}" != "активен (TCP 8446)" ]; then
+		# Команда `veil` — выделенный путь обновления Gateway: при сбое она
+		# обязана завершаться с ошибкой, чтобы результат был виден вызывающему
+		# (в отличие от `install`, где сбой Gateway не откатывает установку Hub).
+		die "Veil Gateway не установлен/не запущен: ${VEIL_STATE:-причина не определена}"
+	fi
 }
 
 case "${1:-install}" in
 	install)   do_install ;;
 	configure) do_configure ;;
 	preflight) do_preflight ;;
-	*) echo "Usage: $0 install|configure|preflight" >&2; exit 2 ;;
+	veil)      do_veil ;;
+	*) echo "Usage: $0 install|configure|preflight|veil" >&2; exit 2 ;;
 esac

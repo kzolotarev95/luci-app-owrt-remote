@@ -43,7 +43,8 @@ def fixture_bytes(label, name):
     path = ROOT / 'fixtures' / label / name
     if path.is_file():
         return path.read_bytes()
-    return subprocess.check_output(['git', 'show', label + ':vps/' + name], cwd=ROOT)
+    git_env = dict(os.environ, GIT_CONFIG_COUNT='0')
+    return subprocess.check_output(['git', 'show', label + ':vps/' + name], cwd=ROOT, env=git_env)
 
 
 class TwoHopV126Tests(unittest.TestCase):

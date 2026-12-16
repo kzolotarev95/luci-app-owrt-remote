@@ -1351,7 +1351,7 @@
  "Успешное обслуживание журналов за текущие сутки не подтверждено: {0}":["Successful log maintenance for today was not confirmed: {0}","لم تُؤكّد صيانة السجلات الناجحة لليوم: {0}"],
  "Задача обслуживания журналов: rc={0}":["Log maintenance job: rc={0}","مهمة صيانة السجلات: rc={0}"],
  "Обслуживание журналов: rc={0}":["Log maintenance: rc={0}","صيانة السجلات: rc={0}"],
- "Русский, English и العربية: выбор языка с флагом рядом с OWRT Hub v126.":["Russian, English and Arabic: language selection with flags next to OWRT Hub v126.","الروسية والإنجليزية والعربية: اختيار اللغة بالأعلام بجوار OWRT Hub v126."],
+ "Русский, English и العربية: выбор языка с флагом рядом с OWRT Hub v202.":["Russian, English and Arabic: language selection with flags next to OWRT Hub v202.","الروسية والإنجليزية والعربية: اختيار اللغة بالأعلام بجوار OWRT Hub v202."],
  "Перевод страниц и окон Hub, динамических статусов и сообщений; арабский интерфейс справа налево.":["Translated Hub pages, dialogs, live status and messages; right-to-left Arabic interface.","ترجمة صفحات Hub ونوافذه والحالات والرسائل المتجددة؛ واجهة عربية من اليمين إلى اليسار."],
  "Исправлено появление форм импорта CSV и добавления роутера при загрузке страницы.":["Fixed CSV import and add-router forms flashing during page load.","أُصلح ظهور نماذج استيراد CSV وإضافة الجهاز أثناء تحميل الصفحة."]
 }

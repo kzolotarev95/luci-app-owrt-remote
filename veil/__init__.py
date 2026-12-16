@@ -1,0 +1,131 @@
+"""OWRT Veil — резервный транспорт управления OpenWrt.
+
+Референсная реализация протокола на Python. Используются только проверенные
+криптопримитивы из библиотеки `cryptography` (X25519, Ed25519,
+ChaCha20-Poly1305, HKDF-SHA256, SHA-256). Собственной криптографии нет.
+
+Пакет содержит:
+- crypto.py    — тонкие обёртки над примитивами;
+- frames.py    — бинарный кадровый формат;
+- handshake.py — регистрация устройства и session handshake;
+- session.py   — защищённый канал: AEAD, replay-защита, multiplexing,
+                 ping/pong, команды.
+"""
+
+__version__ = "1.0.0"
+
+from .crypto import (  # noqa: F401
+    KEY_LEN,
+    NONCE_LEN,
+    TAG_LEN,
+    X25519_PUB_LEN,
+    ED25519_PUB_LEN,
+    ED25519_SIG_LEN,
+    aead_decrypt,
+    aead_encrypt,
+    derive_session_keys,
+    ed25519_keypair,
+    ed25519_public,
+    ed25519_sign,
+    ed25519_verify,
+    sha256,
+    x25519_dh,
+    x25519_keypair,
+    x25519_public,
+)
+from .frames import (  # noqa: F401
+    COMMAND,
+    COMMAND_RESULT,
+    CLOSE,
+    CONTROL_STREAM,
+    DATA,
+    HELLO,
+    HELLO_ACK,
+    OPEN,
+    OPEN_ACK,
+    PING,
+    PONG,
+    Frame,
+    decode_frame,
+    encode_frame,
+    frame_type_name,
+)
+from .handshake import (  # noqa: F401
+    VERSION,
+    DeviceHandshake,
+    GatewayHandshake,
+    RegistrationGrant,
+    RegistrationRequest,
+    device_registration_request,
+    gateway_accept_registration,
+    gateway_verify_registration,
+    device_verify_grant,
+)
+from .session import (  # noqa: F401
+    AntiReplay,
+    SessionKeys,
+    Session,
+    Peer,
+    StreamClosed,
+    ReplayError,
+    make_nonce,
+    encode_command,
+    decode_command,
+    encode_command_result,
+    decode_command_result,
+)
+
+__all__ = [
+    "KEY_LEN",
+    "NONCE_LEN",
+    "TAG_LEN",
+    "X25519_PUB_LEN",
+    "ED25519_PUB_LEN",
+    "ED25519_SIG_LEN",
+    "aead_decrypt",
+    "aead_encrypt",
+    "derive_session_keys",
+    "ed25519_keypair",
+    "ed25519_public",
+    "ed25519_sign",
+    "ed25519_verify",
+    "sha256",
+    "x25519_dh",
+    "x25519_keypair",
+    "x25519_public",
+    "COMMAND",
+    "COMMAND_RESULT",
+    "CLOSE",
+    "CONTROL_STREAM",
+    "DATA",
+    "HELLO",
+    "HELLO_ACK",
+    "OPEN",
+    "OPEN_ACK",
+    "PING",
+    "PONG",
+    "Frame",
+    "decode_frame",
+    "encode_frame",
+    "frame_type_name",
+    "VERSION",
+    "DeviceHandshake",
+    "GatewayHandshake",
+    "RegistrationGrant",
+    "RegistrationRequest",
+    "device_registration_request",
+    "gateway_accept_registration",
+    "gateway_verify_registration",
+    "device_verify_grant",
+    "AntiReplay",
+    "SessionKeys",
+    "Session",
+    "Peer",
+    "StreamClosed",
+    "ReplayError",
+    "make_nonce",
+    "encode_command",
+    "decode_command",
+    "encode_command_result",
+    "decode_command_result",
+]

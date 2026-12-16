@@ -26,6 +26,8 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "luci-app-owrt-remote"
 RECIPE = ROOT / "package" / PACKAGE
+VEIL_PACKAGE = "owrt-veil-c"
+VEIL_RECIPE = ROOT / "package" / VEIL_PACKAGE
 DOWNLOADS = "https://downloads.openwrt.org/releases/"
 EXECUTABLES = {
     "usr/sbin/owrt-remote", "www/cgi-bin/owrt-remote",
@@ -65,6 +67,13 @@ def get_text(url):
 
 def versions():
     text = (RECIPE / "Makefile").read_text(encoding="utf-8")
+    version = re.search(r"^PKG_VERSION:=([0-9][0-9.]*)$", text, re.M).group(1)
+    release = re.search(r"^PKG_RELEASE:=([0-9]+)$", text, re.M).group(1)
+    return version, release
+
+
+def veil_versions():
+    text = (VEIL_RECIPE / "Makefile").read_text(encoding="utf-8")
     version = re.search(r"^PKG_VERSION:=([0-9][0-9.]*)$", text, re.M).group(1)
     release = re.search(r"^PKG_RELEASE:=([0-9]+)$", text, re.M).group(1)
     return version, release
@@ -431,6 +440,20 @@ def prepare(output):
     return output
 
 
+def prepare_veil(sdk):
+    """Stage the native owrt-veil-c recipe into the SDK package tree."""
+    target = sdk / "package" / VEIL_PACKAGE
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(VEIL_RECIPE, target)
+    for path in (target / "files" / "etc").rglob("*"):
+        if path.is_file():
+            data = path.read_bytes()
+            if b"\r\n" in data:
+                path.write_bytes(data.replace(b"\r\n", b"\n"))
+    return target
+
+
 def ar_members(data):
     if not data.startswith(b"!<arch>\n"):
         raise ValueError("invalid ar package")
@@ -541,6 +564,44 @@ def verify_package(path, apk=None, revision=None):
     return {"file": path.name, "sha256": sha256(path), "bytes": path.stat().st_size, "verified": True}
 
 
+def verify_veil_package(path, arch, apk=None, revision=None):
+    """Confirm the native Veil package identity, version, arch and deps."""
+    path = Path(path).resolve()
+    veil_version, veil_release = veil_versions()
+    release = str(revision or veil_release)
+    allowed = {f"{veil_version}-{release}", f"{veil_version}-r{release}"}
+    if path.suffix == ".ipk":
+        content = ipk_contents(path)
+        control = content["control"]["control"][0].decode("utf-8")
+        fields = dict(line.split(": ", 1) for line in control.splitlines()
+                      if ": " in line and not line.startswith(" "))
+        if fields.get("Package") != VEIL_PACKAGE:
+            raise ValueError("invalid Veil IPK identity")
+        if fields.get("Version") not in allowed:
+            raise ValueError("Veil IPK version mismatch")
+        if fields.get("Architecture") != arch:
+            raise ValueError("Veil IPK architecture mismatch")
+        declared = {x.strip().split(" ", 1)[0] for x in fields.get("Depends", "").split(",")}
+        if "libsodium" not in declared:
+            raise ValueError("Veil IPK missing libsodium dependency")
+        binary = content["data"].get("usr/sbin/owrt-veil")
+        if not binary or not binary[0].startswith(b"\x7fELF"):
+            raise ValueError("Veil IPK missing native binary")
+    else:
+        if not apk:
+            raise ValueError("Veil APK validation requires the SDK host apk tool")
+        manifest = json.loads(subprocess.check_output([str(apk), "adbdump", "--format", "json", str(path)], text=True))
+        info = manifest["info"]
+        if info.get("name") != VEIL_PACKAGE or info.get("version") not in allowed:
+            raise ValueError("invalid Veil APK identity/version")
+        if info.get("arch") != arch:
+            raise ValueError("Veil APK architecture mismatch")
+        declared = {re.split(r"[<=>~]", d, maxsplit=1)[0] for d in info.get("depends", [])}
+        if "libsodium" not in declared:
+            raise ValueError("Veil APK missing libsodium dependency")
+    return {"file": path.name, "sha256": sha256(path), "bytes": path.stat().st_size, "verified": True}
+
+
 def sign_apk(path, apk, private_key, public_key):
     """Use a persistent maintainer key; never generate a new trust root per build."""
     subprocess.run(["openssl", "pkey", "-in", str(private_key), "-pubout", "-out", str(public_key)], check=True)
@@ -611,13 +672,47 @@ def build(args):
             else:
                 print("APK is unsigned: SSH needs --allow-untrusted; LuCI requires a trusted maintainer signing key.", flush=True)
         verified["file"] = dest.name
+
+        # Build the native owrt-veil-c package for this exact architecture. It
+        # is a compiled C binary (not noarch), so it needs libsodium resolved
+        # from the SDK feeds and a full dependency-resolving compile. The
+        # artifact name is qualified by series AND arch so 23.05/24.10/25.12
+        # can never collide for the same architecture.
+        prepare_veil(sdk)
+        subprocess.run(["./scripts/feeds", "install", "libsodium"], cwd=sdk, check=True)
+        with (sdk / ".config").open("a") as config:
+            config.write(f"\nCONFIG_PACKAGE_{VEIL_PACKAGE}=m\n")
+        subprocess.run(["make", "defconfig"], cwd=sdk, check=True)
+        subprocess.run(["make", f"package/{VEIL_PACKAGE}/compile", "V=s", f"-j{args.jobs}"], cwd=sdk, check=True)
+        veil_packages = list((sdk / "bin/packages").rglob(f"{VEIL_PACKAGE}*.{extension}"))
+        if len(veil_packages) != 1:
+            raise ValueError("expected one Veil package, found " + str(veil_packages))
+        # SDK output is bin/packages/<package architecture>/<feed>/<package>.
+        # Matrix IDs are labels and can differ from DISTRIB_ARCH on the router.
+        package_tree = sdk / "bin" / "packages"
+        relative_package = veil_packages[0].relative_to(package_tree)
+        package_arch = relative_package.parts[0]
+        if len(relative_package.parts) != 3 or not re.fullmatch(r"[A-Za-z0-9_-]+", package_arch):
+            raise ValueError("unexpected SDK package layout: " + str(relative_package))
+        veil_version, veil_release = veil_versions()
+        veil_dest = output / f"{VEIL_PACKAGE}_{veil_version}-r{veil_release}_openwrt-{series}_{package_arch}.{extension}"
+        shutil.copyfile(veil_packages[0], veil_dest)
+        veil_verified = verify_veil_package(veil_dest, package_arch, sdk / "staging_dir/host/bin/apk")
+        if is_apk and signing_key:
+            sign_apk(veil_dest, sdk / "staging_dir/host/bin/apk", signing_key, output / "owrt-remote-packages.pem")
+            veil_verified = verify_veil_package(veil_dest, package_arch, sdk / "staging_dir/host/bin/apk")
+        veil_verified["file"] = veil_dest.name
+
         report = {"package": PACKAGE, "version": version, "package_release": release,
                   "source_commit": os.environ.get("GITHUB_SHA"),
                   "openwrt": args.release, "series": series, "target": f"{args.target}/{args.subtarget}",
                   "architecture_test": args.arch, "sdk": {"url": base + name, "sha256": expected},
-                  "package_asset": verified, "signed": bool(signing_key)}
+                  "package_asset": verified, "signed": bool(signing_key),
+                  "veil_package": VEIL_PACKAGE, "veil_version": veil_version,
+                  "veil_release": veil_release, "veil_asset": veil_verified}
         (output / f"report-{series}-{args.arch}.json").write_text(json.dumps(report, indent=2) + "\n")
-        (output / "SHA256SUMS").write_text(f"{verified['sha256']}  {dest.name}\n")
+        (output / "SHA256SUMS").write_text(
+            f"{verified['sha256']}  {dest.name}\n{veil_verified['sha256']}  {veil_dest.name}\n")
         if args.upgrade_fixture:
             # A real native version upgrade is exercised in the VM. This
             # fixture stays in a subdirectory and is never a release asset.

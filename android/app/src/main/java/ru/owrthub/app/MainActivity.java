@@ -1492,6 +1492,7 @@ public final class MainActivity extends Activity {
     kv(stats, "Нагрузка", str(s, "load", "—"));
     add(stats);
     space(18);
+    renderVeil(r);
     if (p.optBoolean("manage"))
       action(
           "play",
@@ -1502,8 +1503,10 @@ public final class MainActivity extends Activity {
       action(
           "router",
           "Админка OpenWrt",
-          "Веб-интерфейс роутера",
-          () -> openWeb(r.optString("access_url", "/access/" + enc(id) + "/")));
+          r.optBoolean("online")
+              ? "Веб-интерфейс роутера (Xray)"
+              : "Xray офлайн — используйте «Открыть через Veil»",
+          () -> openWeb(str(r, "admin_url", "/access/" + enc(id) + "/?via=xray")));
     JSONObject t = obj(r, "tachyon");
     if (t.optBoolean("installed") && p.optBoolean("admin"))
       action(
@@ -1535,6 +1538,86 @@ public final class MainActivity extends Activity {
     if (p.optBoolean("manage"))
       action("settings", "Настройки роутера", "Изменить имя", () -> rename(selected()));
     schedule();
+  }
+
+  /** OWRT Veil (резервный туннель): статус, активный канал и принудительная маршрутизация. */
+  private void renderVeil(JSONObject r) {
+    String id = r.optString("id");
+    JSONObject veil = obj(r, "veil");
+    JSONObject p = obj(r, "permissions");
+    String state = veil.optString("state", "not-installed");
+    boolean online = veil.optBoolean("online", false);
+    String label = veilStatusLabel(state, online);
+    boolean reachable = online;
+    int color = veilStatusColor(state, online);
+
+    LinearLayout card = ui.card();
+    card.setTag("router-veil");
+    LinearLayout head = ui.row();
+    head.setGravity(Gravity.CENTER);
+    head.addView(ui.iconBadge("shield", ui.BLUE, 26));
+    TextView heading = ui.text("OWRT Veil (Резерв Туннель)", 15, true);
+    LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(-2, -2);
+    headingParams.leftMargin = ui.dp(8);
+    head.addView(heading, headingParams);
+    LinearLayout.LayoutParams pillParams = new LinearLayout.LayoutParams(-2, -2);
+    pillParams.leftMargin = ui.dp(8);
+    head.addView(ui.chip(label, color), pillParams);
+    card.addView(head);
+    kv(card, "Активный канал", veilChannel(r));
+    kv(card, "Основной агент", r.optBoolean("agent_online") ? "Online" : "Offline");
+    kv(card, "Xray", xrayChannelLabel(r));
+    card.addView(ui.spacer(12));
+
+    if (p.optBoolean("admin")) {
+      Button openVeil =
+          ui.button(
+              "Открыть через Veil",
+              NativeUi.Style.SECONDARY,
+              () -> openWeb("/access/" + enc(id) + "/?via=veil"));
+      openVeil.setEnabled(reachable);
+      card.addView(openVeil);
+      card.addView(ui.spacer(8));
+    }
+    if (p.optBoolean("ssh")) {
+      Button sshVeil =
+          ui.button("SSH через Veil", NativeUi.Style.SECONDARY, () -> tool("ssh", r, true));
+      sshVeil.setEnabled(reachable);
+      card.addView(sshVeil);
+    }
+    add(card);
+    space(18);
+  }
+
+  private String veilStatusLabel(String state, boolean online) {
+    if ("not-installed".equals(state)) return "Не установлен";
+    if ("disabled".equals(state)) return "Отключён";
+    if (online) return "Online";
+    if ("starting".equals(state)) return "Запускается";
+    if ("connecting".equals(state)) return "Подключение";
+    if ("error".equals(state)) return "Error";
+    return "Offline";
+  }
+
+  private int veilStatusColor(String state, boolean online) {
+    if (online) return ui.GREEN;
+    if ("starting".equals(state) || "connecting".equals(state)) return ui.AMBER;
+    return ui.RED;
+  }
+
+  private String veilChannel(JSONObject r) {
+    JSONObject s = obj(r, "status");
+    boolean xrayRunning = r.optBoolean("agent_online") && "running".equals(s.optString("xray"));
+    if (xrayRunning) return "Xray";
+    if (r.optBoolean("veil_online")) return "Veil";
+    return "Нет связи";
+  }
+
+  private String xrayChannelLabel(JSONObject r) {
+    String x = obj(r, "status").optString("xray", "unknown").toLowerCase(Locale.ROOT);
+    if (x.equals("running") || x.equals("enabled")) return "Running";
+    if (x.equals("stopped") || x.equals("stop") || x.equals("disabled")) return "Stopped";
+    return "Unknown";
   }
 
   private String uptime(Object value) {
@@ -1637,10 +1720,15 @@ public final class MainActivity extends Activity {
   }
 
   private void tool(String tool, JSONObject router) {
+    tool(tool, router, false);
+  }
+
+  private void tool(String tool, JSONObject router, boolean forceVeil) {
     Intent i = new Intent(this, NativeRouterActivity.class);
     i.putExtra("hub_origin", api.getHub().toString());
     i.putExtra("router_json", router.toString());
     i.putExtra("tool", tool);
+    if (forceVeil) i.putExtra("force_veil", true);
     startActivity(i);
   }
 

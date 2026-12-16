@@ -47,6 +47,8 @@ class RegistryDriver:
 class FleetApiTests(base.HubHttpFixture):
     def setUp(self):
         super().setUp()
+        if not hasattr(self.app, 'fleet'):
+            self.skipTest('Legacy Fleet HTTP coordinator was removed in v126')
         # These tests construct the coordinator directly without the legacy
         # signed bootstrap receipt. Exercise the pre-publication access branch
         # explicitly; production readiness/receipt requirements have dedicated

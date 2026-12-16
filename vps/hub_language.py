@@ -9,7 +9,7 @@ PREFIX = '/hub-language/assets/'
 def inject(path, body, content_type):
     if 'text/html' not in (content_type or '').lower(): return body
     path = str(path or '').split('?', 1)[0]
-    if path.startswith(('/access/', '/tachyon/', '/api/', '/cgi-bin/')): return body
+    if path.startswith(('/access/', '/tachyon/', '/veil-tachyon/', '/api/', '/cgi-bin/')): return body
     try: text = body.decode('utf-8')
     except (AttributeError, UnicodeDecodeError): return body
     if 'data-hub-language-assets' in text or not re.search(r'<html\b', text, re.I): return body

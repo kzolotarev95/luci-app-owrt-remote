@@ -34,7 +34,7 @@ class AvailabilityTests(unittest.TestCase):
         with self.app.conn() as conn:
             for router in self.routers:
                 hub.upsert_router(conn, {'id': router['id'], 'name': router['id']})
-            conn.execute("update routers set last_seen=?,status_json='{}' where id='a'", (self.at,))
+            conn.execute("update routers set last_seen=?,status_json=? where id='a'", (self.at, json.dumps({"xray": "running"})))
         with mock.patch.object(hub, 'now_ts', return_value=self.at):
             self.app.prime_router_state_snapshot()
         with mock.patch.object(hub, 'now_ts', return_value=self.at + hub.ONLINE_AFTER_SECONDS + 60), \

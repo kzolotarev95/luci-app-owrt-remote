@@ -651,7 +651,7 @@ class MobileDeployTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.target_hub = self.root / "installed-hub.py"
         self.target_api = self.root / "installed-api.py"
-        self.target_hub.write_text("OLD_HUB = True\n", encoding="utf-8")
+        self.target_hub.write_text("OLD_HUB = True\nHUB_SECURITY_REVISION = 1\nMIN_PASSWORD_LENGTH = 12\n", encoding="utf-8")
         self.before = self.target_hub.read_bytes()
         source = (ROOT / "vps/deploy-native-mobile-api.ps1").read_text(encoding="utf-8")
         self.script = source.split("$RemoteScript = @'\n", 1)[1].split("\n'@", 1)[0]
@@ -659,6 +659,10 @@ class MobileDeployTests(unittest.TestCase):
                                           "backup=" + shlex.quote((self.root / "backup").as_posix()))
         self.script = self.script.replace("echo /opt/owrt-remote/owrt-remote-hub.py", "echo " + shlex.quote(self.target_hub.as_posix()))
         self.script = self.script.replace("echo /opt/owrt-remote/mobile_api.py", "echo " + shlex.quote(self.target_api.as_posix()))
+        fixture_aux = shlex.quote(self.root.as_posix())
+        self.script = self.script.replace('echo "/opt/owrt-remote/$1"', f'printf "%s/%s\\n" {fixture_aux} "$1"')
+        self.script = self.script.replace("echo /etc/systemd/system/owrt-remote.service.d/security-profile.conf",
+                                          f'printf "%s/security-profile.conf\\n" {fixture_aux}')
         self.script = self.script.replace("python_bin=/opt/owrt-remote/venv/bin/python\n[ -x \"$python_bin\" ] || python_bin=python3",
                                           "python_bin=fixture_python")
         self.env = {**os.environ, "FIXTURE_PYTHON": sys.executable,
@@ -706,6 +710,15 @@ sleep() { :; }
             api = (ROOT / 'vps/mobile_api.py').read_text(encoding='utf-8')
         stage.joinpath("hub.py").write_text(text, encoding="utf-8", newline="\n")
         stage.joinpath("mobile_api.py").write_text(api, encoding="utf-8", newline="\n")
+        names = self.script.split("names='", 1)[1].split("'", 1)[0].split()
+        for name in names:
+            if name in {"hub.py", "mobile_api.py"}:
+                continue
+            if real_bundle:
+                (stage / name).write_bytes((ROOT / "vps" / name).read_bytes().replace(b"\r\n", b"\n"))
+            else:
+                (stage / (name + ".absent")).touch()
+
         script = self.script.replace("stage=/tmp/__UPLOAD_NAME__", "stage=" + shlex.quote(stage.as_posix()))
         script = script.replace("__UPLOAD_NAME__", "fixture").replace("__ACTION__", action)
         result = subprocess.run([SH], input=self.prologue + script, text=True, encoding="utf-8", capture_output=True,

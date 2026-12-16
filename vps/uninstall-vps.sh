@@ -179,10 +179,12 @@ main() {
 	ufw_ports="$(ufw_port_list)"
 
 	stop_service owrt-remote
+	stop_service owrt-remote-selector
 	stop_service owrt-remote-xray
 	restore_foreign_xray_unit
 
 	$SUDO rm -f /etc/systemd/system/owrt-remote.service
+	$SUDO rm -f /etc/systemd/system/owrt-remote-selector.service
 	$SUDO rm -f /etc/systemd/system/owrt-remote-xray.service
 	$SUDO rm -rf /etc/systemd/system/owrt-remote.service.d
 	$SUDO rm -f /etc/letsencrypt/renewal-hooks/deploy/owrt-remote-restart.sh
@@ -214,7 +216,7 @@ main() {
 
 	if command -v systemctl >/dev/null 2>&1; then
 		$SUDO systemctl daemon-reload >/dev/null 2>&1 || true
-		$SUDO systemctl reset-failed owrt-remote owrt-remote-xray >/dev/null 2>&1 || true
+		$SUDO systemctl reset-failed owrt-remote owrt-remote-selector owrt-remote-xray >/dev/null 2>&1 || true
 		$SUDO systemctl reload nginx >/dev/null 2>&1 || true
 	fi
 
@@ -225,6 +227,7 @@ main() {
 	info "Удалено:"
 	info "  /opt/owrt-remote"
 	info "  /etc/systemd/system/owrt-remote.service"
+	info "  /etc/systemd/system/owrt-remote-selector.service"
 	info "  /etc/systemd/system/owrt-remote-xray.service"
 	info "  /etc/systemd/system/owrt-remote.service.d"
 	info "  /etc/letsencrypt/renewal-hooks/deploy/owrt-remote-restart.sh"

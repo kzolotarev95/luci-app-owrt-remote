@@ -119,6 +119,8 @@ class RouterDeletionTests(HubHttpFixture):
         self.assertFalse((self.media / 'main').exists())
 
     def test_existing_active_router_accepts_legacy_agents(self):
+        with self.app.conn() as conn:
+            conn.execute("update routers set heartbeat_requires_identity=0 where id='main'")
         self.assertFalse(self.beat()['heartbeat_ignored'])
 
     def test_recreate_always_rotates_credentials_even_if_old_values_are_submitted(self):

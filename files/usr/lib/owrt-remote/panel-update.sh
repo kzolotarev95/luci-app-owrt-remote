@@ -24,6 +24,7 @@ usr/lib/owrt-remote/tachyon.sh
 usr/lib/owrt-remote/retire-logs.sh
 usr/lib/owrt-remote/panel-update.sh
 usr/lib/owrt-remote/panel-download.sh
+usr/lib/owrt-remote/veil.sh
 etc/init.d/owrt-remote
 etc/init.d/owrt-remote-migration
 etc/hotplug.d/iface/99-owrt-remote
@@ -51,7 +52,9 @@ write_status() {
     status=$1; message=$2
     { printf '{"ok":true,"id":"%s","status":"%s","message":' "$id" "$status"; json_string "$message"
       printf ',"installed_version":"v%s","version":"%s","revision":"%s","backup":' "$installed_v" "${remote_v:+v$remote_v}" "${revision:-}"
-      json_string "${saved_backup:-}"; printf ',"started_at":%s,"updated_at":%s}\n' "$started" "$(date +%s)"
+      json_string "${saved_backup:-}"
+      printf ',"installed_release":"%s","release":"%s"' "${installed_r:-}" "${remote_r:-}"
+      printf ',"started_at":%s,"updated_at":%s}\n' "$started" "$(date +%s)"
     } >"$STATE/status.new"
     mv -f "$STATE/status.new" "$STATE/status.json"
 }
@@ -64,7 +67,7 @@ mode_for() {
     case "$1" in usr/sbin/owrt-remote|etc/init.d/owrt-remote|etc/init.d/owrt-remote-migration|etc/hotplug.d/iface/99-owrt-remote|www/cgi-bin/owrt-remote) printf 0755 ;; *) printf 0644 ;; esac
 }
 validate_manifest() {
-    local digest mode path extra count=0 seen='|'
+    local digest mode path extra count=0 seen='|' optional_veil=0
     [ "$(wc -c <"$work/manifest")" -le 16384 ] || return 1
     [ "$(sed -n '1p' "$work/manifest")" = 'OWRT_ROUTER_UPDATE 1' ] || return 1
     remote_v=$(sed -n '2s/^version //p' "$work/manifest")
@@ -75,12 +78,20 @@ validate_manifest() {
     while read -r digest mode path extra; do
         [ -z "$extra" ] && [ "${#digest}" = 64 ] || return 1
         case "$digest" in *[!0-9a-f]*) return 1 ;; esac
-        printf '%s\n' "$paths" | grep -Fxq "$path" || return 1
+        if [ "$path" = usr/lib/owrt-remote/veil.sh ]; then
+            optional_veil=1
+        else
+            printf '%s\n' "$paths" | grep -Fxq "$path" || return 1
+        fi
         [ "$mode" = "$(mode_for "$path")" ] || return 1
         case "$seen" in *"|$path|"*) return 1 ;; esac
         seen="$seen$path|"; count=$((count+1))
     done <"$work/inventory"
-    [ "$count" = "$(printf '%s\n' "$paths" | wc -l | tr -d ' ')" ]
+    [ "$((count-optional_veil))" = "$(printf '%s\n' "$paths" | wc -l | tr -d ' ')" ] || return 1
+    if [ "$optional_veil" = 1 ]; then
+        paths="$paths
+usr/lib/owrt-remote/veil.sh"
+    fi
 }
 matches() {
     local digest mode path extra actual
@@ -174,14 +185,14 @@ worker() {
         was_running=$(cat "$BACKUP/service-running"); had_xray=$(cat "$BACKUP/xray-running")
         restore_files "$BACKUP" && restart_service || return 1
         rm -f "$BACKUP/transaction"
-        set -- $(local_version); installed_v=$1; installed_r=$2
+        set -- $(local_version); installed_v=$1; installed_r=$2; installed_r=$2
     fi
     if [ "$operation" = rollback ]; then
         write_status installing 'Восстановление предыдущей сборки…'
         [ -f "$BACKUP/complete" ] || { error='Полная резервная копия не найдена.'; return 1; }
         was_running=$(cat "$BACKUP/service-running"); had_xray=$(cat "$BACKUP/xray-running")
         restore_files "$BACKUP" && restart_service || { error='Не удалось восстановить резервную копию.'; return 1; }
-        set -- $(local_version); installed_v=$1
+        set -- $(local_version); installed_v=$1; installed_r=$2
         write_status succeeded 'Предыдущая сборка восстановлена. Обновите страницу.'
         return 0
     fi
@@ -252,7 +263,7 @@ worker() {
     error='Проверка установленных файлов или перезапуск службы не пройдены.'
     matches
     restart_service
-    installed_v=$remote_v
+    installed_v=$remote_v; installed_r=$remote_r
     write_status succeeded 'Панель роутера обновлена. Страница будет перезагружена.'
     changed=0
     rm -f "$BACKUP/transaction"
@@ -300,7 +311,7 @@ case "${1:-}" in
         cp "$ROOT/usr/lib/owrt-remote/panel-download.sh" "$work/download.sh"
         # Detach stdio/HUP before the request or Xray reverse tunnel goes away.
         started=$(date +%s); remote_v=''; revision=''; saved_backup=''
-        set -- $(local_version); installed_v=$1
+        set -- $(local_version); installed_v=$1; installed_r=$2
         write_status checking 'Задача запущена…'
         (trap '' HUP; exec sh "$work/worker.sh" worker "$id" "$operation" "$expected") </dev/null >/dev/null 2>&1 &
         printf '%s\n' "$!" >"$STATE/lock/pid" 2>/dev/null || true

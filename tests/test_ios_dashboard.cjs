@@ -41,6 +41,7 @@ const iosUA='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
     if(u.pathname==='/api/routers')return route.fulfill({json:{routers,availability:history}});
     if(u.pathname==='/api/vps/resources')return route.fulfill({json:resources});
     if(u.pathname==='/api/auth/meta')return route.fulfill({json:{auth:{username:'owner',is_owner:true}}});
+    if(u.pathname.endsWith('.js'))return route.fulfill({contentType:'text/javascript; charset=utf-8',body:''});
     if(u.pathname==='/api/notifications/wait')return route.fulfill({status:429,json:{busy:true}});
     return route.fulfill({json:{ok:true,groups:[],notifications:[]}});
    });
@@ -105,7 +106,9 @@ const iosUA='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
    await page.locator('.hubNetworkStage').scrollIntoViewIfNeeded();
    await page.screenshot({path:path.join(output,engine.name()+'-'+width+'.png'),fullPage:true});
    assert(photoRequests<=2,'one photo URL does not reload on each status refresh: '+photoRequests);
-   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await pulse.evaluate(el=>getComputedStyle(el).display),'none');
+   await page.waitForFunction(()=>{const e=document.querySelector('.hubNetworkPulse');return e&&e.isConnected;});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForFunction(()=>{const e=document.querySelector('.hubNetworkPulse');return e&&e.isConnected&&getComputedStyle(e).display==='none';});
    assert.deepEqual(errors,[]);await context.close();console.log('IOS_DASHBOARD_OK',engine.name(),width);
   }}finally{await browser.close();}
  }

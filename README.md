@@ -1,67 +1,80 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:00A3E0,45:7C3AED,100:F97316&height=210&section=header&text=OWRT%20Hub&fontSize=42&fontColor=ffffff&animation=fadeIn&fontAlignY=36&desc=Remote%20LuCI%20%2B%20SSH%20access%20through%20your%20own%20VPS&descAlignY=58&descSize=16" alt="OWRT Hub" width="100%" />
+<img src="assets/owrt-hub-readme-animated.gif" alt="OWRT Hub — удалённый доступ к OpenWrt через свой VPS" width="100%" />
 
 <p>
   <a href="#-быстрый-старт"><img alt="Quick start" src="https://img.shields.io/badge/QUICK%20START-ONE%20COMMAND-22C55E?style=for-the-badge&labelColor=111827"></a>
   <a href="#-схема-работы"><img alt="Reverse access" src="https://img.shields.io/badge/REVERSE-ACCESS-7C3AED?style=for-the-badge&labelColor=111827"></a>
-  <a href="#-https--ssl"><img alt="HTTPS" src="https://img.shields.io/badge/HTTPS-NGINX-00A3E0?style=for-the-badge&labelColor=111827"></a>
+  <a href="#-подробная-установка"><img alt="HTTPS" src="https://img.shields.io/badge/HTTPS-NGINX-00A3E0?style=for-the-badge&labelColor=111827"></a>
   <a href="#-частые-проблемы"><img alt="Troubleshooting" src="https://img.shields.io/badge/TROUBLESHOOTING-READY-F97316?style=for-the-badge&labelColor=111827"></a>
 </p>
 
 <p>
-  <img alt="OpenWrt" src="https://img.shields.io/badge/OpenWrt-24.10.x-00A3E0?style=flat-square&logo=openwrt&logoColor=white">
+  <img alt="OpenWrt" src="https://img.shields.io/badge/OpenWrt-23.05%20%7C%2024.10%20%7C%2025.12-00A3E0?style=flat-square&logo=openwrt&logoColor=white">
   <img alt="LuCI" src="https://img.shields.io/badge/LuCI-supported-44CC11?style=flat-square">
   <img alt="VPS" src="https://img.shields.io/badge/VPS-hub-7C3AED?style=flat-square">
   <img alt="Xray" src="https://img.shields.io/badge/Xray-reverse-F97316?style=flat-square">
   <img alt="Nginx" src="https://img.shields.io/badge/Nginx-HTTPS-22C55E?style=flat-square&logo=nginx&logoColor=white">
-  <img alt="Build" src="https://img.shields.io/badge/Build-v202--r7-A855F7?style=flat-square">
+  <a href="https://github.com/kzolotarev95/luci-app-owrt-remote/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/kzolotarev95/luci-app-owrt-remote?label=Build&color=A855F7&style=flat-square"></a>
   <img alt="License" src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square">
 </p>
 
-<h3>Удалённый доступ к OpenWrt через свой VPS</h3>
-
-
-<h2>Спасибо за поддержку</h2>
+<p align="center">
+  <a href="https://donate.zks95.ugnss.ru/donate#supporters">
+    <img src="https://img.shields.io/badge/_Спасибо_каждому_за_поддержку-OWRT_Hub-00D084?style=for-the-badge" alt="Спасибо каждому за поддержку">
+  </a>
+</p>
 
 <img src="docs/supporter-wall.svg" width="800" alt="Ники донатеров ZKS95. Текстовый список доступен по ссылке ниже." />
 
 <p><a href="https://donate.zks95.ugnss.ru/donate#supporters"><img src="docs/all-supporters.svg" width="176" height="44" alt="Все донатеры" /></a></p>
 
 
+</div>
+
+---
+
 <div align="center">
 
-<h2> Что это такое</h2>
+## 🖥️ Что это такое
 
-<p>
-<b>OWRT Hub</b> — это связка из VPS-панели и OpenWrt-агента, которая даёт удобный удалённый доступ к роутерам без проброса LuCI и SSH наружу.<br>
+**OWRT Hub** - это связка из VPS-панели и OpenWrt-агента, которая даёт удобный удалённый доступ к роутерам без проброса LuCI и SSH наружу.
 Роутер сам подключается к VPS изнутри сети, а ты заходишь в Hub-панель и открываешь нужный роутер, LuCI или SSH Web Terminal.
-</p>
 
+</div>
 
-<table>
+> [!NOTE]
+> <div align="center">
+>
+> Наружу открыт только ваш VPS: LuCI и SSH роутера не публикуются в интернет. Роутер сам держит исходящее подключение к VPS, поэтому домашняя сеть не видна снаружи.
+>
+> </div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center">
 
-<h3> Для чего</h3>
+<h3>Для чего</h3>
 
-удалённо открыть LuCI  
-зайти в SSH через браузер  
-видеть Online/Offline роутеров  
-держать всё за HTTPS  
-не светить домашнюю сеть наружу
+• удалённо открыть LuCI<br>
+• зайти в SSH через браузер<br>
+• видеть Online/Offline роутеров<br>
+• держать всё за HTTPS<br>
+• не светить домашнюю сеть наружу
 
 </td>
 <td width="50%" align="center">
 
-<h3> Из чего состоит</h3>
+<h3>Из чего состоит</h3>
 
-VPS Hub-панель  
-OpenWrt агент  
-Xray reverse-туннели  
-nginx HTTPS proxy  
-firewall automation  
-web terminal
+• VPS Hub-панель<br>
+• OpenWrt агент<br>
+• Xray reverse-туннели<br>
+• nginx HTTPS proxy<br>
+• firewall automation<br>
+• web terminal
 
 </td>
 </tr>
@@ -73,115 +86,114 @@ web terminal
 
 <div align="center">
 
-<h2> Tech Stack</h2>
-
-<h3> Router / Network / OpenWrt</h3>
-
-<p>
-  <img alt="OpenWrt" src="https://img.shields.io/badge/OpenWrt-00A3E0?style=for-the-badge&logo=openwrt&logoColor=white">
-  <img alt="LuCI" src="https://img.shields.io/badge/LuCI-44CC11?style=for-the-badge&logo=lua&logoColor=white">
-  <img alt="Dropbear" src="https://img.shields.io/badge/Dropbear-SSH-64748B?style=for-the-badge">
-  <img alt="CGI" src="https://img.shields.io/badge/CGI-Web%20Panel-A855F7?style=for-the-badge">
-</p>
-
-<h3> VPS / Reverse / HTTPS</h3>
-
-<p>
-  <img alt="Linux" src="https://img.shields.io/badge/Linux-VPS-FCC624?style=for-the-badge&logo=linux&logoColor=111111">
-  <img alt="Python" src="https://img.shields.io/badge/Python-Hub-3776AB?style=for-the-badge&logo=python&logoColor=white">
-  <img alt="Shell" src="https://img.shields.io/badge/Shell-Installer-4EAA25?style=for-the-badge&logo=gnu-bash&logoColor=white">
-  <img alt="Xray" src="https://img.shields.io/badge/Xray-Reverse-F97316?style=for-the-badge">
-  <img alt="nginx" src="https://img.shields.io/badge/nginx-HTTPS-009639?style=for-the-badge&logo=nginx&logoColor=white">
-</p>
-
-</div>
-
----
-
-<div align="center">
-
----
-
-<div align="center">
-
-<h2> Сообщество NetHaven VPN Обсуждение </h2>
-
-Есть вопросы, идеи или нужна помощь с настройкой?
-
-Присоединяйтесь к чату пользователей **OWRT Hub**, где можно:
-
- задать вопрос по установке  
- обсудить настройку VPS и OpenWrt  
- сообщить об ошибке  
- предложить новые функции  
- поделиться своим опытом использования
-
-<br>
-
-<a href="https://t.me/+LZDsQJhUfcNhYWEy">
-  <img alt="Telegram Community"
-       src="https://img.shields.io/badge/Telegram-Community-229ED9?style=for-the-badge&logo=telegram&logoColor=white">
-</a>
-
-<br><br>
-
-<h2> Быстрый старт</h2>
+## 🚀 Быстрый старт
 
 После установки в конце появится вход:
+
+</div>
 
 ```text
 login:    admin
 password: <случайный пароль из вывода установщика>
 ```
 
-Пароль создаётся автоматически и показывается в конце установки. По умолчанию
-это 24 случайных символа; минимальная допустимая длина — 12 символов.
-Сохраните выданный пароль для входа в Hub.
+<div align="center">
 
-<h3> VPS: поставить Hub, Xray, firewall и HTTPS одной командой</h3>
+Пароль создаётся автоматически и показывается в конце установки. По умолчанию
+это 24 случайных символа.
+
+</div>
+
+> [!IMPORTANT]
+> <div align="center">
+>
+> Сохраните выданный пароль для входа в Hub. Он показывается один раз - в конце установки.
+>
+> </div>
+
+<div align="center">
+
+### Перед установкой
+
+Нужно: VPS Ubuntu 22.04/24.04/ публичный IPv4, root или sudo, роутер OpenWrt 23.05/24.10/25.12. Для sni-mux нужны два домена с DNS A-записями на IP VPS.
+
+### Режимы подключения
+
+| Режим | Домены | Порты | Назначение |
+|---|---:|---:|---|
+| managed | 1 | 80, 443, 8445 | HTTPS и отдельный Xray |
+| sni-mux | 2 | 80, 443 | Hub и Reality через 443 |
+| external | зависит от прокси | зависит от прокси | Внешний прокси |
+| none | нет | HTTP | Локальная проверка |
+
+Пример DNS: hub.example.com и status.example.com должны иметь A-записи на IP VPS.
+
+### VPS: поставить Hub, Xray, firewall и HTTPS одной командой
+
+</div>
 
 ```sh
 curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/install-vps.sh?v=$(date +%s)" | sudo sh
 ```
 
-Мастер предложит выбрать, как открывать панель. Для первой установки нажмите Enter, чтобы выбрать **1. HTTPS на этом VPS** (`managed`). В firewall провайдера заранее откройте TCP 80 и 443 для панели и выдачи сертификата, а также TCP 8445 для роутеров. Внутренние порты мастер подставит сам. Нестандартные порты можно задать переменными окружения установщика.
+> [!TIP]
+> <div align="center">
+>
+> Для первой установки рекомендуем выбрать в мастере **2. HTTPS и Reality** (`sni-mux`). Подготовьте два домена, указывающих на ваш VPS: один открывает панель Hub, второй используется для Reality и сайта камуфляжа.
+>
+> </div>
 
-- **2. HTTPS и Reality** (`sni-mux`) использует общий TCP 443 для панели и роутеров. Нужны два домена. Для выдачи сертификата также откройте TCP 80.
-- **3. Внешний прокси** (`external`) подходит, если HTTPS уже обслуживает ваш Nginx Proxy Manager, Caddy или Traefik. Сертификат для прямого подключения роутеров к Xray задаётся отдельно через `OWRT_REMOTE_REVERSE_TLS_CERT` и `OWRT_REMOTE_REVERSE_TLS_KEY`.
-- **4. HTTP** (`none`) подходит для локальной проверки панели.
+<div align="center">
 
-<b>Домен или IP панели</b> — адрес, по которому вы открываете Hub в браузере.
-Домен должен иметь <b>A-запись на IP этого VPS</b>. Можно вставить домен:
+**Домен или IP панели** — адрес, по которому вы открываете Hub в браузере.
+Домен должен иметь **A-запись на IP этого VPS**. Можно вставить домен:
+
+</div>
 
 ```text
 hub.example.com
 ```
 
-Или нажать <b>Enter</b>, чтобы взять найденный IP сервера.
+<div align="center">
 
-<b>Домен камуфляжа (маскировки)</b> — <b>второй</b> домен, под который прячется
-Reality-трафик. Он должен <b>отличаться</b> от домена панели и тоже указывать
+Или нажать **Enter**, чтобы взять найденный IP сервера.
+
+**Домен камуфляжа (маскировки)** - **второй** домен, под который прячется
+Reality-трафик. Он должен **отличаться** от домена панели и тоже указывать
 (A-запись) на этот же IP VPS. Снаружи именно он выглядит как обычный сайт, а
 панель доступна только по домену панели.
 
-Схема для <code>sni-mux</code>:
+Схема для `sni-mux`:
+
+</div>
 
 ```text
 домен панели      hub.example.com      -> панель (TLS)
 домен маскировки  status.example.com   -> камуфляжный сайт (Reality)
 ```
 
-Оба домена указывают на один IP VPS.
+> [!NOTE]
+> <div align="center">
+>
+> Оба домена указывают на один IP VPS и должны быть разными: один обслуживает панель Hub, второй - сайт камуфляжа для Reality.
+>
+> </div>
 
-<h3> OpenWrt: поставить Remote Hub на роутер</h3>
+<div align="center">
+
+### OpenWrt: поставить Remote Hub на роутер
+
+</div>
 
 ```sh
 wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/install.sh?v=$(date +%s)" | sh
 ```
 
-После установки агента войдите в Hub и нажмите **Добавить роутер**. В карточке откройте **OpenWrt config** и выполните весь блок команд на роутере по SSH. В Hub нажмите **Обновить Xray CFG**, затем откройте LuCI из карточки, чтобы проверить туннель.
+<div align="center">
 
 Проверка на роутере:
+
+</div>
 
 ```sh
 owrt-remote doctor
@@ -189,16 +201,12 @@ owrt-remote status
 owrt-remote heartbeat
 ```
 
-### OWRT Veil — резервный транспорт (OpenWrt)
+### OWRT Veil - резервный транспорт (OpenWrt)
 
 OWRT Veil держит SSH и LuCI доступными через ваш VPS, когда основной Xray
-недоступен. Ставится нативный клиент (пакет `owrt-veil-c`, бинарник ~0.32 МиБ
-вместо Python-стека ~18 МиБ). `install.sh` ставит или обновляет Veil
-автоматически, если платформа поддерживается (OpenWrt 23.05/24.10/25.12,
-opkg/apk) и хватает места в writable overlay и `/tmp`; при нехватке места или
-неподдерживаемой платформе Veil пропускается, а панель всё равно ставится.
-
-Команды ниже предназначены только для OpenWrt — запускайте их на роутере по SSH.
+недоступен. Релиз v202-r9 включает нативный клиент `owrt-veil-c` версии 1-r4.
+Установщик VPS разворачивает или обновляет Veil Gateway с сохранением ключей
+и конфигурации. При активном UFW он добавляет правило для `8446/tcp`.
 
 Установка или обновление Veil (идемпотентно, ключи и регистрация сохраняются):
 
@@ -225,26 +233,11 @@ owrt-veil status
 owrt-veil device-pub
 ```
 
-При удалении без `OWRT_VEIL_REMOVE_PURGE=1` ключи (`/etc/owrt-veil/device.key`,
-`device.pub`, `hub.pub`) и регистрация (`/etc/config/owrtveil`) сохраняются —
-повторная установка подхватит их без новой регистрации на гейтвее. При миграции
-со старого Python-клиента ключи и регистрация также переносятся автоматически.
-
-### Android-приложение OWRT Hub
-
-OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v202**. [Скачать APK из GitHub Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r9/OWRT-Hub-Android-0.3.21-v202.apk).
-
-<h2> Схема работы</h2>
-
-</div>
-
-<p align="center">
-  <img src="assets/screenshots/scheme.svg" alt="Схема работы OWRT Hub" width="900">
-</p>
-
-<p align="center"><sub>SNI-mux использует один внешний TCP 443. Панель Hub выбирается по домену панели, а Xray Reality — по SNI домена маскировки. Роутер устанавливает исходящее соединение с VPS, поэтому входящие порты на роутере не открываются.</sub></p>
-
 <div align="center">
+
+### 📱 Android-приложение OWRT Hub
+
+OWRT Hub для Android 8.0+. Версия приложения - **0.3.21-v202**. [Скачать APK из GitHub Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r9/OWRT-Hub-Android-0.3.21-v202.apk).
 
 </div>
 
@@ -252,76 +245,118 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 
 <div align="center">
 
-<h2> Скриншоты интерфейса</h2>
+## 🌐 Схема работы
 
-<p><sub>Архивные скриншоты веб-панели OWRT Hub v125 и актуальные экраны Android 0.3.21-v202. Демонстрационные данные. Нажмите на изображение, чтобы открыть его в полном размере.</sub></p>
+</div>
 
-<table>
+<p align="center">
+  <img src="assets/screenshots/scheme.svg?v=dark-20261215" alt="Схема работы OWRT Hub" width="900">
+</p>
+
+---
+
+<div align="center">
+
+## 📸 Скриншоты интерфейса
+
+</div>
+
+<p align="center"><sub>Hub и панель OpenWrt v202-r9 с демонстрационными данными. Нажмите на изображение, чтобы открыть его в полном размере.</sub></p>
+
+<div align="center">
+
+<table align="center">
 <tr><td align="center">
-<a href="assets/screenshots/v125-hub-dashboard.jpg"><img src="assets/screenshots/v125-hub-dashboard.jpg" alt="OWRT Hub v125 — новый дашборд VPS с картой подключений и фотографиями моделей" width="100%" /></a>
+<a href="assets/screenshots/v202-hub-dashboard.jpg"><img src="assets/screenshots/v202-hub-dashboard.jpg" alt="OWRT Hub v202 — новый дашборд VPS с картой подключений и фотографиями моделей" width="100%" /></a>
 <br><b>Дашборд VPS</b><br>
 <sub>Статистика с мини-графиками, карта подключений, доступность за 6/12/24 часа, диск VPS и фотографии роутеров.</sub>
 </td></tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-router-card.jpg"><img src="assets/screenshots/v125-router-card.jpg" alt="OWRT Hub v125 — полное содержимое раскрытой карточки роутера" width="360" /></a>
+<a href="assets/screenshots/v202-router-card.jpg"><img src="assets/screenshots/v202-router-card.jpg" alt="OWRT Hub v202 — полное содержимое раскрытой карточки роутера" width="360" /></a>
 <br><b>Карточка роутера</b><br>
-<sub>Фото модели, показатели устройства, Tachyon и кнопки управления. Полное содержимое карточки с прокруткой.</sub>
+<sub>Фото модели и показатели устройства. <a href="assets/screenshots/v202-router-actions.jpg">Veil, Tachyon и кнопки управления</a> доступны в нижней части карточки.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-hub-access.jpg"><img src="assets/screenshots/v125-hub-access.jpg" alt="OWRT Hub v125 — настройки доступа и безопасности" width="460" /></a>
+<a href="assets/screenshots/v202-hub-access.jpg"><img src="assets/screenshots/v202-hub-access.jpg" alt="OWRT Hub v202 — настройки доступа и безопасности" width="460" /></a>
 <br><b>Доступ к Hub</b><br>
 <sub>Безопасность, сервисы, сессии, пользователи, уведомления и резервные копии.</sub>
 </td>
 </tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-hub-login.jpg"><img src="assets/screenshots/v125-hub-login.jpg" alt="OWRT Hub v125 — экран авторизации в новом дизайне" width="400" /></a>
+<a href="assets/screenshots/v202-hub-login.jpg"><img src="assets/screenshots/v202-hub-login.jpg" alt="OWRT Hub v202 — экран авторизации в новом дизайне" width="400" /></a>
 <br><b>Вход в Hub</b><br>
 <sub>Парольный и быстрый вход. Поле 2FA показывается при включённой защите.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-hub-effects.jpg"><img src="assets/screenshots/v125-hub-effects.jpg" alt="OWRT Hub v125 — дизайн и эффекты" width="310" /></a>
+<a href="assets/screenshots/v202-hub-effects.jpg"><img src="assets/screenshots/v202-hub-effects.jpg" alt="OWRT Hub v202 — дизайн и эффекты" width="310" /></a>
 <br><b>Дизайн и эффекты</b><br>
 <sub>Обычный и зимний дизайн, облегчённый режим, снег, потоки и другие эффекты.</sub>
 </td>
 </tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table align="center">
 <tr><td align="center">
-<a href="assets/screenshots/v125-router-panel.jpg"><img src="assets/screenshots/v125-router-panel.jpg" alt="OWRT Hub v125 — текущая панель роутера OpenWrt" width="100%" /></a>
+<a href="assets/screenshots/v202-router-panel.jpg"><img src="assets/screenshots/v202-router-panel.jpg" alt="OWRT Hub v202 — текущая панель роутера OpenWrt" width="100%" /></a>
 <br><b>Панель роутера OpenWrt</b><br>
 <sub>Состояние Remote и Xray, схема подключения, настройки и боковое меню. Обновление панели из GitHub с проверкой SHA256 и резервной копией. <a href="docs/ROUTER_PANEL_UPDATE.md">Обновление и откат</a>.</sub>
 </td></tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-hub-mobile.jpg"><img src="assets/screenshots/v125-hub-mobile.jpg" alt="OWRT Hub v125 — мобильный веб-интерфейс VPS" width="330" /></a>
+<a href="assets/screenshots/v202-hub-mobile.jpg"><img src="assets/screenshots/v202-hub-mobile.jpg" alt="OWRT Hub v202 — мобильный веб-интерфейс VPS" width="330" /></a>
 <br><b>Hub на телефоне</b><br>
 <sub>Мобильный дашборд VPS: статистика, фотографии устройств, карта и график доступности.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v125-router-mobile.jpg"><img src="assets/screenshots/v125-router-mobile.jpg" alt="OWRT Hub v125 — мобильная панель роутера" width="330" /></a>
+<a href="assets/screenshots/v202-router-mobile.jpg"><img src="assets/screenshots/v202-router-mobile.jpg" alt="OWRT Hub v202 — мобильная панель роутера" width="330" /></a>
 <br><b>Панель роутера на телефоне</b><br>
 <sub>Состояние сервиса и Xray, схема подключения и настройки в мобильной раскладке.</sub>
 </td>
 </tr>
 </table>
 
-<a id="android-screenshots"></a>
-<h3>Android-приложение</h3>
-<p><sub>Экраны Android 0.3.21-v202 сняты в эмуляторе с демонстрационными данными. <a href="android/README.md">Установка и возможности приложения</a>.</sub></p>
+</div>
 
-<table>
+<a id="android-screenshots"></a>
+
+<div align="center">
+
+### 📱 Android-приложение
+
+</div>
+
+<p align="center"><sub>Экраны Android 0.3.21-v202 сняты в эмуляторе с демонстрационными данными.</sub></p>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="assets/screenshots/v202-android-connect.png"><img src="assets/screenshots/v202-android-connect.png" alt="OWRT Hub Android 0.3.21-v202 — Подключение к своему Hub" width="300" /></a>
@@ -336,7 +371,11 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 </tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="assets/screenshots/v202-android-dashboard.png"><img src="assets/screenshots/v202-android-dashboard.png" alt="OWRT Hub Android 0.3.21-v202 — Дашборд Android" width="300" /></a>
@@ -351,7 +390,11 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 </tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="assets/screenshots/v202-android-routers.png"><img src="assets/screenshots/v202-android-routers.png" alt="OWRT Hub Android 0.3.21-v202 — Роутеры" width="300" /></a>
@@ -366,7 +409,11 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 </tr>
 </table>
 
-<table>
+</div>
+
+<div align="center">
+
+<table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="assets/screenshots/v202-android-settings.png"><img src="assets/screenshots/v202-android-settings.png" alt="OWRT Hub Android 0.3.21-v202 — Настройки приложения" width="300" /></a>
@@ -381,36 +428,30 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 </tr>
 </table>
 
-
 </div>
-
----
 
 ---
 
 <div align="center">
 
-<h2> Обзор панели и настройка</h2>
+## 🎬 Обзор панели и настройка
 
-<b>Обзор панели и настройка</b><br>
+</div>
+
+<div align="center">
+
 <sub>Открытие Hub с ПК: статус роутера, LuCI и SSH Web Terminal.</sub>
 
-<br><br>
-
-<a href="https://www.youtube.com/watch?v=B8pPh8JvDOY" target="_blank">
-  <img src="https://img.youtube.com/vi/B8pPh8JvDOY/maxresdefault.jpg"
+<a href="https://www.youtube.com/watch?v=x_jX1hKkee0" target="_blank">
+  <img src="https://img.youtube.com/vi/x_jX1hKkee0/maxresdefault.jpg"
        alt="OWRT Hub Demo"
        width="720">
 </a>
 
-<br><br>
-
-<a href="https://www.youtube.com/watch?v=B8pPh8JvDOY">
+<a href="https://www.youtube.com/watch?v=x_jX1hKkee0">
   <img alt="Watch on YouTube"
        src="https://img.shields.io/badge/%20Watch%20Demo%20on-YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white">
 </a>
-
-<br><br>
 
 </div>
 
@@ -418,15 +459,17 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 
 <div align="center">
 
-<h2> Интро</h2>
+## 🎞️ Интро
+
+</div>
+
+<div align="center">
 
 <a href="https://www.youtube.com/watch?v=QLBEj4KeOkM" target="_blank">
   <img src="https://img.youtube.com/vi/QLBEj4KeOkM/maxresdefault.jpg"
        alt="OWRT Hub — Интро"
        width="720">
 </a>
-
-<br><br>
 
 <a href="https://www.youtube.com/watch?v=QLBEj4KeOkM">
   <img alt="Смотреть интро на YouTube"
@@ -439,9 +482,13 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 
 <div align="center">
 
-<h2> Возможности</h2>
+## ✨ Возможности
 
-<table>
+</div>
+
+<div align="center">
+
+<table align="center">
 <tr>
 <th align="center">Возможность</th>
 <th align="center">Описание</th>
@@ -478,6 +525,15 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 <td align="center"> <b>Doctor / Status</b></td>
 <td align="center">Команды диагностики на OpenWrt</td>
 </tr>
+
+<tr><td align="center"><b>SNI-mux</b></td><td align="center">Hub и Xray Reality через один TCP 443</td></tr>
+<tr><td align="center"><b>OWRT Veil</b></td><td align="center">Резервный транспорт через VPS</td></tr>
+<tr><td align="center"><b>Tachyon</b></td><td align="center">Проверка и восстановление доступности</td></tr>
+<tr><td align="center"><b>Обновления и откат</b></td><td align="center">SHA256, подпись и резервная копия</td></tr>
+<tr><td align="center"><b>Файловый менеджер</b></td><td align="center">Управление файлами роутера из Hub</td></tr>
+<tr><td align="center"><b>Метрики и карта</b></td><td align="center">Ресурсы VPS и доступность устройств</td></tr>
+<tr><td align="center"><b>Android-клиент</b></td><td align="center">Мобильный доступ к Hub</td></tr>
+<tr><td align="center"><b>Управление парком</b></td><td align="center">Группы, заметки и несколько роутеров</td></tr>
 </table>
 
 </div>
@@ -486,177 +542,172 @@ OWRT Hub для Android 8.0+. Версия приложения — **0.3.21-v20
 
 <div align="center">
 
-<h2> Подробная установка</h2>
+## 📦 Подробная установка
 
 </div>
-
-<details>
-<summary align="center"><b> Установка VPS подробно</b></summary>
 
 <div align="center">
 
+<details>
+<summary align="center"><b>📦 Установка VPS подробно</b></summary>
+
 Если хочешь поставить повторно, но не сбрасывать текущий пароль:
 
-</div>
+<div align="left">
 
 ```sh
 curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/install-vps.sh?v=$(date +%s)" | sudo env RESET_LOGIN=0 sh
 ```
 
-<div align="center">
-
-Если HTTPS не включился автоматически, HTTP-панель всё равно остаётся рабочей. После проверки firewall можно запустить:
-
 </div>
+
+Если HTTPS в режиме `managed` не включился, проверьте DNS и доступность `80/tcp`, затем запустите:
+
+<div align="left">
 
 ```sh
 curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/enable-https.sh?v=$(date +%s)" | sudo sh -s -- YOUR_VPS_IP
 ```
 
+</div>
+
 </details>
 
-<details>
-<summary align="center"><b> HTTPS / SSL</b></summary>
+</div>
 
 <div align="center">
 
-Установщик пытается включить HTTPS сам.
+<details>
+<summary align="center"><b>🔐 HTTPS / SSL</b></summary>
 
-<br><br>
+Установщик пытается включить HTTPS сам. Схема такая:
 
-Схема такая:
-
-</div>
+<div align="left">
 
 ```text
 Internet -> 443/nginx -> Hub -> Xray reverse -> OpenWrt
 ```
 
-<div align="center">
+</div>
 
-Hub работает внутри на <code>80</code> и <code>8088</code>, а HTTPS на <code>443</code> принимает nginx и прокидывает запросы в Hub.
-
-<br><br>
+Hub по умолчанию слушает `127.0.0.1:8088`. В режиме `managed` nginx принимает
+HTTPS панели, а роутеры подключаются к Xray отдельно. В режиме `sni-mux`
+nginx распределяет трафик на `443/tcp` по доменам панели и Reality.
 
 Для установки должны быть открыты порты:
 
-</div>
+<div align="left">
 
 ```text
-80/tcp    - HTTP-панель и проверка Let's Encrypt
-443/tcp   - HTTPS-панель через nginx
-8088/tcp  - прямой HTTP-порт Hub, можно закрыть позже в firewall провайдера
-8445/tcp  - Xray / reverse endpoint
+80/tcp    - проверка Let's Encrypt в managed и sni-mux
+443/tcp   - HTTPS панели, в sni-mux также подключение роутеров
+8445/tcp  - порт Xray по умолчанию в managed
+8446/tcp  - Veil Gateway
+8447/tcp  - порт Xray по умолчанию в external
 ```
 
-<div align="center">
-
-Включить HTTPS вручную на IP:
-
 </div>
+
+Включить HTTPS вручную на IP в режиме `managed`:
+
+<div align="left">
 
 ```sh
 curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/enable-https.sh?v=$(date +%s)" | sudo sh -s -- YOUR_VPS_IP
 ```
 
-<div align="center">
-
-Включить HTTPS вручную на домен:
-
 </div>
+
+Включить HTTPS вручную на домен в режиме `managed`:
+
+<div align="left">
 
 ```sh
 curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/enable-https.sh?v=$(date +%s)" | sudo EMAIL="you@example.com" sh -s -- hub.example.com
 ```
 
-<div align="center">
+</div>
 
 Проверка на VPS:
 
-</div>
+<div align="left">
 
 ```sh
 sudo ss -lntp | grep -E ':(80|443|8088)\b'
 curl -sS http://127.0.0.1:8088/health
-curl -k https://127.0.0.1/health
+curl -fsS https://hub.example.com/health
 sudo nginx -t
 ```
 
-<div align="center">
+</div>
 
 Нормальная картина:
 
-<br><br>
-
-<code>443</code> слушает <code>nginx</code><br>
-<code>80</code> и <code>8088</code> слушает <code>python3</code> Hub<br>
-certbot ставит auto-renew<br>
-скрипт добавляет hook для перезагрузки nginx после обновления сертификата
-
-</div>
+• `443` слушает `nginx`<br>
+• Hub слушает `127.0.0.1:8088`<br>
+• certbot ставит auto-renew<br>
+• скрипт добавляет hook для перезагрузки nginx после обновления сертификата
 
 </details>
 
-<details>
-<summary align="center"><b> Уведомления и мини-лог VPS</b></summary>
+</div>
 
 <div align="center">
 
-В панели Hub открой кнопку с логином, блок <code>Уведомления</code>, и нажми <code>Включить</code>.
+<details>
+<summary align="center"><b>🔔 Уведомления и мини-лог VPS</b></summary>
 
-<br><br>
+В панели Hub открой кнопку с логином, блок `Уведомления`, и нажми `Включить`.
 
 Что пишет Hub:
 
-<br><br>
-
-вход в панель: устройство, браузер и IP<br>
-запуск Hub<br>
-запуск VPS после перезагрузки<br>
-короткую причину прошлого выключения/ребута по журналу VPS
-
-<br><br>
-
-Важно: если VPS полностью выключился или пропал интернет, сам VPS не сможет отправить уведомление в момент падения. Событие появится после следующего запуска, когда Hub снова поднимется.
-
-</div>
+• вход в панель: устройство, браузер и IP<br>
+• запуск Hub<br>
+• запуск VPS после перезагрузки<br>
+• короткую причину прошлого выключения/ребута по журналу VPS
 
 </details>
 
-<details>
-<summary align="center"><b> Проверка после установки</b></summary>
+</div>
+
+> [!NOTE]
+> <div align="center">
+>
+> Если VPS полностью выключился или пропал интернет, сам VPS не сможет отправить уведомление в момент падения. Событие появится после следующего запуска, когда Hub снова поднимется.
+>
+> </div>
 
 <div align="center">
 
+<details>
+<summary align="center"><b>✅ Проверка после установки</b></summary>
+
 На VPS:
 
-</div>
+<div align="left">
 
 ```sh
 sudo systemctl status owrt-remote --no-pager -l
 sudo systemctl status owrt-remote-xray --no-pager -l
-sudo ss -lntp | grep -E ':(80|443|8088|8445|18080|18090|19080|19090)\b'
+sudo systemctl status owrt-veil-gateway --no-pager -l
+sudo ss -lntp | grep -E ':(80|443|8088|8443|8445|8446|8447|18080|18090|19080|19090)\b'
 curl -sS http://127.0.0.1:8088/health
-curl -k https://127.0.0.1/health
+curl -fsS https://hub.example.com/health
 ```
 
-<div align="center">
+</div>
 
 Должно быть:
 
-<br><br>
-
-<code>owrt-remote</code> active/running<br>
-<code>owrt-remote-xray</code> active/running<br>
-<code>*:80</code>, <code>*:443</code>, <code>*:8088</code>, <code>*:8445</code><br>
-<code>127.0.0.1:18080</code> для LuCI первого роутера<br>
-<code>127.0.0.1:19080</code> для SSH первого роутера
-
-<br><br>
+• `owrt-remote` active/running<br>
+• `owrt-remote-xray` active/running<br>
+• Публичные порты соответствуют режиму TLS, а при включённом Veil Gateway доступен `8446/tcp`<br>
+• `127.0.0.1:18080` для LuCI первого роутера<br>
+• `127.0.0.1:19080` для SSH первого роутера
 
 На OpenWrt:
 
-</div>
+<div align="left">
 
 ```sh
 owrt-remote doctor
@@ -664,24 +715,39 @@ owrt-remote status
 owrt-remote heartbeat
 ```
 
+</div>
+
 </details>
+
+</div>
 
 ---
 
 <div align="center">
 
-<h2> Частые проблемы</h2>
+### Безопасность
+
+Сохраните пароль Hub и резервную копию. Не публикуйте пароли, токены и ключи. Не открывайте LuCI и SSH роутера в интернет.
+
+## 🧯 Частые проблемы
 
 </div>
 
-<details>
-<summary align="center"><b> Панель VPS не открывается</b></summary>
+> [!WARNING]
+> <div align="center">
+>
+> Если локальный health-check Hub проходит, проверьте DNS, nginx и правила firewall провайдера для выбранного режима TLS.
+>
+> </div>
 
 <div align="center">
 
+<details>
+<summary align="center"><b>🚪 Панель VPS не открывается</b></summary>
+
 Проверь сервисы и порты:
 
-</div>
+<div align="left">
 
 ```sh
 sudo systemctl status owrt-remote --no-pager -l
@@ -690,33 +756,22 @@ sudo ss -lntp | grep -E ':(80|443|8088)\b'
 curl -sS http://127.0.0.1:8088/health
 ```
 
-<div align="center">
-
-Если на VPS <code>curl</code> отвечает <code>{"ok":true}</code>, но снаружи сайт не открывается, проблема почти всегда в firewall VPS-провайдера.
-
-<br><br>
-
-Открой в личном кабинете VPS:
-
 </div>
 
-```text
-80/tcp
-443/tcp
-8088/tcp
-8445/tcp
-```
+Если локальный health-check проходит, проверьте DNS и доступ к `443/tcp` для `managed` и `sni-mux`. В режиме `external` проверьте настройки внешнего прокси.
 
 </details>
 
-<details>
-<summary align="center"><b> Админка пишет <code>proxy error: [Errno 111] Connection refused</code></b></summary>
+</div>
 
 <div align="center">
 
+<details>
+<summary align="center"><b>🔌 Админка пишет <code>proxy error: [Errno 111] Connection refused</code></b></summary>
+
 Пересобери Xray config:
 
-</div>
+<div align="left">
 
 ```sh
 sudo /opt/owrt-remote/owrt-remote-hub.py render-xray --out /etc/xray/owrt-remote.json
@@ -724,158 +779,188 @@ sudo systemctl restart owrt-remote-xray
 sudo ss -lntp | grep -E ':(18080|18090|19080|19090)\b'
 ```
 
+</div>
+
 </details>
 
-<details>
-<summary align="center"><b> SSH web-terminal просит пароль и молчит</b></summary>
+</div>
 
 <div align="center">
 
+<details>
+<summary align="center"><b>⌨️ SSH web-terminal просит пароль и молчит</b></summary>
+
 Проверь Dropbear на OpenWrt:
 
-</div>
+<div align="left">
 
 ```sh
 /etc/init.d/dropbear status
 owrt-remote heartbeat
 ```
 
-<div align="center">
+</div>
 
 В телефоне используй поле снизу терминала:
 
-<br><br>
-
-<b>Вставить</b> — вставить текст<br>
-<b>Enter</b> — отправить Enter<br>
-<b>Отправить</b> — отправить команду или пароль
-
-</div>
+• **Вставить** — вставить текст<br>
+• **Enter** — отправить Enter<br>
+• **Отправить** — отправить команду или пароль
 
 </details>
 
-<details>
-<summary align="center"><b> С мобильного интернета не открывается</b></summary>
+</div>
 
 <div align="center">
+
+<details>
+<summary align="center"><b>📶 С мобильного интернета не открывается</b></summary>
 
 Пробуй:
 
-</div>
+<div align="left">
 
 ```text
-https://YOUR_VPS_IP/
-http://YOUR_VPS_IP/
-http://YOUR_VPS_IP:8088/
+https://hub.example.com/
 ```
 
-<div align="center">
+</div>
 
 Если по Wi-Fi работает, а через мобильный интернет нет, открой порты в firewall VPS-провайдера и проверь:
 
-</div>
+<div align="left">
 
 ```sh
 sudo ss -lntp | grep -E ':(80|443|8088)'
 ```
 
+</div>
+
 </details>
+
+</div>
 
 ---
 
 <div align="center">
 
-<h2> Удаление</h2>
+## 🗑️ Удаление
 
 </div>
 
+> [!CAUTION]
+> <div align="center">
+>
+> Удаление необратимо: с VPS сносятся сервисы, конфиг Xray, данные Hub и правила firewall, с роутера — агент, веб-панель, пункт меню LuCI и ACL rpcd. Перед запуском сделайте резервную копию Hub.
+>
+> </div>
+
+<div align="center">
+
 <details>
-<summary align="center"><b> Удалить Hub с VPS полностью</b></summary>
+<summary align="center"><b>🗑️ Удалить Hub с VPS полностью</b></summary>
+
+<div align="left">
 
 ```sh
 curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/uninstall-vps.sh?v=$(date +%s)" | sudo sh
 ```
 
-<div align="center">
+</div>
 
 Удалится:
 
-<br><br>
-
-<code>owrt-remote</code><br>
-<code>owrt-remote-xray</code><br>
-<code>/opt/owrt-remote</code><br>
-<code>/etc/xray/owrt-remote.json</code><br>
-<code>/var/lib/owrt-remote</code><br>
-nginx-конфиг HTTPS, certbot renewal hook и старые TLS override-файлы<br>
-правила <code>ufw</code> для <code>80/tcp</code>, <code>443/tcp</code>, <code>8088/tcp</code>, <code>8443/tcp</code> и <code>8445/tcp</code>
-
-<br><br>
+• `owrt-remote`<br>
+• `owrt-remote-xray`<br>
+• `/opt/owrt-remote`<br>
+• `/etc/xray/owrt-remote.json`<br>
+• `/var/lib/owrt-remote`<br>
+• nginx-конфиг HTTPS, certbot renewal hook и старые TLS override-файлы<br>
+• правила `ufw` для портов Hub и Xray из конфигурации, а также правила старых установок
 
 Удалить Hub, но оставить базу роутеров:
 
-</div>
+<div align="left">
 
 ```sh
 curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/uninstall-vps.sh?v=$(date +%s)" | sudo env PURGE=0 sh
 ```
 
-<div align="center">
+</div>
 
 Удалить дополнительно сам Xray binary:
 
-</div>
+<div align="left">
 
 ```sh
 curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/uninstall-vps.sh?v=$(date +%s)" | sudo env REMOVE_XRAY=1 sh
 ```
 
+</div>
+
 </details>
 
+</div>
+
+<div align="center">
+
 <details>
-<summary align="center"><b> Удалить агент с OpenWrt полностью</b></summary>
+<summary align="center"><b>🗑️ Удалить агент с OpenWrt полностью</b></summary>
+
+<div align="left">
 
 ```sh
 wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/uninstall.sh?v=$(date +%s)" | PURGE=1 sh
 ```
 
-<div align="center">
+</div>
 
 Удалится:
 
-<br><br>
-
-<code>/usr/sbin/owrt-remote</code><br>
-<code>/etc/init.d/owrt-remote</code><br>
-<code>/www/cgi-bin/owrt-remote</code><br>
-пункт меню LuCI<br>
-rpcd ACL<br>
-<code>/etc/config/owrtremote</code><br>
-<code>/etc/owrt-remote/web.key</code><br>
-<code>/etc/xray/owrt-remote-client.json</code>
-
-<br><br>
+• `/usr/sbin/owrt-remote`<br>
+• `/etc/init.d/owrt-remote`<br>
+• `/www/cgi-bin/owrt-remote`<br>
+• пункт меню LuCI<br>
+• rpcd ACL<br>
+• `/etc/config/owrtremote`<br>
+• `/etc/owrt-remote/web.key`<br>
+• `/etc/xray/owrt-remote-client.json`
 
 Удалить только файлы панели, но оставить конфиг:
 
-</div>
+<div align="left">
 
 ```sh
 wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/uninstall.sh?v=$(date +%s)" | sh
 ```
 
+</div>
+
 </details>
+
+</div>
+
+> [!TIP]
+> <div align="center">
+>
+> Нужно снести Hub, но сохранить базу роутеров и учётные записи? Запускайте удаление VPS с `PURGE=0` — данные останутся на месте.
+>
+> </div>
 
 ---
 
 <div align="center">
 
-<h2> Дерево проекта</h2>
+## 🌳 Дерево проекта
 
 </div>
 
+<div align="center">
+
 <details>
-<summary align="center"><b>Открыть дерево файлов</b></summary>
+<summary align="center"><b>🌳 Открыть дерево файлов</b></summary>
+
+<div align="left">
 
 ```text
 .
@@ -897,15 +982,12 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
 ├── package/
 │   └── пакеты OpenWrt для агента и owrt-veil
 ├── scripts/
-│   ├── router-update-manifest.py
-│   │   └── генерация подписанного манифеста обновления роутера
-│   └── xray-router-port-policy.py
-│       └── проверка портов и транспортов Xray
+│   └── служебные скрипты манифеста обновлений и политики Xray
 └── vps/
     ├── install-vps.sh
-    │   └── установка Hub, Xray, firewall и HTTPS/SNI-mux
+    │   └── установка Hub, Xray, firewall и HTTPS через nginx
     ├── enable-https.sh
-    │   └── включение HTTPS или SNI-mux для панели и Xray
+    │   └── включение HTTPS/443 через nginx вручную
     ├── uninstall-vps.sh
     │   └── удаление Hub с VPS
     ├── owrt-remote-hub.py
@@ -914,42 +996,36 @@ wget -O - "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/m
         └── systemd-сервис Hub
 ```
 
+</div>
+
 </details>
 
----
-
-<div align="center">
+</div>
 
 ---
 
 <div align="center">
 
-<h2> Лицензия</h2>
+## 📄 Лицензия
 
-<p>
-Этот проект распространяется под лицензией <b>MIT</b>.<br>
+Этот проект распространяется под лицензией **MIT**.
 Можно использовать, копировать, изменять, публиковать и распространять проект при сохранении текста лицензии.
+
+</div>
+
+<p align="center">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge&labelColor=111827"></a>
 </p>
 
-<a href="LICENSE">
-  <img alt="MIT License" src="https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge&labelColor=111827">
-</a>
-
-</div>
-
 ---
 
 <div align="center">
 
-<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=20&duration=2800&pause=800&color=00A3E0&center=true&vCenter=true&width=760&lines=OpenWrt+Remote+Hub;LuCI+%2B+SSH+through+your+own+VPS;No+direct+router+ports+exposed;Built+for+remote+router+control" alt="Typing SVG" />
-
-<br>
-
-<b>OWRT Hub</b> — свой VPS, свой доступ, свои роутеры под контролем.
-
-<br><br>
-
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:F97316,45:7C3AED,100:00A3E0&height=120&section=footer" alt="Footer" width="100%" />
+<img src="assets/owrt-hub-readme-footer.png" alt="OWRT Hub — LuCI и SSH через свой VPS" width="100%" />
 
 </div>
+
+
+
+
 

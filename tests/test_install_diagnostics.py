@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-import test_host_policy as base
+from tests import test_host_policy as base
 
 
 class InstallDiagnosticsTests(unittest.TestCase):
@@ -152,7 +152,12 @@ exit "$TEST_PREPARE_RC"
         agent.chmod(0o755)
         source=prefix+'''
 ROOT=/
-target_path() { printf '%s/agent' "$TMPDIR"; }
+target_path() {
+    case "$1" in
+        usr/sbin/owrt-remote) printf '%s/agent' "$TMPDIR" ;;
+        *) printf '%s/%s' "$TMPDIR" "$1" ;;
+    esac
+}
 uci() { printf 0; }
 install_xray_runtime
 '''+main+'\necho FIRST_INSTALL_FINISHED\n'

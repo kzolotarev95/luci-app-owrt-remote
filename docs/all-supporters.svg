@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="176" height="44" viewBox="0 0 176 44">
+  <rect x="0.5" y="0.5" width="175" height="43" rx="11" fill="#d3f4ff" stroke="#a5dcea"/>
+  <text x="20" y="27" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#0a2634">Все донатеры</text>
+  <path d="M142 26l9-9m-7 0h7v7" fill="none" stroke="#0a2634" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

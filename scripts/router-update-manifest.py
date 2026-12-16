@@ -22,6 +22,7 @@ FILES = {
     'usr/lib/owrt-remote/retire-logs.sh': '0644',
     'usr/lib/owrt-remote/panel-update.sh': '0644',
     'usr/lib/owrt-remote/panel-download.sh': '0644',
+    'usr/lib/owrt-remote/veil.sh': '0644',
     'etc/init.d/owrt-remote': '0755',
     'etc/init.d/owrt-remote-migration': '0755',
     'etc/hotplug.d/iface/99-owrt-remote': '0755',
@@ -44,6 +45,17 @@ def generate(check=False):
             (ROOT / 'scripts/router-download.sh').read_text(encoding='utf-8'),
         ROOT / 'files/usr/share/owrt-remote/panel-version': version + ' ' + release + '\n',
     }
+    # Keep the original allowlist so deployed updaters can read this manifest.
+    # The signed upgrade wrapper pins the independently downloaded Veil helper.
+    veil = ROOT / 'files/usr/lib/owrt-remote/veil.sh'
+    upgrade = ROOT / 'files/usr/lib/owrt-remote/upgrade.sh'
+    helper_sha = hashlib.sha256(veil.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
+    generated[upgrade], count = re.subn(
+        r"^VEIL_HELPER_SHA256='[^']*'$", f"VEIL_HELPER_SHA256='{helper_sha}'",
+        upgrade.read_text(encoding='utf-8'), flags=re.M,
+    )
+    if count != 1:
+        raise SystemExit('Router upgrade wrapper must pin the Veil helper')
     for path, content in generated.items():
         if check:
             if not path.exists() or path.read_text(encoding='utf-8') != content:

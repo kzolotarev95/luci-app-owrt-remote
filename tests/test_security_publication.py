@@ -18,6 +18,9 @@ class PublicationTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         (self.root / 'vps').mkdir()
         (self.root / 'vps/owrt-remote-hub.py').write_text('HUB_SECURITY_REVISION = 1\n')
+        recipe = self.root / 'package/luci-app-owrt-remote/Makefile'
+        recipe.parent.mkdir(parents=True)
+        recipe.write_text('PKG_VERSION:=125\nPKG_RELEASE:=9\n', encoding='utf-8')
         self.policy = self.root / 'vps/automatic-migration-policy.json'
 
     def test_manual_test_build_is_blocked(self):

@@ -8,6 +8,7 @@ from unittest import mock
 from tests.hub_http_fixture import HubHttpFixture, hub
 
 IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'
+NATIVE_IOS_APP = IPHONE + ' OWRTHubIOS/1.0'
 
 
 class IosInstallGateTests(HubHttpFixture):
@@ -59,6 +60,35 @@ class IosInstallGateTests(HubHttpFixture):
                 _, _, body = self.http('/login', ua=ua)
                 self.assertIn('passwordLoginForm', body)
                 self.assertNotIn('owrt-hub-ios-install -->', body)
+
+    def test_native_ios_app_ua_receives_login_form_instead_of_install(self):
+        # The installed WKWebView client declares itself with a UA suffix. Only the
+        # UI gate is relaxed; it must reach the login form, never the install screen.
+        status, _, body = self.http('/login', ua=NATIVE_IOS_APP)
+        self.assertEqual(status, 200)
+        self.assertIn('passwordLoginForm', body)
+        self.assertNotIn('owrt-hub-ios-install', body)
+        self.assertNotIn('В браузере панель недоступна', body)
+        # Unauthenticated protected documents answer 401 with the login page,
+        # not the install screen.
+        for path in ('/', '/vps-terminal/', '/router-updates/'):
+            with self.subTest(path=path):
+                status, _, body = self.http(path, ua=NATIVE_IOS_APP)
+                self.assertEqual(status, 401)
+                self.assertIn('passwordLoginForm', body)
+                self.assertNotIn('owrt-hub-ios-install', body)
+                self.assertNotIn('В браузере панель недоступна', body)
+
+    def test_native_ios_app_ua_still_requires_authentication(self):
+        self.assertEqual(self.http('/api/session/status', ua=NATIVE_IOS_APP)[0], 401)
+        self.assertEqual(self.http('/api/routers', ua=NATIVE_IOS_APP)[0], 401)
+
+    def test_native_ios_app_gate_head_skips_redirect_for_marker(self):
+        gate = hub.hub_ios_app_gate_head()
+        self.assertIn("indexOf('OWRTHubIOS/')", gate)
+        self.assertIn('if(app||hubApp)', gate)
+        install = hub.ios_install_html('/login')
+        self.assertIn("indexOf('OWRTHubIOS/')", install)
 
     def test_manifest_and_session_api_remain_available_before_installation(self):
         status, _, body = self.http('/manifest.webmanifest')

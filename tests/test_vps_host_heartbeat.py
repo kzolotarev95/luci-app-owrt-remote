@@ -3,7 +3,7 @@ import json
 import urllib.request
 import urllib.error
 from unittest import mock
-import hub_http_fixture as base
+from tests import hub_http_fixture as base
 
 hub = base.hub
 
@@ -29,7 +29,10 @@ class HostCommands(base.HubHttpFixture):
             self.assertIn("uci set owrtremote.main.vless_uuid='" + row['vless_uuid'] + "'", config)
 
     def beat(self, router='main', result=None, **extra):
-        payload = {'id': router, 'xray': 'stopped', 'xray_control': 1, 'vps_host_control': 1,
+        with self.app.conn() as conn:
+            identity = hub.router_agent_identity(hub.get_router(conn, router))
+        payload = {'id': router, 'agent_identity': identity, 'xray': 'stopped',
+                   'xray_control': 1, 'vps_host_control': 1,
                    'vps_host': 'old.example', 'vps_host_mode': 'manual', **extra}
         if result:
             payload['xray_control_result'] = result

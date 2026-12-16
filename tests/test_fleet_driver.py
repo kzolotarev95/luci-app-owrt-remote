@@ -71,6 +71,8 @@ class Runner:
 
 class ServerTransportTests(unittest.TestCase):
     def setUp(self):
+        if not hasattr(driver_module, 'ServerTransportDriver'):
+            self.skipTest('Legacy Fleet server transport was removed in v126')
         self.temp=tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
         self.cert,self.key,self.ca=certificates(self.root)

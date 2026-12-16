@@ -20,7 +20,8 @@
 #     OWRT_REMOTE_*     -> передаются как есть (TLS_MODE, XRAY_MODE, порты)
 #
 #   Подкоманды прежнего файла не менялись: install (по умолчанию), configure,
-#   preflight — они уходят в install.sh без изменений.
+#   preflight. Дополнительно пробрасывается `veil` (установка/обновление
+#   Veil Gateway на существующем VPS) — всё уходит в install.sh без изменений.
 # =============================================================================
 
 set -u
@@ -33,8 +34,8 @@ warn() { printf 'WARN: %s\n' "$*" >&2; }
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 case "${1:-}" in
-	''|install|configure|preflight) ;;
-	-*) die "неизвестный аргумент: $1. Использование: $0 [install|configure|preflight] [IP_ИЛИ_ДОМЕН]" ;;
+	''|install|configure|preflight|veil) ;;
+	-*) die "неизвестный аргумент: $1. Использование: $0 [install|configure|preflight|veil] [IP_ИЛИ_ДОМЕН]" ;;
 	*)
 		# Прежний контракт: первый позиционный аргумент — адрес панели.
 		if [ -z "${VPS_HOST:-}" ]; then VPS_HOST="$1"; fi
@@ -42,11 +43,11 @@ case "${1:-}" in
 esac
 
 case "${2:-}" in
-	''|install|configure|preflight) ;;
+	''|install|configure|preflight|veil) ;;
 	*) die "неизвестный аргумент: $2" ;;
 esac
 
-if [ "${1:-}" = "install" ] || [ "${1:-}" = "configure" ] || [ "${1:-}" = "preflight" ]; then
+if [ "${1:-}" = "install" ] || [ "${1:-}" = "configure" ] || [ "${1:-}" = "preflight" ] || [ "${1:-}" = "veil" ]; then
 	SUBCOMMAND="$1"
 	if [ -n "${2:-}" ] && [ -z "${VPS_HOST:-}" ]; then VPS_HOST="$2"; fi
 fi

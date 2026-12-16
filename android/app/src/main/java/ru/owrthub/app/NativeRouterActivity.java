@@ -47,7 +47,8 @@ import org.json.JSONObject;
 public final class NativeRouterActivity extends Activity {
   public static final String EXTRA_ROUTER_JSON = "router_json",
       EXTRA_HUB_ORIGIN = "hub_origin",
-      EXTRA_TOOL = "tool";
+      EXTRA_TOOL = "tool",
+      EXTRA_FORCE_VEIL = "force_veil";
   private static final int SAVE_CONFIG = 8101, PICK_NOTE_IMAGES = 8102;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final ExecutorService network = Executors.newSingleThreadExecutor();
@@ -77,7 +78,7 @@ public final class NativeRouterActivity extends Activity {
   private TextView wolCount;
   private volatile boolean visible;
   private volatile int generation;
-  private boolean busy, sessionReady, snapshotFresh, notesLoaded, vpsOwner;
+  private boolean busy, sessionReady, snapshotFresh, notesLoaded, vpsOwner, forceVeil;
   private Boolean notesCanAppend;
   private boolean notesCanDelete;
   private final List<Button> noteDeleteButtons = new ArrayList<>();
@@ -115,6 +116,7 @@ public final class NativeRouterActivity extends Activity {
     getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     try {
       tool = getIntent().getStringExtra(EXTRA_TOOL);
+      forceVeil = getIntent().getBooleanExtra(EXTRA_FORCE_VEIL, false);
       router =
           "vps".equals(tool)
               ? new JSONObject().put("id", "__vps__").put("name", "VPS")
@@ -1239,7 +1241,12 @@ public final class NativeRouterActivity extends Activity {
         return;
       }
     request(
-        () -> api.get("/api/ssh/" + Uri.encode(routerId) + "/session?cols=80&rows=24"),
+        () ->
+            api.get(
+                "/api/ssh/"
+                    + Uri.encode(routerId)
+                    + "/session?cols=80&rows=24"
+                    + (forceVeil ? "&via=veil" : "")),
         data -> {
           requireRouter(data);
           String sid = data.optString("sid", "");

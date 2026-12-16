@@ -3,7 +3,7 @@ from unittest import mock
 import unittest
 import urllib.error
 
-import hub_http_fixture as base
+from tests import hub_http_fixture as base
 
 
 class LoginErrorTests(base.HubHttpFixture):

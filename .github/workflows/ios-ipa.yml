@@ -1,0 +1,28 @@
+name: Build iOS IPA
+on:
+  push:
+    branches: [codex/ios-ipa]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - run: python3 ios/scripts/validate_project.py
+      - run: bash ios/build.sh
+      - run: |
+          cd artifacts/ios
+          unzip -t OWRTHub.ipa
+          shasum -a 256 -c OWRTHub.ipa.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OWRTHub-iOS
+          path: |
+            artifacts/ios/OWRTHub.ipa
+            artifacts/ios/OWRTHub.ipa.sha256
+            artifacts/ios/build.log
+          if-no-files-found: error

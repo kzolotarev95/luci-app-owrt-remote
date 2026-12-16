@@ -22,6 +22,8 @@ from tests import hub_http_fixture as base
 ROOT=base.ROOT; hub=base.hub
 spec=importlib.util.spec_from_file_location('bootstrap_test',ROOT/'vps/hub_fleet_bootstrap.py')
 bootstrap=importlib.util.module_from_spec(spec); spec.loader.exec_module(bootstrap)
+if not hasattr(bootstrap, 'Payload'):
+    raise unittest.SkipTest('Legacy Fleet SSH bootstrap was removed in v126')
 spec=importlib.util.spec_from_file_location('bootstrap_inventory_test',ROOT/'scripts/router-update-manifest.py')
 inventory=importlib.util.module_from_spec(spec); spec.loader.exec_module(inventory)
 

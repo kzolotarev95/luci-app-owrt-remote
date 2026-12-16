@@ -1,0 +1,48 @@
+[Unit]
+Description=OWRT Veil Gateway (резервный транспорт управления OpenWrt)
+Documentation=https://github.com/kzolotarev95/luci-app-owrt-remote
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Публичный порт Veil (роутер ходит наружу) и операторский API (loopback).
+# Xray (VLESS 8443) и Hub (127.0.0.1:8088) не изменяются.
+Environment=OWRT_VEIL_BIND=0.0.0.0
+Environment=OWRT_VEIL_PORT=8446
+Environment=OWRT_VEIL_API_BIND=127.0.0.1
+Environment=OWRT_VEIL_API_PORT=8098
+Environment=OWRT_VEIL_SSH_PROXY_BIND=127.0.0.1
+Environment=OWRT_VEIL_SSH_PROXY_BASE=22100
+Environment=OWRT_VEIL_STATE_DIR=/var/lib/owrt-veil
+Environment=PYTHONPATH=/opt/owrt-veil
+EnvironmentFile=-/etc/owrt-veil/gateway.env
+ExecStart=/opt/owrt-veil/owrt-veil-run.sh serve
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+KillMode=mixed
+# --- systemd hardening (по образцу owrt-remote.service) ---
+NoNewPrivileges=yes
+ProtectSystem=strict
+# Пишет в state-dir (/var/lib/owrt-veil); ключи и реестр хранятся там же.
+ReadWritePaths=/var/lib/owrt-veil
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

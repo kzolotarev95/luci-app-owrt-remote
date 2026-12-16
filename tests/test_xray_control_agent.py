@@ -173,6 +173,44 @@ xray_control_dispatch "$TEST_ROOT/response" || exit
         self.assertEqual(json.loads(result.stdout)['status'], 'interrupted')
         self.assertEqual(self.directory.joinpath('ubus-calls').read_text().count('xray-control-worker'), 1)
 
+    def shell_cli(self, command, prelude='', commands=''):
+        # Запуск полного диспетчера CLI (`case "$cmd" in ...`) поверх тех же моков.
+        full = (ROOT / 'files/usr/sbin/owrt-remote').read_text(encoding='utf-8')
+        defs, dispatch = full.split('cmd="${1:-help}"', 1)
+        dispatch = 'cmd="${1:-help}"' + dispatch
+        script = defs + '\n' + base.MOCKS + '\n' + MOCKS + '\n' + prelude + '\nset -- ' + command + '\n' + dispatch + '\n' + commands + '\n'
+        args = [SHELL, 'ash'] if 'busybox' in SHELL.lower() else [SHELL]
+        return subprocess.run(args, input=script, encoding='utf-8', capture_output=True, cwd=ROOT, env=self.env, timeout=40)
+
+    def test_cli_stop_xray_is_persistent_and_blocks_wan_recovery(self):
+        self.prepare()
+        result = self.shell_cli('stop-xray', prelude='touch "$TEST_ROOT/xray-running"', commands='''
+xray_control_stopped || { echo MARKER_MISSING; exit 9; }
+wan_reconcile_xray || { echo WAN_RECONCILE_FAILED; exit 8; }
+''')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Xray остановлен', result.stdout)
+        self.assertTrue(self.directory.joinpath('state/stopped').exists())
+        calls = self.directory.joinpath('ubus-calls').read_text()
+        self.assertIn('service delete', calls)
+        self.assertIn('"instance":"xray"', calls)
+        self.assertNotIn('service add', calls)
+        self.assertFalse(self.directory.joinpath('xray-running').exists())
+
+    def test_cli_restore_xray_clears_marker_and_starts_process(self):
+        self.prepare()
+        result = self.shell_cli('restore-xray', prelude='mkdir -p "$CONTROL_STATE"; touch "$CONTROL_STATE/stopped"', commands='''
+xray_control_stopped && { echo MARKER_STILL_SET; exit 9; }
+xray_running || { echo XRAY_NOT_RUNNING; exit 8; }
+''')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Xray запущен', result.stdout)
+        self.assertFalse(self.directory.joinpath('state/stopped').exists())
+        self.assertTrue(self.directory.joinpath('xray-running').exists())
+        calls = self.directory.joinpath('ubus-calls').read_text()
+        self.assertIn('service add', calls)
+        self.assertNotIn('service delete', calls)
+
     def prepare_host(self):
         self.prepare('set-host')
         self.config(enabled='1', vps_host='old.example', vps_host_mode='manual',

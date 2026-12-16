@@ -27,6 +27,12 @@ class XrayBootstrapTests(unittest.TestCase):
         self.config(enabled='1', wan_direct='0', xray_bin=self.binary.as_posix())
         self.env['OWRT_REMOTE_XRAY_RUNTIME'] = self.runtime.as_posix()
         self.env['PATH'] = str(Path(base.SH).parent) + os.pathsep + os.environ['PATH']
+        # These downloader tests use synthetic archives. Signature enforcement
+        # is exercised independently with real signatures in test_xray_catalog.
+        verifier = self.directory / 'fixture-verify-xray.sh'
+        verifier.write_bytes(b'verify_xray_package() { return 0; }\n')
+        self.agent = self.agent.replace('/usr/lib/owrt-remote/verify-xray.sh',
+                                        verifier.as_posix())
         self.mocks = r'''
 xray_cache_dir() { printf '%s' "$TEST_ROOT/flash"; }
 xray_release_asset() { printf openwrt-xray_26.6.27-1_aarch64_cortex-a53-aarch64_cortex-a53.ipk; }

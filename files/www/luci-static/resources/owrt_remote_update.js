@@ -26,7 +26,8 @@
     message.textContent = data.message || 'Проверить обновление панели';
     message.dataset.state = data.status;
     version.textContent = data.installed_version ? 'Установлено: ' + data.installed_version +
-      (data.version ? ' · В GitHub: ' + data.version : '') : '';
+      (data.installed_release ? '-r' + data.installed_release : '') +
+      (data.version ? ' · В GitHub: ' + data.version + (data.release ? '-r' + data.release : '') : '') : '';
     check.disabled = !!busy();
     install.hidden = data.status !== 'available';
     install.disabled = !!busy();
