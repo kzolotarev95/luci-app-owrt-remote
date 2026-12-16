@@ -580,6 +580,15 @@ install_files() {
 	$SUDO wget -O /opt/owrt-remote/hub_extensions.py "$RAW_BASE/vps/hub_extensions.py?v=$cache_bust" || die "не удалось загрузить hub_extensions.py"
 	$SUDO wget -O /opt/owrt-remote/owrt-remote-run.sh "$RAW_BASE/vps/owrt-remote-run.sh?v=$cache_bust"
 	$SUDO wget -O /etc/systemd/system/owrt-remote.service "$RAW_BASE/vps/owrt-remote.service?v=$cache_bust"
+	# Селектор версий — независимый bootstrap-сервис (не входит в подписанный
+	# комплект релиза): переживает установку/откат любой версии Hub, включая
+	# старые релизы без собственного селектора.
+	$SUDO wget -O /opt/owrt-remote/hub_selector.py "$RAW_BASE/vps/hub_selector.py?v=$cache_bust" || die "не удалось загрузить селектор версий"
+	$SUDO wget -O /etc/systemd/system/owrt-remote-selector.service "$RAW_BASE/vps/owrt-remote-selector.service?v=$cache_bust" || die "не удалось загрузить юнит селектора версий"
+	# Статический виджет селектора (JS/CSS): инжектируется nginx в HTML
+	# дашборда и не зависит от релизного файла Hub.
+	$SUDO wget -O /opt/owrt-remote/hub-selector-widget.js "$RAW_BASE/vps/hub-selector-widget.js?v=$cache_bust" || die "не удалось загрузить виджет селектора версий (js)"
+	$SUDO wget -O /opt/owrt-remote/hub-selector-widget.css "$RAW_BASE/vps/hub-selector-widget.css?v=$cache_bust" || die "не удалось загрузить виджет селектора версий (css)"
 	$SUDO wget -O /opt/owrt-remote/enable-https.sh "$RAW_BASE/vps/enable-https.sh?v=$cache_bust"
 	$SUDO wget -O /opt/owrt-remote/static/favicon.ico "$RAW_BASE/vps/static/favicon.ico?v=$cache_bust"
 	$SUDO wget -O /opt/owrt-remote/static/favicon-32.png "$RAW_BASE/vps/static/favicon-32.png?v=$cache_bust"
@@ -1128,6 +1137,13 @@ start_hub() {
 	$SUDO systemctl restart owrt-remote
 }
 
+# Селектор версий ставится и включается рядом с Hub: его API
+# (/api/hub-update/*) nginx направляет на 127.0.0.1:8089, а не в монолит.
+start_selector() {
+	$SUDO systemctl daemon-reload
+	$SUDO systemctl enable --now owrt-remote-selector
+}
+
 check_hub() {
 	i=1
 	while [ "$i" -le 20 ]; do
@@ -1357,6 +1373,7 @@ do_install() {
 	# http://127.0.0.1:<порт>/health и сам перезапускает службу.
 	start_hub
 	check_hub || die "Hub установлен, но сервис не поднялся. Лог выше."
+	start_selector
 	case "${OWRT_REMOTE_TLS_MODE}" in
 		managed|sni-mux)
 			[ "$OWRT_REMOTE_TLS_MODE" = "sni-mux" ] && install_camouflage_site

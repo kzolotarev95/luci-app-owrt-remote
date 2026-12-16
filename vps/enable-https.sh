@@ -371,7 +371,9 @@ EOF
 		$SUDO chmod +x /usr/sbin/policy-rc.d
 		policy_created=1
 	fi
-	set -- nginx
+	# nginx-full: нужен ngx_http_sub_filter_module для инжекции виджета
+	# селектора версий в HTML дашборда (nginx-light/nginx-core его не содержат).
+	set -- nginx-full
 	if [ -n "$REALITY_HOST" ]; then
 		set -- "$@" libnginx-mod-stream
 	fi
@@ -727,6 +729,65 @@ $hsts_line
 	reset_timedout_connection on;
 
 	client_max_body_size 64m;
+
+	# Селектор версий — отдельный bootstrap-сервис на 127.0.0.1:8089. Его API
+	# переживает установку/откат любой версии Hub, поэтому маршрут фиксирован
+	# в nginx и не зависит от содержимого релизного файла.
+	# Внешний селектор версий: статические файлы виджета (отдельно от релиза
+	# Hub, чтобы UI переживал установку/откат любой версии).
+	location = /hub-selector-widget.js {
+		alias /opt/owrt-remote/hub-selector-widget.js;
+		default_type application/javascript;
+		add_header Cache-Control "no-cache";
+	}
+
+	location = /hub-selector-widget.css {
+		alias /opt/owrt-remote/hub-selector-widget.css;
+		default_type text/css;
+		add_header Cache-Control "no-cache";
+	}
+
+	location /api/hub-update {
+		proxy_pass http://127.0.0.1:8089;
+		proxy_http_version 1.1;
+		proxy_set_header Host \$http_host;
+		proxy_set_header X-Real-IP \$remote_addr;
+		proxy_set_header X-Forwarded-For \$remote_addr;
+		proxy_set_header X-Forwarded-Proto https;
+		proxy_set_header X-Forwarded-Host \$http_host;
+		proxy_set_header X-Forwarded-Port $HTTPS_PORT;
+		proxy_read_timeout 3600s;
+		proxy_send_timeout 3600s;
+		proxy_connect_timeout 30s;
+		proxy_buffering off;
+		proxy_request_buffering off;
+	}
+
+	# Дашборд: инжекция виджета селектора версий перед </head>.
+	# sub_filter требует буферизацию ответа и несжатый HTML от upstream (Hub
+	# отдаёт HTML без gzip; Accept-Encoding "" страхует от будущих изменений).
+	location = / {
+		proxy_pass http://127.0.0.1:8088;
+		proxy_http_version 1.1;
+		proxy_set_header Host \$http_host;
+		proxy_set_header X-Real-IP \$remote_addr;
+		proxy_set_header X-Forwarded-For \$remote_addr;
+		proxy_set_header X-Forwarded-Proto https;
+		proxy_set_header X-Forwarded-Host \$http_host;
+		proxy_set_header X-Forwarded-Port $HTTPS_PORT;
+		proxy_set_header Upgrade \$http_upgrade;
+		proxy_set_header Connection \$owrt_remote_connection_upgrade;
+		proxy_set_header Accept-Encoding "";
+		proxy_read_timeout 3600s;
+		proxy_send_timeout 3600s;
+		proxy_connect_timeout 30s;
+		proxy_buffering on;
+		proxy_request_buffering off;
+		sub_filter '</head>' '<link rel="stylesheet" href="/hub-selector-widget.css"><script defer src="/hub-selector-widget.js"></script></head>';
+		sub_filter 'data-hub-update type="button"' 'data-hub-update type="button" hidden';
+		sub_filter_once on;
+		sub_filter_types text/html;
+	}
 
 	location / {
 		proxy_pass http://127.0.0.1:8088;
