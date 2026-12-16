@@ -1448,7 +1448,7 @@ configure_selector_nginx() {
 		OWRT_REMOTE_XRAY_LISTEN_PORT="${OWRT_REMOTE_XRAY_LISTEN_PORT:-}" \
 		OWRT_REMOTE_REALITY_CAMO_PORT="${OWRT_REMOTE_REALITY_CAMO_PORT:-}" \
 		/opt/owrt-remote/enable-https.sh "${OWRT_REMOTE_DOMAIN:-}"; then
-		die "не удалось настроить nginx-маршруты селектора (см. ошибку выше)"
+		return 1
 	fi
 }
 
@@ -1470,52 +1470,175 @@ check_selector_health() {
 	return 1
 }
 
+# Проверка совместимости верификатора hub_release.py с селектором версий.
+# Селектор импортирует /opt/owrt-remote/hub_release.py как модуль
+# owrt_signed_release (hub_selector.py:206-213) и БЕЗ fallback вызывает probe,
+# release_download_source, download, verify, verify_files (hub_selector.py:370,
+# :372, :410, :667-668). Верификаторы до v202-r11 (поколения 1-2) этих
+# атрибутов не имеют, из-за чего список релизов падает с ошибкой
+# 'module owrt_signed_release has no attribute probe' — R13-COMPAT-ANALYSIS.md.
+# Возвращает 0, если все обязательные атрибуты вызываемы и
+# release_download_source возвращает HTTPS-URL, иначе 1.
+verifier_api_ok() {
+	[ -s "$1" ] || return 1
+	python3 - "$1" <<'PY' || return 1
+import importlib.util
+import sys
+
+path = sys.argv[1]
+try:
+    spec = importlib.util.spec_from_file_location('owrt_signed_release', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+except Exception as exc:
+    print('verifier import failed: %s' % exc, file=sys.stderr)
+    sys.exit(1)
+
+required = ('probe', 'release_download_source', 'download', 'verify', 'verify_files')
+missing = [name for name in required if not callable(getattr(module, name, None))]
+if missing:
+    print('verifier missing callable API: %s' % ', '.join(missing), file=sys.stderr)
+    sys.exit(1)
+source = module.release_download_source('v202-r13')
+if not (isinstance(source, str) and source.startswith('https://')):
+    print('verifier release_download_source returned invalid source: %r' % (source,), file=sys.stderr)
+    sys.exit(1)
+PY
+}
+
+# Является ли файл валидным публичным ключом Ed25519 (PEM). Корень доверия —
+# /opt/owrt-remote/update-public-key.pem; меняем его только если отсутствует,
+# пуст или повреждён.
+key_is_ed25519() {
+	[ -s "$1" ] || return 1
+	$SUDO openssl pkey -pubin -in "$1" -text -noout 2>/dev/null | grep -qi 'ed25519'
+}
+
+# Откат замены верификатора: вернуть старый файл из резервной копии и
+# перезапустить селектор. Вызывается только после сбоя, когда замена уже была
+# выполнена (verifier_replaced=1); при отсутствии замены ничего не делает.
+rollback_verifier() {
+	[ "${verifier_replaced:-0}" = "1" ] || return 0
+	if [ -n "${verifier_backup:-}" ] && [ -s "$verifier_backup" ]; then
+		warn "Откат: восстанавливаю верификатор из $verifier_backup"
+		$SUDO mv -f "$verifier_backup" /opt/owrt-remote/hub_release.py \
+			|| warn "Не удалось восстановить верификатор из резервной копии"
+	fi
+	verifier_replaced=0
+	verifier_backup=""
+	$SUDO systemctl restart owrt-remote-selector >/dev/null 2>&1 || true
+}
+
+# Проверка после перезапуска селектора: установленный верификатор способен
+# строить список релизов (probe + release_download_source), а доверенный ключ —
+# валидный Ed25519.
+check_selector_releases() {
+	if ! verifier_api_ok /opt/owrt-remote/hub_release.py; then
+		warn "Верификатор несовместим с селектором (нет probe/release_download_source)."
+		return 1
+	fi
+	if ! key_is_ed25519 /opt/owrt-remote/update-public-key.pem; then
+		warn "Доверенный ключ подписи отсутствует или не является ключом Ed25519."
+		return 1
+	fi
+	info "Список релизов: верификатор совместим (probe/release_download_source), ключ Ed25519 валиден."
+	return 0
+}
+
 do_migrate() (
 	info "Ставлю/обновляю селектор версий на существующем VPS ($INSTALLER_VERSION)..."
 	load_env_file
 	need_cmd curl
 	need_cmd wget
 	need_cmd python3
+	need_cmd openssl
+	need_cmd sha256sum
 	$SUDO mkdir -p /opt/owrt-remote
 	cache_bust="$(date +%s)"
-	# Четыре файла селектора + unit: bootstrap, не входят в подписанный комплект
-	# релиза. Перезапись тех же байтов идемпотентна.
+	# Селектор + unit + эталон верификатора (bootstrap, не входят в подписанный
+	# комплект релиза). Перезапись тех же байтов идемпотентна. hub_release.py
+	# качаем всегда: он служит эталоном поколения 3 (с probe) для замены
+	# устаревшего верификатора на существующих VPS.
 	migrate_stage="$(mktemp -d)" || die "не удалось создать временный каталог"
 	trap 'rm -rf -- "$migrate_stage"' EXIT
-	set -- hub_selector.py hub-selector-widget.js hub-selector-widget.css owrt-remote-selector.service enable-https.sh
-	for asset in hub_release.py update-public-key.pem; do
-		[ -s "/opt/owrt-remote/$asset" ] || set -- "$@" "$asset"
-	done
+	verifier_replaced=0
+	verifier_backup=""
+	set -- hub_selector.py hub-selector-widget.js hub-selector-widget.css owrt-remote-selector.service enable-https.sh hub_release.py
+	# Ключ качаем по тому же критерию, по которому ниже решаем, ставить ли его:
+	# если он уже валидный Ed25519 — не качаем и не перезаписываем; если отсутствует,
+	# пуст или повреждён — качаем и устанавливаем заново (R13: условие загрузки
+	# должно совпадать с условием установки, иначе повреждённый ключ не был бы скачан).
+	key_is_ed25519 /opt/owrt-remote/update-public-key.pem || set -- "$@" update-public-key.pem
 	for asset do
 		wget -O "$migrate_stage/$asset" "$RAW_BASE/vps/$asset?v=$cache_bust" || die "не удалось загрузить $asset"
 		[ -s "$migrate_stage/$asset" ] || die "получен пустой файл $asset"
 	done
 	python3 -m py_compile "$migrate_stage/hub_selector.py" || die "селектор не прошёл проверку синтаксиса"
+	python3 -m py_compile "$migrate_stage/hub_release.py" || die "эталон верификатора не прошёл проверку синтаксиса"
 	sh -n "$migrate_stage/enable-https.sh" || die "настройщик nginx не прошёл проверку синтаксиса"
 	$SUDO install -m 644 "$migrate_stage/hub_selector.py" "$migrate_stage/hub-selector-widget.js" "$migrate_stage/hub-selector-widget.css" /opt/owrt-remote/
 	$SUDO install -m 644 "$migrate_stage/owrt-remote-selector.service" /etc/systemd/system/owrt-remote-selector.service
-	# Bootstrap-файлы верификатора требуются селектору на чтении. Они НЕ входят
-	# в подписанный комплект, но на существующем VPS доверенный ключ/верификатор
-	# уже могли быть развёрнуты установщиком — тогда их не перезаписываем.
+	# Доверенный ключ Ed25519 — корень доверия (НЕ верификатор). Ставим только
+	# если отсутствует, пуст или повреждён; валидный существующий ключ не трогаем.
+	if key_is_ed25519 /opt/owrt-remote/update-public-key.pem; then
+		info "Доверенный ключ подписи уже на месте — не перезаписываю."
+	else
+		warn "Доверенный ключ подписи отсутствует или повреждён — устанавливаю заново."
+		$SUDO install -m 644 "$migrate_stage/update-public-key.pem" /opt/owrt-remote/update-public-key.pem
+	fi
+	# Верификатор hub_release.py — исполняемый код проверки, а не корень доверия.
+	# До v202-r11 он не имел probe/release_download_source, из-за чего селектор
+	# падал с 'module owrt_signed_release has no attribute probe'. Несовместимый
+	# верификатор заменяем эталоном поколения 3 с резервной копией и откатом.
 	if [ ! -s /opt/owrt-remote/hub_release.py ]; then
 		$SUDO install -m 644 "$migrate_stage/hub_release.py" /opt/owrt-remote/hub_release.py
+		info "Верификатор подписанных релизов установлен."
+	elif verifier_api_ok /opt/owrt-remote/hub_release.py; then
+		info "Верификатор подписанных релизов совместим с селектором — не перезаписываю."
 	else
-		info "Верификатор подписанных релизов уже на месте — не перезаписываю."
-	fi
-	if [ ! -s /opt/owrt-remote/update-public-key.pem ]; then
-		$SUDO install -m 644 "$migrate_stage/update-public-key.pem" /opt/owrt-remote/update-public-key.pem
-	else
-		info "Доверенный ключ подписи уже на месте — не перезаписываю."
+		warn "Верификатор подписанных релизов несовместим с селектором — заменяю эталоном (с backup)."
+		verifier_backup="/opt/owrt-remote/hub_release.py.bak.$(date +%Y%m%d%H%M%S)"
+		$SUDO cp -a /opt/owrt-remote/hub_release.py "$verifier_backup" \
+			|| die "не удалось создать резервную копию верификатора"
+		tmp_verifier="/opt/owrt-remote/.hub_release.py.tmp.$$"
+		$SUDO install -m 644 "$migrate_stage/hub_release.py" "$tmp_verifier" \
+			|| die "не удалось записать новый верификатор"
+		$SUDO mv -f "$tmp_verifier" /opt/owrt-remote/hub_release.py \
+			|| die "не удалось заменить верификатор"
+		verifier_replaced=1
+		installed_sha="$(sha256sum /opt/owrt-remote/hub_release.py | awk '{print $1}')"
+		reference_sha="$(sha256sum "$migrate_stage/hub_release.py" | awk '{print $1}')"
+		if [ "$installed_sha" != "$reference_sha" ]; then
+			rollback_verifier
+			die "SHA-256 установленного верификатора не совпал с эталоном"
+		fi
+		info "Резервная копия старого верификатора: $verifier_backup"
 	fi
 	$SUDO python3 -m py_compile /opt/owrt-remote/hub_selector.py || die "hub_selector.py не прошёл python3 -m py_compile"
 	start_selector
-	$SUDO systemctl restart owrt-remote-selector || die "не удалось перезапустить селектор версий"
-	check_selector_health || die "селектор версий не прошёл проверку health"
-	configure_selector_nginx
+	if ! $SUDO systemctl restart owrt-remote-selector; then
+		rollback_verifier
+		die "не удалось перезапустить селектор версий"
+	fi
+	if ! check_selector_health; then
+		rollback_verifier
+		die "селектор версий не прошёл проверку health"
+	fi
+	if ! check_selector_releases; then
+		rollback_verifier
+		die "селектор версий не прошёл проверку списка релизов"
+	fi
+	if ! configure_selector_nginx; then
+		rollback_verifier
+		die "не удалось настроить nginx-маршруты селектора"
+	fi
 	info ""
 	info "Селектор версий установлен и запущен."
 	info "  Проверка: curl -sS http://127.0.0.1:8089/health"
 	info "  Кнопка «Выбрать версию» появится в шапке панели после перезагрузки страницы."
+	if [ "$verifier_replaced" = "1" ]; then
+		info "  Верификатор обновлён; резервная копия: $verifier_backup"
+	fi
 	info "  Повторный запуск безопасен (идемпотентно)."
 )
 

@@ -45,6 +45,11 @@ info() { :; }
 load_env_file() { :; }
 need_cmd() { :; }
 die() { echo "$*" >&2; exit 1; }
+warn() { :; }
+key_is_ed25519() { return 1; }
+verifier_api_ok() { return 1; }
+check_selector_releases() { :; }
+rollback_verifier() { :; }
 guard() {
     if [ "$1" != mkdir ]; then
         echo "unexpected change: $1" >&2
@@ -108,6 +113,11 @@ die() { echo "$*" >&2; exit 1; }
 wget() { printf 'WGET:%s\\n' "${2##*/}"; printf '# downloaded\\n' > "$2"; }
 python3() { :; }
 guard() { printf 'SUDO:%s\\n' "$*"; }
+warn() { :; }
+key_is_ed25519() { return 1; }
+verifier_api_ok() { return 1; }
+check_selector_releases() { :; }
+rollback_verifier() { :; }
 start_selector() { printf 'START_SELECTOR\\n'; }
 check_selector_health() { printf 'CHECK_SELECTOR_HEALTH\\n'; }
 configure_selector_nginx() { printf 'NGINX_CONFIGURED\\n'; }
@@ -143,7 +153,7 @@ configure_selector_nginx() { printf 'NGINX_CONFIGURED\\n'; }
             self.assertLess(stdout.index('CHECK_SELECTOR_HEALTH'),
                             stdout.index('NGINX_CONFIGURED'))
 
-    def test_migrate_rerun_does_not_redownload_existing_verifier_and_key(self):
+    def test_migrate_rerun_does_not_overwrite_compatible_verifier_and_valid_key(self):
         shell = posix_shell()
         if not shell:
             self.skipTest('POSIX shell unavailable')
@@ -161,6 +171,11 @@ die() { echo "$*" >&2; exit 1; }
 wget() { printf 'WGET:%s\\n' "${2##*/}"; printf '# downloaded\\n' > "$2"; }
 python3() { :; }
 guard() { printf 'SUDO:%s\\n' "$*"; }
+warn() { :; }
+key_is_ed25519() { return 0; }
+verifier_api_ok() { return 0; }
+check_selector_releases() { :; }
+rollback_verifier() { :; }
 start_selector() { :; }
 check_selector_health() { :; }
 configure_selector_nginx() { :; }
@@ -168,8 +183,10 @@ configure_selector_nginx() { :; }
         with tempfile.TemporaryDirectory() as tmp:
             app = Path(tmp) / 'app'
             app.mkdir()
-            # Повторная миграция: верификатор и доверенный ключ уже развёрнуты
-            # прежней установкой — их нельзя перекачивать и перезаписывать.
+            # Повторная миграция: доверенный ключ уже валиден (Ed25519), а
+            # установленный верификатор совместим с селектором. Ключ не
+            # перекачивается; hub_release.py скачивается как эталон в staging,
+            # но совместимый установленный файл не заменяется.
             (app / 'hub_release.py').write_text('existing-verifier', encoding='utf-8')
             (app / 'update-public-key.pem').write_text('existing-key', encoding='utf-8')
             systemd = Path(tmp) / 'systemd'
@@ -185,7 +202,7 @@ configure_selector_nginx() { :; }
             for asset in ('hub_selector.py', 'hub-selector-widget.js', 'hub-selector-widget.css',
                           'owrt-remote-selector.service', 'enable-https.sh'):
                 self.assertIn('WGET:' + asset, stdout, asset)
-            self.assertNotIn('WGET:hub_release.py', stdout)
+            self.assertIn('WGET:hub_release.py', stdout)
             self.assertNotIn('WGET:update-public-key.pem', stdout)
 
     def test_legacy_name_only_delegates(self):
