@@ -70,7 +70,7 @@ class TLSDefaultsTests(unittest.TestCase):
         self.assertIn('PKG_VERSION:=202',(ROOT/'package/luci-app-owrt-remote/Makefile').read_text())
         self.assertIn('PKG_RELEASE:=13',(ROOT/'package/luci-app-owrt-remote/Makefile').read_text())
         self.assertEqual(hub.HUB_LOADED_VERSION,'v202')
-        self.assertEqual(hub.HUB_PACKAGE_RELEASE,12)
+        self.assertEqual(hub.HUB_PACKAGE_RELEASE,13)
 
 
 if __name__=='__main__':unittest.main()
