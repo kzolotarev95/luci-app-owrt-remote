@@ -221,7 +221,7 @@ def hub_update_fetch_releases():
         request = urllib.request.Request(url, headers={
             'User-Agent': 'OWRT-Hub-Signed-Updater', 'Accept': 'application/vnd.github+json', 'Cache-Control': 'no-cache'})
         with urllib.request.urlopen(request, timeout=20) as response:
-            data = json.loads(response.read(1048577))
+            data = json.loads(response.read(10 * 1024 * 1024))
         if not isinstance(data, list) or not data:
             break
         releases.extend(data)
