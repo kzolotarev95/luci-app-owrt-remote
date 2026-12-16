@@ -561,6 +561,16 @@ curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/
 
 </div>
 
+На действующем VPS без селектора версий добавьте его одной командой (Hub, TLS, reality и stream не трогаются; повторный запуск безопасен):
+
+<div align="left">
+
+```sh
+curl -fsSL "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main/vps/install-vps.sh?v=$(date +%s)" | sudo sh -s -- migrate
+```
+
+</div>
+
 Если HTTPS в режиме `managed` не включился, проверьте DNS и доступность `80/tcp`, затем запустите:
 
 <div align="left">

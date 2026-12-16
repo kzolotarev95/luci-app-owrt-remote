@@ -123,13 +123,12 @@ class RenderedNginxConfigTests(unittest.TestCase):
             env['PATH'] = str(Path(SH).parent) + os.pathsep + env.get('PATH', '')
             result = subprocess.run(
                 [SH, '-s'],
-                input='\n'.join(lines) + '\n',
-                text=True,
+                input=('\n'.join(lines) + '\n').encode('utf-8'),
                 capture_output=True,
                 env=env,
                 timeout=15,
             )
-            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.returncode, 0, result.stderr.decode('utf-8', 'replace'))
             return out.read_text(encoding='utf-8')
 
     def _camo_http_config(self):
@@ -209,6 +208,11 @@ class RenderedNginxConfigTests(unittest.TestCase):
             'REALITY_HOST': CAMO,
             'XRAY_LISTEN_PORT': '8443',
             'HTTPS_PORT': '443',
+            # Диагностический loopback-вход и default-ветка stream-мапа тоже
+            # раскрываются heredoc'ом; при set -u они обязательны, иначе рендер
+            # падает на unbound variable и map не проверяется.
+            'SNI_TEST_PORT': '12443',
+            'default_backend': '9444',
         })
         self.assertIn('%s 127.0.0.1:8444;' % PANEL, stream)
         self.assertIn('%s 127.0.0.1:8443;' % CAMO, stream)

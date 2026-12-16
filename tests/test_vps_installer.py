@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +30,164 @@ def posix_shell():
 
 
 class SingleInstallerTests(unittest.TestCase):
+    def test_migrate_download_failure_stops_before_installing(self):
+        shell = posix_shell()
+        if not shell:
+            self.skipTest('POSIX shell unavailable')
+        migrate = INSTALL.split('do_migrate() (', 1)[1].split('\ncase "${1:-install}"', 1)[0]
+        harness = """
+set -eu
+PATH="/usr/bin:$PATH"
+INSTALLER_VERSION=test
+RAW_BASE=https://example.invalid
+SUDO=guard
+info() { :; }
+load_env_file() { :; }
+need_cmd() { :; }
+die() { echo "$*" >&2; exit 1; }
+guard() {
+    if [ "$1" != mkdir ]; then
+        echo "unexpected change: $1" >&2
+        exit 99
+    fi
+}
+wget() {
+    case "$2" in
+        */"$FAIL_ASSET") return 1 ;;
+        *) printf '%s\\n' '# downloaded' > "$2" ;;
+    esac
+}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / 'app'
+            app.mkdir()
+            original = app / 'hub_selector.py'
+            original.write_text('installed', encoding='utf-8')
+            migrate = migrate.replace('/opt/owrt-remote', app.as_posix())
+            for asset in ('hub-selector-widget.js', 'update-public-key.pem'):
+                with self.subTest(asset=asset):
+                    result = subprocess.run(
+                        [shell], input=harness + '\ndo_migrate() (' + migrate + '\ndo_migrate\n',
+                        env={**os.environ, 'FAIL_ASSET': asset},
+                        encoding='utf-8', capture_output=True, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn(asset, result.stderr)
+                    self.assertEqual(list(app.iterdir()), [original])
+                    self.assertEqual(original.read_text(encoding='utf-8'), 'installed')
+
+    def test_install_files_downloads_selector_bootstrap_and_start_selector_enables(self):
+        # Новый VPS получает селектор сразу: install_files() качает 4 файла
+        # селектора + unit, а start_selector() включает сервис через enable --now.
+        install_files = INSTALL.split('install_files() {', 1)[1].split('\ninstall_python_deps()', 1)[0]
+        for asset in ('hub_selector.py', 'owrt-remote-selector.service',
+                      'hub-selector-widget.js', 'hub-selector-widget.css'):
+            self.assertIn(asset, install_files, asset)
+        start = INSTALL.split('start_selector() {', 1)[1].split('\n}', 1)[0]
+        self.assertIn('systemctl enable --now owrt-remote-selector', start)
+        self.assertIn('systemctl daemon-reload', start)
+        # Вызывается и в полной установке, и в догоняющей миграции.
+        self.assertIn('\tstart_selector\n', INSTALL.split('do_install() {', 1)[1])
+        self.assertIn('\tstart_selector\n', INSTALL.split('do_migrate() (', 1)[1])
+
+    def test_migrate_success_installs_selector_files_and_unit(self):
+        shell = posix_shell()
+        if not shell:
+            self.skipTest('POSIX shell unavailable')
+        migrate = INSTALL.split('do_migrate() (', 1)[1].split('\ncase "${1:-install}"', 1)[0]
+        harness = """
+set -eu
+PATH="/usr/bin:$PATH"
+INSTALLER_VERSION=test
+RAW_BASE=https://example.invalid
+SUDO=guard
+info() { :; }
+load_env_file() { :; }
+need_cmd() { :; }
+die() { echo "$*" >&2; exit 1; }
+wget() { printf 'WGET:%s\\n' "${2##*/}"; printf '# downloaded\\n' > "$2"; }
+python3() { :; }
+guard() { printf 'SUDO:%s\\n' "$*"; }
+start_selector() { printf 'START_SELECTOR\\n'; }
+check_selector_health() { printf 'CHECK_SELECTOR_HEALTH\\n'; }
+configure_selector_nginx() { printf 'NGINX_CONFIGURED\\n'; }
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / 'app'
+            systemd = Path(tmp) / 'systemd'
+            migrate_redirected = (migrate
+                                  .replace('/etc/systemd/system', systemd.as_posix())
+                                  .replace('/opt/owrt-remote', app.as_posix()))
+            result = subprocess.run(
+                [shell], input=harness + '\ndo_migrate() (' + migrate_redirected + '\ndo_migrate\n',
+                env=os.environ, encoding='utf-8', capture_output=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            stdout = result.stdout
+            # На свежем VPS качаются 5 bootstrap-файлов селектора/nginx и два
+            # bootstrap-файла верификатора (их ещё нет).
+            for asset in ('hub_selector.py', 'hub-selector-widget.js', 'hub-selector-widget.css',
+                          'owrt-remote-selector.service', 'enable-https.sh',
+                          'hub_release.py', 'update-public-key.pem'):
+                self.assertIn('WGET:' + asset, stdout, asset)
+            # Селекторные файлы ставятся в /opt/owrt-remote, unit — в systemd.
+            self.assertIn('SUDO:install -m 644', stdout)
+            self.assertIn('owrt-remote-selector.service ' + systemd.as_posix(), stdout)
+            self.assertIn(app.as_posix() + '/', stdout)
+            # Сервис включается и перезапускается, затем настраивается nginx.
+            self.assertIn('START_SELECTOR', stdout)
+            self.assertIn('SUDO:systemctl restart owrt-remote-selector', stdout)
+            self.assertIn('CHECK_SELECTOR_HEALTH', stdout)
+            self.assertIn('NGINX_CONFIGURED', stdout)
+            # health-проверка селектора (127.0.0.1:8089) идёт ДО правки nginx.
+            self.assertLess(stdout.index('CHECK_SELECTOR_HEALTH'),
+                            stdout.index('NGINX_CONFIGURED'))
+
+    def test_migrate_rerun_does_not_redownload_existing_verifier_and_key(self):
+        shell = posix_shell()
+        if not shell:
+            self.skipTest('POSIX shell unavailable')
+        migrate = INSTALL.split('do_migrate() (', 1)[1].split('\ncase "${1:-install}"', 1)[0]
+        harness = """
+set -eu
+PATH="/usr/bin:$PATH"
+INSTALLER_VERSION=test
+RAW_BASE=https://example.invalid
+SUDO=guard
+info() { :; }
+load_env_file() { :; }
+need_cmd() { :; }
+die() { echo "$*" >&2; exit 1; }
+wget() { printf 'WGET:%s\\n' "${2##*/}"; printf '# downloaded\\n' > "$2"; }
+python3() { :; }
+guard() { printf 'SUDO:%s\\n' "$*"; }
+start_selector() { :; }
+check_selector_health() { :; }
+configure_selector_nginx() { :; }
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / 'app'
+            app.mkdir()
+            # Повторная миграция: верификатор и доверенный ключ уже развёрнуты
+            # прежней установкой — их нельзя перекачивать и перезаписывать.
+            (app / 'hub_release.py').write_text('existing-verifier', encoding='utf-8')
+            (app / 'update-public-key.pem').write_text('existing-key', encoding='utf-8')
+            systemd = Path(tmp) / 'systemd'
+            migrate_redirected = (migrate
+                                  .replace('/etc/systemd/system', systemd.as_posix())
+                                  .replace('/opt/owrt-remote', app.as_posix()))
+            result = subprocess.run(
+                [shell], input=harness + '\ndo_migrate() (' + migrate_redirected + '\ndo_migrate\n',
+                env=os.environ, encoding='utf-8', capture_output=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            stdout = result.stdout
+            for asset in ('hub_selector.py', 'hub-selector-widget.js', 'hub-selector-widget.css',
+                          'owrt-remote-selector.service', 'enable-https.sh'):
+                self.assertIn('WGET:' + asset, stdout, asset)
+            self.assertNotIn('WGET:hub_release.py', stdout)
+            self.assertNotIn('WGET:update-public-key.pem', stdout)
+
     def test_legacy_name_only_delegates(self):
         self.assertIn('vps/install.sh', LEGACY)
         self.assertIn('sh "$tmp" "$SUBCOMMAND"', LEGACY)

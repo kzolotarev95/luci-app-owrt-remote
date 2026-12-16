@@ -37,7 +37,11 @@ class EnableHttpsPreserveFlowTests(unittest.TestCase):
     def test_success_marks_final_ok_so_trap_does_not_roll_back(self):
         main = self.main_body()
         self.assertIn('HTTPS_FINAL_OK=1', main)
-        self.assertLess(main.index('check_https'), main.index('HTTPS_FINAL_OK=1'))
+        # Ветка selector-only (OWRT_REMOTE_SELECTOR_ONLY=1) ставит свой
+        # HTTPS_FINAL_OK=1 после enable_selector_routes и сразу выходит; основной
+        # поток HTTPS обязан выставить метку успеха только ПОСЛЕ check_https,
+        # иначе trap cleanup_on_exit откатит рабочую конфигурацию при успехе.
+        self.assertLess(main.index('check_https'), main.rindex('HTTPS_FINAL_OK=1'))
 
     def test_rollback_restores_snapshot_and_verifies_nginx(self):
         self.assertIn('restore_nginx_state', self.source)

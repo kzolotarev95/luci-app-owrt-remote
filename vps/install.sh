@@ -33,6 +33,8 @@
 #     configure   перезаписать /etc/owrt-remote/hub.env (мастер или env)
 #     preflight   только проверка портов выбранного режима
 #     veil        установить/обновить Veil Gateway на существующем VPS (r8→r9)
+#     migrate     догоняющая миграция: поставить только селектор версий на
+#                 существующем VPS (r11-без-селектора), не трогая Hub/TLS/reality
 #
 #   vps/install-vps.sh остаётся совместимым именем для старых команд и
 #   вызывает этот файл; второй установки в репозитории нет.
@@ -1426,10 +1428,102 @@ do_veil() {
 	fi
 }
 
+# ---- 12. Миграция селектора на существующем VPS -----------------------------
+# Однокомандная догоняющая миграция: ставит ТОЛЬКО bootstrap селектора версий
+# (файлы, unit и nginx-маршруты) на VPS, где Hub уже установлен — в т.ч.
+# r11-без-селектора. В отличие от `install` НЕ вызывает require_new_installation
+# и НЕ вызывает install_hub_release: текущий релиз Hub, его версия, TLS,
+# reality/stream и настройки не трогаются. Повторный запуск безопасен.
+configure_selector_nginx() {
+	# enable-https.sh — штатный владелец nginx-конфигов Hub. Для догоняющей
+	# миграции обновляем его до текущей версии main (только он, не релиз Hub)
+	# и вызываем в режиме selector-only: маршруты селектора без TLS/reality/
+	# stream, со snapshot_nginx_state/restore_nginx_state и nginx -t.
+	$SUDO install -m 755 "$migrate_stage/enable-https.sh" /opt/owrt-remote/enable-https.sh
+	if ! $SUDO env RAW_URL="$RAW_BASE" \
+		OWRT_REMOTE_SELECTOR_ONLY=1 \
+		OWRT_REMOTE_HTTP_PORT="${OWRT_REMOTE_HTTP_PORT:-}" \
+		OWRT_REMOTE_HTTPS_PORT="${OWRT_REMOTE_HTTPS_PORT:-}" \
+		OWRT_REMOTE_PANEL_TLS_PORT="${OWRT_REMOTE_PANEL_TLS_PORT:-}" \
+		OWRT_REMOTE_XRAY_LISTEN_PORT="${OWRT_REMOTE_XRAY_LISTEN_PORT:-}" \
+		OWRT_REMOTE_REALITY_CAMO_PORT="${OWRT_REMOTE_REALITY_CAMO_PORT:-}" \
+		/opt/owrt-remote/enable-https.sh "${OWRT_REMOTE_DOMAIN:-}"; then
+		die "не удалось настроить nginx-маршруты селектора (см. ошибку выше)"
+	fi
+}
+
+check_selector_health() {
+	# Селектор обязан ответить на 127.0.0.1:8089/health ДО того, как миграция
+	# начнёт менять nginx-конфиг: если bootstrap-сервис не стартует, уходим с
+	# ошибкой, не трогая vhost панели (snapshot/restore не требуется, конфиг цел).
+	i=1
+	while [ "$i" -le 20 ]; do
+		if curl -fsS --max-time 2 http://127.0.0.1:8089/health >/dev/null 2>&1; then
+			return 0
+		fi
+		sleep 1
+		i=$((i + 1))
+	done
+	warn "Селектор версий не ответил на http://127.0.0.1:8089/health"
+	$SUDO systemctl status owrt-remote-selector --no-pager -l || true
+	$SUDO journalctl -u owrt-remote-selector -n 80 --no-pager || true
+	return 1
+}
+
+do_migrate() (
+	info "Ставлю/обновляю селектор версий на существующем VPS ($INSTALLER_VERSION)..."
+	load_env_file
+	need_cmd curl
+	need_cmd wget
+	need_cmd python3
+	$SUDO mkdir -p /opt/owrt-remote
+	cache_bust="$(date +%s)"
+	# Четыре файла селектора + unit: bootstrap, не входят в подписанный комплект
+	# релиза. Перезапись тех же байтов идемпотентна.
+	migrate_stage="$(mktemp -d)" || die "не удалось создать временный каталог"
+	trap 'rm -rf -- "$migrate_stage"' EXIT
+	set -- hub_selector.py hub-selector-widget.js hub-selector-widget.css owrt-remote-selector.service enable-https.sh
+	for asset in hub_release.py update-public-key.pem; do
+		[ -s "/opt/owrt-remote/$asset" ] || set -- "$@" "$asset"
+	done
+	for asset do
+		wget -O "$migrate_stage/$asset" "$RAW_BASE/vps/$asset?v=$cache_bust" || die "не удалось загрузить $asset"
+		[ -s "$migrate_stage/$asset" ] || die "получен пустой файл $asset"
+	done
+	python3 -m py_compile "$migrate_stage/hub_selector.py" || die "селектор не прошёл проверку синтаксиса"
+	sh -n "$migrate_stage/enable-https.sh" || die "настройщик nginx не прошёл проверку синтаксиса"
+	$SUDO install -m 644 "$migrate_stage/hub_selector.py" "$migrate_stage/hub-selector-widget.js" "$migrate_stage/hub-selector-widget.css" /opt/owrt-remote/
+	$SUDO install -m 644 "$migrate_stage/owrt-remote-selector.service" /etc/systemd/system/owrt-remote-selector.service
+	# Bootstrap-файлы верификатора требуются селектору на чтении. Они НЕ входят
+	# в подписанный комплект, но на существующем VPS доверенный ключ/верификатор
+	# уже могли быть развёрнуты установщиком — тогда их не перезаписываем.
+	if [ ! -s /opt/owrt-remote/hub_release.py ]; then
+		$SUDO install -m 644 "$migrate_stage/hub_release.py" /opt/owrt-remote/hub_release.py
+	else
+		info "Верификатор подписанных релизов уже на месте — не перезаписываю."
+	fi
+	if [ ! -s /opt/owrt-remote/update-public-key.pem ]; then
+		$SUDO install -m 644 "$migrate_stage/update-public-key.pem" /opt/owrt-remote/update-public-key.pem
+	else
+		info "Доверенный ключ подписи уже на месте — не перезаписываю."
+	fi
+	$SUDO python3 -m py_compile /opt/owrt-remote/hub_selector.py || die "hub_selector.py не прошёл python3 -m py_compile"
+	start_selector
+	$SUDO systemctl restart owrt-remote-selector || die "не удалось перезапустить селектор версий"
+	check_selector_health || die "селектор версий не прошёл проверку health"
+	configure_selector_nginx
+	info ""
+	info "Селектор версий установлен и запущен."
+	info "  Проверка: curl -sS http://127.0.0.1:8089/health"
+	info "  Кнопка «Выбрать версию» появится в шапке панели после перезагрузки страницы."
+	info "  Повторный запуск безопасен (идемпотентно)."
+)
+
 case "${1:-install}" in
 	install)   do_install ;;
 	configure) do_configure ;;
 	preflight) do_preflight ;;
 	veil)      do_veil ;;
-	*) echo "Usage: $0 install|configure|preflight|veil" >&2; exit 2 ;;
+	migrate)   do_migrate ;;
+	*) echo "Usage: $0 install|configure|preflight|veil|migrate" >&2; exit 2 ;;
 esac

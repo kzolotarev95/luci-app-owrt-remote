@@ -30,6 +30,10 @@ TLS_CERT_PATH=""
 TLS_KEY_PATH=""
 SNAPSHOT_DIR=""
 HTTPS_FINAL_OK=0
+# selector-only: добавить ТОЛЬКО маршруты селектора версий в существующий
+# vhost панели, без перенастройки TLS/reality/stream (использует vps/install.sh
+# `migrate` для догоняющей миграции существующего VPS).
+SELECTOR_ONLY="${OWRT_REMOTE_SELECTOR_ONLY:-0}"
 
 if [ "$(id -u)" -eq 0 ]; then
 	SUDO=""
@@ -786,7 +790,6 @@ $hsts_line
 		sub_filter '</head>' '<link rel="stylesheet" href="/hub-selector-widget.css"><script defer src="/hub-selector-widget.js"></script></head>';
 		sub_filter 'data-hub-update type="button"' 'data-hub-update type="button" hidden';
 		sub_filter_once on;
-		sub_filter_types text/html;
 	}
 
 	location / {
@@ -934,7 +937,148 @@ verify_nginx_runtime() {
 	return "$broken"
 }
 
+# --- selector-only: маршруты селектора на существующем VPS ------------------
+# Добавляет ТОЛЬКО маршруты селектора версий в существующий vhost панели
+# (hub-selector-widget.{js,css}, /api/hub-update -> 127.0.0.1:8089, инжекция
+# виджета и скрытие старой кнопки). TLS/reality/stream и остальные директивы
+# не трогаются. Идемпотентно: повторный запуск ничего не меняет.
+selector_vhost_path() {
+	for candidate in /etc/nginx/conf.d/owrt-hub-loopback.conf /etc/nginx/sites-enabled/owrt-remote; do
+		[ -f "$candidate" ] || continue
+		grep -Eq '^[[:space:]]*proxy_pass[[:space:]]+http://127\.0\.0\.1:8088;' "$candidate" || continue
+		printf '%s\n' "$candidate"
+		return 0
+	done
+	return 1
+}
+
+ensure_selector_map() {
+	$SUDO mkdir -p /etc/nginx/conf.d
+	[ -f /etc/nginx/conf.d/owrt-remote-map.conf ] && return 0
+	$SUDO tee /etc/nginx/conf.d/owrt-remote-map.conf >/dev/null <<'EOF'
+map $http_upgrade $owrt_remote_connection_upgrade {
+	default upgrade;
+	'' close;
+}
+EOF
+}
+
+enable_selector_routes() {
+	vhost="$(selector_vhost_path)" || die "nginx: не найден активный vhost панели для подключения селектора"
+	if grep -q 'location = /hub-selector-widget.js' "$vhost" 2>/dev/null; then
+		info "nginx: маршруты селектора уже присутствуют в $vhost (повторный запуск безопасен)."
+		$SUDO nginx -t >/dev/null 2>&1 || die "nginx: конфигурация не проходит проверку"
+		return 0
+	fi
+	ensure_selector_map
+	snippet="$(mktemp /tmp/owrt-selector-nginx.XXXXXX)" || die "не удалось создать временный файл"
+	$SUDO tee "$snippet" >/dev/null <<EOF
+	# Селектор версий — отдельный bootstrap-сервис на 127.0.0.1:8089. Его API
+	# переживает установку/откат любой версии Hub, поэтому маршрут фиксирован
+	# в nginx и не зависит от содержимого релизного файла.
+	location = /hub-selector-widget.js {
+		alias /opt/owrt-remote/hub-selector-widget.js;
+		default_type application/javascript;
+		add_header Cache-Control "no-cache";
+	}
+
+	location = /hub-selector-widget.css {
+		alias /opt/owrt-remote/hub-selector-widget.css;
+		default_type text/css;
+		add_header Cache-Control "no-cache";
+	}
+
+	location /api/hub-update {
+		proxy_pass http://127.0.0.1:8089;
+		proxy_http_version 1.1;
+		proxy_set_header Host \$http_host;
+		proxy_set_header X-Real-IP \$remote_addr;
+		proxy_set_header X-Forwarded-For \$remote_addr;
+		proxy_set_header X-Forwarded-Proto https;
+		proxy_set_header X-Forwarded-Host \$http_host;
+		proxy_set_header X-Forwarded-Port $HTTPS_PORT;
+		proxy_read_timeout 3600s;
+		proxy_send_timeout 3600s;
+		proxy_connect_timeout 30s;
+		proxy_buffering off;
+		proxy_request_buffering off;
+	}
+
+	# Дашборд: инжекция виджета селектора версий перед </head>.
+	location = / {
+		proxy_pass http://127.0.0.1:8088;
+		proxy_http_version 1.1;
+		proxy_set_header Host \$http_host;
+		proxy_set_header X-Real-IP \$remote_addr;
+		proxy_set_header X-Forwarded-For \$remote_addr;
+		proxy_set_header X-Forwarded-Proto https;
+		proxy_set_header X-Forwarded-Host \$http_host;
+		proxy_set_header X-Forwarded-Port $HTTPS_PORT;
+		proxy_set_header Upgrade \$http_upgrade;
+		proxy_set_header Connection \$owrt_remote_connection_upgrade;
+		proxy_set_header Accept-Encoding "";
+		proxy_read_timeout 3600s;
+		proxy_send_timeout 3600s;
+		proxy_connect_timeout 30s;
+		proxy_buffering on;
+		proxy_request_buffering off;
+		sub_filter '</head>' '<link rel="stylesheet" href="/hub-selector-widget.css"><script defer src="/hub-selector-widget.js"></script></head>';
+		sub_filter 'data-hub-update type="button"' 'data-hub-update type="button" hidden';
+		sub_filter_once on;
+	}
+EOF
+	if ! $SUDO python3 - "$vhost" "$snippet" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+vhost, snippet_path = sys.argv[1], sys.argv[2]
+text = Path(vhost).read_text(encoding="utf-8-sig")
+if "location = /hub-selector-widget.js" in text:
+    raise SystemExit(0)
+snippet = Path(snippet_path).read_text(encoding="utf-8").rstrip("\n")
+lines = text.splitlines()
+anchor = None
+for i, line in enumerate(lines):
+    if not re.match(r'^[ \t]*location[ \t]+/[ \t]*\{', line):
+        continue
+    for j in range(i + 1, len(lines)):
+        if re.match(r'^[ \t]*\}', lines[j]):
+            break
+        if re.match(r'^[ \t]*proxy_pass[ \t]+http://127\.0\.0\.1:8088;', lines[j]):
+            anchor = i
+            break
+    if anchor is not None:
+        break
+if anchor is None:
+    raise SystemExit("не найден прокси-блок панели (proxy_pass http://127.0.0.1:8088) в " + vhost)
+lines[anchor:anchor] = snippet.split("\n") + [""]
+Path(vhost).write_text("\n".join(lines) + "\n", encoding="utf-8")
+print("маршруты селектора вставлены в " + vhost)
+PY
+	then
+		rm -f "$snippet"
+		die "не удалось добавить маршруты селектора в $vhost"
+	fi
+	rm -f "$snippet"
+	$SUDO nginx -t || die "nginx: конфигурация не прошла проверку после добавления маршрутов селектора"
+	if ! $SUDO systemctl reload nginx >/dev/null 2>&1; then
+		start_nginx_unit || die "не удалось перезапустить nginx"
+	fi
+	info "nginx: маршруты селектора добавлены в $vhost."
+}
+
 main() {
+	if [ "$SELECTOR_ONLY" = "1" ]; then
+		info "Настраиваю только маршруты селектора версий (без TLS/reality/stream)..."
+		trap cleanup_on_exit EXIT
+		require_hub_files
+		snapshot_nginx_state
+		enable_selector_routes
+		HTTPS_FINAL_OK=1
+		info "Маршруты селектора версий настроены."
+		return 0
+	fi
 	host="$(detect_host)"
 	[ -n "$host" ] || die "не смог определить IP/домен. Запусти: sh -s -- YOUR_DOMAIN_OR_IP"
 

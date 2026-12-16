@@ -67,7 +67,7 @@ mode_for() {
     case "$1" in usr/sbin/owrt-remote|etc/init.d/owrt-remote|etc/init.d/owrt-remote-migration|etc/hotplug.d/iface/99-owrt-remote|www/cgi-bin/owrt-remote) printf 0755 ;; *) printf 0644 ;; esac
 }
 validate_manifest() {
-    local digest mode path extra count=0 seen='|' optional_veil=0
+    local digest mode path extra count=0 seen='|'
     [ "$(wc -c <"$work/manifest")" -le 16384 ] || return 1
     [ "$(sed -n '1p' "$work/manifest")" = 'OWRT_ROUTER_UPDATE 1' ] || return 1
     remote_v=$(sed -n '2s/^version //p' "$work/manifest")
@@ -78,20 +78,12 @@ validate_manifest() {
     while read -r digest mode path extra; do
         [ -z "$extra" ] && [ "${#digest}" = 64 ] || return 1
         case "$digest" in *[!0-9a-f]*) return 1 ;; esac
-        if [ "$path" = usr/lib/owrt-remote/veil.sh ]; then
-            optional_veil=1
-        else
-            printf '%s\n' "$paths" | grep -Fxq "$path" || return 1
-        fi
+        printf '%s\n' "$paths" | grep -Fxq "$path" || return 1
         [ "$mode" = "$(mode_for "$path")" ] || return 1
         case "$seen" in *"|$path|"*) return 1 ;; esac
         seen="$seen$path|"; count=$((count+1))
     done <"$work/inventory"
-    [ "$((count-optional_veil))" = "$(printf '%s\n' "$paths" | wc -l | tr -d ' ')" ] || return 1
-    if [ "$optional_veil" = 1 ]; then
-        paths="$paths
-usr/lib/owrt-remote/veil.sh"
-    fi
+    [ "$count" = "$(printf '%s\n' "$paths" | wc -l | tr -d ' ')" ] || return 1
 }
 matches() {
     local digest mode path extra actual
