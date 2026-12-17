@@ -43,13 +43,6 @@
 
 </div>
 
-## Полезные ссылки
-
-- [Обновление Hub и роутеров](docs/OWRT-USER-UPGRADE-GUIDE.ru.md) — пошаговая инструкция
-- [Скачать из Releases](https://github.com/kzolotarev95/luci-app-owrt-remote/releases) — пакеты OpenWrt и Android APK
-- [Сообщить о проблеме](https://github.com/kzolotarev95/luci-app-owrt-remote/issues) — ошибки и предложения
-- [Лицензия MIT](LICENSE)
-
 > [!NOTE]
 > <div align="center">
 >
