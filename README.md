@@ -267,7 +267,7 @@ OWRT Hub для Android 8.0+. Версия приложения - **0.3.21-v202*
 
 <table align="center">
 <tr><td align="center">
-<a href="assets/screenshots/v202-hub-dashboard.jpg"><img src="assets/screenshots/v202-hub-dashboard.jpg" alt="OWRT Hub v202 — новый дашборд VPS с картой подключений и фотографиями моделей" width="100%" /></a>
+<a href="assets/screenshots/v202-r14-hub-dashboard.jpg"><img src="assets/screenshots/v202-r14-hub-dashboard.jpg" alt="OWRT Hub v202 — новый дашборд VPS с картой подключений и фотографиями моделей" width="100%" /></a>
 <br><b>Дашборд VPS</b><br>
 <sub>Статистика с мини-графиками, карта подключений, доступность за 6/12/24 часа, диск VPS и фотографии роутеров.</sub>
 </td></tr>
@@ -330,7 +330,7 @@ OWRT Hub для Android 8.0+. Версия приложения - **0.3.21-v202*
 <table width="100%" align="center">
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="assets/screenshots/v202-hub-mobile.jpg"><img src="assets/screenshots/v202-hub-mobile.jpg" alt="OWRT Hub v202 — мобильный веб-интерфейс VPS" width="330" /></a>
+<a href="assets/screenshots/v202-r14-hub-mobile.jpg"><img src="assets/screenshots/v202-r14-hub-mobile.jpg" alt="OWRT Hub v202 — мобильный веб-интерфейс VPS" width="330" /></a>
 <br><b>Hub на телефоне</b><br>
 <sub>Мобильный дашборд VPS: статистика, фотографии устройств, карта и график доступности.</sub>
 </td>
