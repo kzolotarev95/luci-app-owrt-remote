@@ -8,4 +8,4 @@
 
 Для новых изображений в веб-панели обновите VPS до v125-r3. Приложение
 0.3.13 устанавливается поверх прежнего с той же подписью и сохранением сессии.
-Для отката сохранена [APK 0.3.12-v125](apk/OWRT-Hub-Android-0.3.12-v125.apk).
+Для отката сохранена [APK 0.3.12-v125](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v125/OWRT-Hub-Android-0.3.12-v125.apk).

@@ -18,7 +18,7 @@ APK Android и пакет APK для OpenWrt 25.12 — разные формат
 
 Это существующая тестовая линия с прежним локальным debug-ключом, не выпуск
 Google Play. Ключ подписи в GitHub не публикуется. Контрольные суммы — в
-[SHA256SUMS](SHA256SUMS); [0.3.14-v125](OWRT-Hub-Android-0.3.14-v125.apk)
+[SHA256SUMS](SHA256SUMS); [0.3.14-v125](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v125-r9/OWRT-Hub-Android-0.3.14-v125.apk)
 сохраняется для отката.
 
 ```powershell

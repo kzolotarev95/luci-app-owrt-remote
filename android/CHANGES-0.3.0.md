@@ -71,6 +71,7 @@ $Repo = 'C:\Users\developer\Documents\openwrt overlay'
 $Adb = Join-Path $Repo '.test-output\android-build-tools\sdk\platform-tools\adb.exe'
 & $Adb -d install -r (Join-Path $Repo 'android\app\build\outputs\apk\debug\app-debug.apk')
 # Откат локальной debug-сборки на предыдущую APK с тем же ключом:
+Invoke-WebRequest 'https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v124/OWRT-Hub-Android-0.2.6-v124.apk' -OutFile (Join-Path $Repo 'android\apk\OWRT-Hub-Android-0.2.6-v124.apk')
 & $Adb -d install -r -d (Join-Path $Repo 'android\apk\OWRT-Hub-Android-0.2.6-v124.apk')
 ```
 

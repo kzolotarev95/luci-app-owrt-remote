@@ -136,8 +136,10 @@ SSH — построчная консоль, не полная эмуляция 
 ```powershell
 $Repo = Join-Path $env:USERPROFILE 'Documents\openwrt overlay'
 $Adb = Join-Path $Repo '.test-output\android-build-tools\sdk\platform-tools\adb.exe'
+Invoke-WebRequest 'https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v130-r2/OWRT-Hub-Android-0.3.15-v126.apk' -OutFile (Join-Path $Repo 'android\apk\OWRT-Hub-Android-0.3.15-v126.apk')
 & $Adb -d install -r (Join-Path $Repo 'android\apk\OWRT-Hub-Android-0.3.15-v126.apk')
 # Откат тестовой APK с сохранением данных:
+Invoke-WebRequest 'https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v125-r9/OWRT-Hub-Android-0.3.14-v125.apk' -OutFile (Join-Path $Repo 'android\apk\OWRT-Hub-Android-0.3.14-v125.apk')
 & $Adb -d install -r -d (Join-Path $Repo 'android\apk\OWRT-Hub-Android-0.3.14-v125.apk')
 ```
 
