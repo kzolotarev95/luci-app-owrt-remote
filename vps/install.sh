@@ -1476,7 +1476,7 @@ check_selector_health() {
 # release_download_source, download, verify, verify_files (hub_selector.py:370,
 # :372, :410, :667-668). Верификаторы до v202-r11 (поколения 1-2) этих
 # атрибутов не имеют, из-за чего список релизов падает с ошибкой
-# 'module owrt_signed_release has no attribute probe' — R13-COMPAT-ANALYSIS.md.
+# 'module owrt_signed_release has no attribute probe' — docs/R13-COMPAT-ANALYSIS.md.
 # Возвращает 0, если все обязательные атрибуты вызываемы и
 # release_download_source возвращает HTTPS-URL, иначе 1.
 verifier_api_ok() {
