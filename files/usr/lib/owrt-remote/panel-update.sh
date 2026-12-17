@@ -24,6 +24,7 @@ usr/lib/owrt-remote/tachyon.sh
 usr/lib/owrt-remote/retire-logs.sh
 usr/lib/owrt-remote/panel-update.sh
 usr/lib/owrt-remote/panel-download.sh
+usr/lib/owrt-remote/veil.sh
 etc/init.d/owrt-remote
 etc/init.d/owrt-remote-migration
 etc/hotplug.d/iface/99-owrt-remote

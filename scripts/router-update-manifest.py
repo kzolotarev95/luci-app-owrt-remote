@@ -22,8 +22,7 @@ FILES = {
     'usr/lib/owrt-remote/retire-logs.sh': '0644',
     'usr/lib/owrt-remote/panel-update.sh': '0644',
     'usr/lib/owrt-remote/panel-download.sh': '0644',
-    # Veil is fetched and pinned by upgrade.sh. Keep it out of the panel
-    # inventory so v202 clients with the original allowlist remain compatible.
+    'usr/lib/owrt-remote/veil.sh': '0644',
     'etc/init.d/owrt-remote': '0755',
     'etc/init.d/owrt-remote-migration': '0755',
     'etc/hotplug.d/iface/99-owrt-remote': '0755',
