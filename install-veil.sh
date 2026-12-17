@@ -45,9 +45,6 @@ export PATH="/bin:/sbin:/usr/bin:/usr/sbin:${PATH:-}"
 RAW_BASE="${OWRT_VEIL_RAW_BASE:-https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main}"
 RELEASE_BASE="${OWRT_VEIL_RELEASE_BASE:-https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download}"
 
-OWRT_VEIL_VERSION="${OWRT_VEIL_VERSION:-1}"
-OWRT_VEIL_RELEASE="${OWRT_VEIL_RELEASE:-1}"
-
 HUB_HOST="${OWRT_VEIL_HUB_HOST:-}"
 HUB_PORT="${OWRT_VEIL_HUB_PORT:-8446}"
 DEVICE_ID="${OWRT_VEIL_DEVICE_ID:-}"
@@ -276,6 +273,17 @@ verify_deps() {
 # ---------------------------------------------------------------------------
 install_package() {
 	local pkg_file tag
+	if [ -z "${IPK_FILE}${IPK_URL}${OWRT_VEIL_VERSION:-}${OWRT_VEIL_RELEASE:-}" ]; then
+		fetch "$RAW_BASE/files/usr/lib/owrt-remote/veil.sh" "$TMP/veil.sh" || die 'не удалось скачать установщик нативного Veil'
+		OWRT_VEIL_NO_SERVICE=1 sh "$TMP/veil.sh" install || die 'не удалось установить нативный Veil'
+		case "$pkg_mgr" in
+			opkg) opkg list-installed owrt-veil-c | grep -q '^owrt-veil-c - ' || die 'нативный Veil не установлен' ;;
+			apk) apk info -e owrt-veil-c >/dev/null || die 'нативный Veil не установлен' ;;
+		esac
+		return
+	fi
+	OWRT_VEIL_VERSION="${OWRT_VEIL_VERSION:-1}"
+	OWRT_VEIL_RELEASE="${OWRT_VEIL_RELEASE:-1}"
 	pkg_file="$TMP/owrt-veil.$pkg_ext"
 	if [ -n "$IPK_FILE" ]; then
 		[ -f "$IPK_FILE" ] || die "OWRT_VEIL_IPK_FILE задан, но файл не найден: $IPK_FILE"
@@ -307,6 +315,7 @@ install_package() {
 			;;
 		*) die "неизвестный пакетный менеджер" ;;
 	esac
+	verify_deps
 }
 
 # ---------------------------------------------------------------------------
@@ -485,7 +494,6 @@ if truthy "$DETECT_ONLY"; then
 	exit 0
 fi
 install_package
-verify_deps
 configure_veil
 provision_keys
 start_and_wait || warn 'сервис не вышел в online, но установка завершена; смотри итоговый статус'
