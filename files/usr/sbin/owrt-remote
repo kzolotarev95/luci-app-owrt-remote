@@ -40,6 +40,7 @@ usage() {
   owrt-remote heartbeat-loop
   owrt-remote heartbeat-diagnostics
   owrt-remote tachyon-status
+  owrt-remote ssclash-status
   owrt-remote network-diagnostics
 
 Настройки лежат в /etc/config/owrtremote.
@@ -170,6 +171,12 @@ else
     tachyon_json() { printf '{"checked":false}'; }
     tachyon_tunnel_port() { printf 0; }
     tachyon_reconcile_xray() { :; }
+fi
+SSCLASH_HELPER="${OWRT_REMOTE_SSCLASH_HELPER:-/usr/lib/owrt-remote/ssclash.sh}"
+if [ -r "$SSCLASH_HELPER" ]; then
+    . "$SSCLASH_HELPER"
+else
+    ssclash_json() { printf '{"checked":false}'; }
 fi
 
 host_model() {
@@ -705,8 +712,9 @@ EOF
 )
 
 render_client_config() (
-    local tachyon_port
+    local tachyon_port ssclash_installed
     tachyon_port="$(tachyon_tunnel_port)"
+    ssclash_installed="$(ssclash_json | jsonfilter -e '@.installed' 2>/dev/null)"
 	local temp_dir rc xray_host out stdout preview router_id vps_host vps_port uuid ssh_uuid encryption flow reverse_tag ssh_reverse_tag admin_host admin_port ssh_host ssh_port xray_config xray_config_dir
 	temp_dir=""
 	out=""
@@ -798,6 +806,7 @@ render_client_config() (
   },
   "inbounds": [],
   "outbounds": [
+    $([ "$ssclash_installed" != true ] || printf '%s' '{"tag":"router-ssclash","protocol":"freedom","settings":{"redirect":"127.0.0.1:9091","finalRules":[{"action":"allow","network":"tcp","port":9091}]}},')
     $([ "$tachyon_port" = 0 ] || printf '{"tag":"router-tachyon","protocol":"freedom","settings":{"redirect":"127.0.0.1:%s","finalRules":[{"action":"allow","network":"tcp","port":%s}]}},' "$tachyon_port" "$tachyon_port")
     {
       "tag": "router-admin",
@@ -854,6 +863,7 @@ render_client_config() (
   ],
   "routing": {
     "rules": [
+      $([ "$ssclash_installed" != true ] || printf '{"type":"field","inboundTag":["%s"],"ip":["127.0.0.1"],"port":9091,"outboundTag":"router-ssclash"},' "$(json_escape "$reverse_tag")")
       $([ "$tachyon_port" = 0 ] || printf '{"type":"field","inboundTag":["%s"],"ip":["127.0.0.1"],"port":%s,"outboundTag":"router-tachyon"},' "$(json_escape "$reverse_tag")" "$tachyon_port")
       {
         "type": "field",
@@ -963,6 +973,7 @@ heartbeat_json() {
   "xray_control_result": $(xray_control_result_json || printf null),
   "ssh": $(json_string "$ssh_state"),
   "tachyon": $(tachyon_json),
+  "ssclash": $(ssclash_json),
   "event": $(json_string "$event"),
   "service": $(json_string "$service_state"),
   "panel_version": $panel_version,
@@ -2285,6 +2296,9 @@ case "$cmd" in
         ;;
     tachyon-reconfigure)
         tachyon_reconfigure
+        ;;
+    ssclash-status)
+        ssclash_json force
         ;;
 	render-client)
 		xray_apply_trace render-client

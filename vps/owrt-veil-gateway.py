@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import base64
 import binascii
 import datetime as dt
@@ -106,7 +107,9 @@ MAGIC = b"VE"
 LUCI_STREAM_MIN = 1
 LUCI_STREAM_MAX = 0x7FFF
 SSH_STREAM_MIN = 0x8000
-SSH_STREAM_MAX = 0xFFFE
+SSH_STREAM_MAX = 0xFEFF
+SSCLASH_STREAM_MIN = 0xFF00
+SSCLASH_STREAM_MAX = 0xFFFE
 TACHYON_STREAM = 0xFFFF
 
 _CLOSE_SENTINEL = object()
@@ -520,6 +523,7 @@ class DeviceSession:
         self.peer = peer
         self._send_lock = threading.RLock()
         self._stream_lock = threading.Lock()
+        self.tachyon_http_lock = threading.Lock()
         self._streams: dict[int, StreamChannel] = {}
         self._next_stream_id = 0
         self._alive = threading.Event()
@@ -575,12 +579,14 @@ class DeviceSession:
             stream_id = self._alloc_stream_id(SSH_STREAM_MIN, SSH_STREAM_MAX)
         elif kind == "luci":
             stream_id = self._alloc_stream_id(LUCI_STREAM_MIN, LUCI_STREAM_MAX)
+        elif kind == "ssclash":
+            stream_id = self._alloc_stream_id(SSCLASH_STREAM_MIN, SSCLASH_STREAM_MAX)
         elif kind == "tachyon":
             # Один выделенный stream_id на сессию — второй одновременный
             # Tachyon-поток отклоняется (см. docs/OWRT-VEIL-PROTOCOL.md §11).
             stream_id = TACHYON_STREAM
         else:
-            raise ValueError("kind must be 'ssh', 'luci' or 'tachyon'")
+            raise ValueError("unknown stream kind")
         with self._stream_lock:
             if stream_id in self._streams:
                 raise RuntimeError("stream already open")
@@ -1177,6 +1183,9 @@ class VeilAPIHandler(BaseHTTPRequestHandler):
         if path.startswith("/tachyon/"):
             self._handle_tachyon_proxy(method, path, query)
             return
+        if path.startswith("/ssclash/"):
+            self._proxy_stream_http(method, path, query, "ssclash", "ssclash_proxy_error")
+            return
         if path == "/":
             _send_json(self, 200, {"app": APP_NAME, "version": VERSION, "health": "/health", "status": "/status"})
             return
@@ -1364,14 +1373,16 @@ class VeilAPIHandler(BaseHTTPRequestHandler):
         try:
             request_body = self._read_body()
             request = self._build_http_request(method, rest, query, request_body)
-            stream_id, channel = session.open_stream(stream_kind)
-            if not channel.ready.wait(self.gateway.config.stream_timeout):
-                session.close_stream(stream_id)
-                _send_json(self, 504, {"ok": False, "error": "stream open timeout"})
-                return
-            for offset in range(0, len(request), DATA_CHUNK):
-                session.send_data(stream_id, request[offset:offset + DATA_CHUNK])
-            response_body = self._read_stream_until_close(channel)
+            # shortcut: one Tachyon stream per legacy agent, upgrade when agents support separate stream IDs.
+            with session.tachyon_http_lock if stream_kind == "tachyon" else nullcontext():
+                stream_id, channel = session.open_stream(stream_kind)
+                if not channel.ready.wait(self.gateway.config.stream_timeout):
+                    session.close_stream(stream_id)
+                    _send_json(self, 504, {"ok": False, "error": "stream open timeout"})
+                    return
+                for offset in range(0, len(request), DATA_CHUNK):
+                    session.send_data(stream_id, request[offset:offset + DATA_CHUNK])
+                response_body = self._read_stream_until_close(channel)
             status, reason, headers, body = self._parse_http_response(response_body)
             self._send_proxied_response(status, body, headers)
         except (ValueError, OSError, RuntimeError) as exc:

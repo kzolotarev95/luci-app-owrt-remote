@@ -61,7 +61,9 @@
 #define CONTROL_STREAM 0
 #define TACHYON_STREAM 0xFFFF
 #define SSH_STREAM_MIN 0x8000
-#define SSH_STREAM_MAX 0xFFFE
+#define SSH_STREAM_MAX 0xFEFF
+#define SSCLASH_STREAM_MIN 0xFF00
+#define SSCLASH_STREAM_MAX 0xFFFE
 #define LUCI_STREAM_MIN 1
 #define LUCI_STREAM_MAX 0x7FFF
 
@@ -701,6 +703,11 @@ static void send_command_result(daemon_t *d, const uint8_t cmd_id[16], uint8_t s
 }
 
 static int stream_target(char *host, size_t hostlen, char *port, size_t portlen, const cfg_t *c, uint16_t sid) {
+    if (sid >= SSCLASH_STREAM_MIN && sid <= SSCLASH_STREAM_MAX) {
+        snprintf(host, hostlen, "127.0.0.1");
+        snprintf(port, portlen, "9091");
+        return 0;
+    }
     if (sid == TACHYON_STREAM) {
         snprintf(host, hostlen, "127.0.0.1");
         snprintf(port, portlen, "%s", c->tachyon_port);
