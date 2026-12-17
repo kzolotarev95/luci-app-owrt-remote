@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-owrt-remote
 PKG_VERSION:=202
-PKG_RELEASE:=14
+PKG_RELEASE:=15
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=kzolotarev95
 PKGARCH:=all
