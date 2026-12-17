@@ -181,7 +181,7 @@ Reality-трафик. Он должен **отличаться** от домен
 
 <div align="center">
 
-### OpenWrt: поставить Remote Hub на роутер
+### OpenWrt: поставить OWRT Hub на роутер
 
 </div>
 
