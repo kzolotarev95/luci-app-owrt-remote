@@ -1,7 +1,7 @@
 OWRT_ROUTER_UPDATE 1
 version 202
 release 17
-d85de400c25948be80744dd88ff21334947a140d60b5c71fea525d48a1e25987 0755 usr/sbin/owrt-remote
+5b6734b837ebc9858130c05577a62a7ff1206e128ba15ac27351c3601cb649ff 0755 usr/sbin/owrt-remote
 ed6f794eb93b40470f6d37fee8f62a4f8e67c1c5f74430ffa774619d8b54993d 0644 usr/lib/owrt-remote/wan.sh
 db28ca02b8e0e6b698a4fa33819be924db31afcf7ed7b724adcc1b870e2d9938 0644 usr/lib/owrt-remote/control.sh
 de1c11165924c92d58dd642b72d5946d17cd9cf59c4d0f2bbfda40525f34aaed 0644 usr/lib/owrt-remote/apply-config.sh
@@ -13,9 +13,8 @@ fece6041f3c4157361fe59645e2aa4d6f418a51655a429a133e7126b2e6c910c 0644 etc/owrt-r
 1f0f96c5389493c7464de2dd2c5dccda21e52db778a8818e7c83d8322bb6fd0a 0644 etc/owrt-remote/xray-trusted-catalog.sig
 bd6259df2cc1ae12261ac4e8e43e2da9ee59800ab0a8d41445df95ee8902d91e 0644 etc/owrt-remote/xray-update-public-key.pem
 a42f0cd0ae11379bee93d81761a0b70c5ba7c644122c129d89e0152045568c41 0644 usr/lib/owrt-remote/tachyon.sh
-77c68bdea14c7deb713f45d2fcaa658ad9948be20d22f1c76b05750fbc841d2a 0644 usr/lib/owrt-remote/ssclash.sh
 917e82135e3648be3001993d41e81d238cbfc6993e2af26b7aa29b78d4fbc42a 0644 usr/lib/owrt-remote/retire-logs.sh
-0889df6bb4f62fc492d7d2818701577b56df7ff0db3d2b4e9bb67c2f18142289 0644 usr/lib/owrt-remote/panel-update.sh
+af885a5902f67070bef247e0dca5679e8f7b400e27d93ad390af87f8b7c3f90a 0644 usr/lib/owrt-remote/panel-update.sh
 79114e0fbe90f490388b74498c616826f985ecbf5eb5c4570bfb55df3d06dc3a 0644 usr/lib/owrt-remote/panel-download.sh
 0bf0d67134988d27c4b57fe5555a80ff5504ca81c00d6fd81d29070bc59ad50e 0644 usr/lib/owrt-remote/veil.sh
 bd95d9cecb5de7f302a23704fd24a6bfa8da9d95f8347ef96574415882ee451c 0755 etc/init.d/owrt-remote

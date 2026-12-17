@@ -103,7 +103,6 @@ files/etc/owrt-remote/xray-update-public-key.pem|/etc/owrt-remote/xray-update-pu
 files/usr/lib/owrt-remote/apply-config.sh|/usr/lib/owrt-remote/apply-config.sh|644
 files/usr/lib/owrt-remote/control.sh|/usr/lib/owrt-remote/control.sh|755
 files/usr/lib/owrt-remote/tachyon.sh|/usr/lib/owrt-remote/tachyon.sh|755
-files/usr/lib/owrt-remote/ssclash.sh|/usr/lib/owrt-remote/ssclash.sh|755
 files/usr/lib/owrt-remote/wan.sh|/usr/lib/owrt-remote/wan.sh|755
 files/usr/lib/owrt-remote/verify-xray.sh|/usr/lib/owrt-remote/verify-xray.sh|755
 files/usr/lib/owrt-remote/panel-download.sh|/usr/lib/owrt-remote/panel-download.sh|755

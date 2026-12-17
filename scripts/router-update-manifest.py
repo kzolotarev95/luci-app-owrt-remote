@@ -19,7 +19,6 @@ FILES = {
     'etc/owrt-remote/xray-trusted-catalog.sig': '0644',
     'etc/owrt-remote/xray-update-public-key.pem': '0644',
     'usr/lib/owrt-remote/tachyon.sh': '0644',
-    'usr/lib/owrt-remote/ssclash.sh': '0644',
     'usr/lib/owrt-remote/retire-logs.sh': '0644',
     'usr/lib/owrt-remote/panel-update.sh': '0644',
     'usr/lib/owrt-remote/panel-download.sh': '0644',

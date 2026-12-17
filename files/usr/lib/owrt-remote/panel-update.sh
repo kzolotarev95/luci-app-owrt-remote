@@ -21,7 +21,6 @@ etc/owrt-remote/xray-trusted-catalog
 etc/owrt-remote/xray-trusted-catalog.sig
 etc/owrt-remote/xray-update-public-key.pem
 usr/lib/owrt-remote/tachyon.sh
-usr/lib/owrt-remote/ssclash.sh
 usr/lib/owrt-remote/retire-logs.sh
 usr/lib/owrt-remote/panel-update.sh
 usr/lib/owrt-remote/panel-download.sh

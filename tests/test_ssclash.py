@@ -26,7 +26,6 @@ class DiscoveryTests(unittest.TestCase):
         self.init = self.root / "etc/init.d/ssclash"
         self.binary = self.root / "ssclash-root/bin/ssclash"
         self.harness.env.update(
-            OWRT_REMOTE_SSCLASH_HELPER=(ROOT / "files/usr/lib/owrt-remote/ssclash.sh").as_posix().replace("\\", "/"),
             OWRT_REMOTE_SSCLASH_RUNTIME=(self.root / "ssclash-runtime").as_posix(),
             OWRT_REMOTE_SSCLASH_INIT=self.init.as_posix(),
         )
@@ -203,16 +202,6 @@ ssclash_binary_version
         payload = json.loads(result.stdout)
         self.assertIn("ssclash", payload)
         self.assertTrue(payload["ssclash"]["installed"])
-
-    def test_heartbeat_json_without_helper_still_emits_checked_false(self):
-        # A missing/unreadable helper must not crash the heartbeat; it emits a
-        # checked:false object so the Hub can hide the button (old-agent case).
-        self.harness.env["OWRT_REMOTE_SSCLASH_HELPER"] = "/nonexistent/ssclash.sh"
-        result = self.run_shell("heartbeat_json")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        payload = json.loads(result.stdout)
-        self.assertEqual(payload["ssclash"], {"checked": False})
-
 
 if __name__ == "__main__":
     unittest.main()
