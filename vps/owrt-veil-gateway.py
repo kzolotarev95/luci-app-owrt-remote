@@ -773,10 +773,17 @@ class Gateway:
         with self._sessions_lock:
             if self.sessions.get(session.device_id) is session:
                 self.sessions.pop(session.device_id, None)
-        with self._inflight_lock:
-            self._in_flight.pop(session.device_id, None)
-        self.registry.touch_seen(session.device_id, {"connected": False})
-        log_event("info", "session_closed", device_id=_fp(session.device_id))
+                # Сбрасываем состояние ПОД той же блокировкой, что и проверка
+                # «текущая ли это сессия»: иначе между проверкой и записью
+                # connected:false новая сессия успевает зарегистрироваться, и
+                # старая затирала бы её "connected: True" и in-flight команду.
+                with self._inflight_lock:
+                    self._in_flight.pop(session.device_id, None)
+                self.registry.touch_seen(session.device_id, {"connected": False})
+                log_event("info", "session_closed", device_id=_fp(session.device_id))
+                return
+        # Сессия уже заменена новой для того же device_id (reconnect).
+        log_event("info", "session_closed_stale", device_id=_fp(session.device_id))
 
     # --- обработка соединений ---
 

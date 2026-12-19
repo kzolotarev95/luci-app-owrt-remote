@@ -538,6 +538,70 @@ class TestTachyonStreamId(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
+# Reconnect: заменённая сессия не должна затирать состояние новой
+# ---------------------------------------------------------------------------
+
+
+class TestSessionReplacement(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="owrt-veil-sess-"))
+        self.addCleanup(shutil.rmtree, str(self.tmp), ignore_errors=True)
+        state_dir = self.tmp / "state"
+        self.config = gw.Config(
+            state_dir=state_dir,
+            db_path=state_dir / "veil.db",
+            bind="127.0.0.1", port=0,
+            api_bind="127.0.0.1", api_port=0, api_token="",
+            ssh_proxy_bind="127.0.0.1", ssh_proxy_base=random.randint(20000, 50000),
+            allowlist_path="", auto_register=True,
+            ping_interval=60, ping_timeout=5, command_timeout=120,
+            connect_timeout=10, stream_timeout=10,
+        )
+        self.gateway = gw.Gateway(self.config)
+        self.gateway.registry.upsert_device("reconnect-1", "", allowed=1)
+
+    def tearDown(self):
+        self.gateway.shutdown()
+
+    def _session(self, tag: bytes) -> "gw.DeviceSession":
+        sock = mock.MagicMock()
+        peer = mock.MagicMock()
+        return gw.DeviceSession(self.gateway, "reconnect-1", tag * 16, sock, peer)
+
+    def test_replaced_session_keeps_connected_status(self):
+        session_a = self._session(b"a")
+        self.gateway.register_session("reconnect-1", session_a)
+        self.gateway.registry.touch_seen("reconnect-1", {"connected": True})
+
+        # Новое подключение заменяет старую сессию и помечает connected.
+        session_b = self._session(b"b")
+        self.gateway.register_session("reconnect-1", session_b)
+        self.gateway.registry.touch_seen("reconnect-1", {"connected": True})
+
+        # Старая сессия закрывается ПОСЛЕ новой — статус не должен стать False.
+        self.gateway.on_session_closed(session_a)
+        status = json.loads(self.gateway.registry.get_device("reconnect-1")["status_json"])
+        self.assertTrue(status.get("connected"))
+
+        # Закрытие актуальной сессии переводит статус в False.
+        self.gateway.on_session_closed(session_b)
+        status = json.loads(self.gateway.registry.get_device("reconnect-1")["status_json"])
+        self.assertFalse(status.get("connected"))
+
+    def test_replaced_session_keeps_in_flight(self):
+        session_a = self._session(b"a")
+        self.gateway.register_session("reconnect-1", session_a)
+        self.gateway._in_flight["reconnect-1"] = "cmd-1"
+
+        session_b = self._session(b"b")
+        self.gateway.register_session("reconnect-1", session_b)
+
+        # Старая сессия не должна сбрасывать in-flight команду новой сессии.
+        self.gateway.on_session_closed(session_a)
+        self.assertEqual(self.gateway._in_flight.get("reconnect-1"), "cmd-1")
+
+
+# ---------------------------------------------------------------------------
 # Интеграционный тест (loopback)
 # ---------------------------------------------------------------------------
 

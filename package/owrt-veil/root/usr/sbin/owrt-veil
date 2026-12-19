@@ -377,6 +377,7 @@ class VeilDaemon:
         self.executed: dict[bytes, tuple[int, str]] = {}
         self.handshake: DeviceHandshake | None = None
         self.established = False
+        self.established_once = False
         self.last_activity = _now()
         self.ping_sent_at: float | None = None
         self.ping_seq = 0
@@ -617,6 +618,7 @@ class VeilDaemon:
                 raise ReconnectNeeded("handshake failed")
             self.session = Session(keys, role="device")
             self.established = True
+            self.established_once = True
             self.handshake = None
             self.last_activity = _now()
             write_state({
@@ -721,30 +723,46 @@ def run_forever() -> int:
             continue
         write_state({"state": "connecting", "device_id": derive_device_id(cfg)})
         daemon = None
+        was_online = False
+        fatal = False
+        error = None
         try:
             daemon = VeilDaemon(cfg)
             daemon.connect()
             daemon.run()
         except RuntimeError as exc:
             # Необратимая ошибка ключей/конфигурации (device.key/hub.pub и т.п.).
-            write_state({
-                "state": "error",
-                "device_id": derive_device_id(cfg),
-                "error": redact(str(exc)),
-            })
+            fatal = True
+            error = redact(str(exc))
         except (ReconnectNeeded, OSError, ValueError) as exc:
             # Сетевая/транзиентная ошибка — демон переподключится.
-            write_state({
-                "state": "connecting",
-                "device_id": derive_device_id(cfg),
-                "error": redact(str(exc)),
-                "backoff": backoff,
-            })
+            error = redact(str(exc))
         finally:
             if daemon is not None:
+                was_online = daemon.established_once
                 daemon.close()
+        # Backoff пересчитываем ДО записи статуса и sleep: после успешной
+        # сессии клиент сразу переподключается через reconnect_min, не дожидаясь
+        # старого reconnect_max (иначе один раз ждал бы до 60 с).
+        if was_online:
+            backoff = _int(cfg["reconnect_min"], 2)
+        else:
+            backoff = min(backoff * 2, backoff_max)
+        if error is not None:
+            if fatal:
+                write_state({
+                    "state": "error",
+                    "device_id": derive_device_id(cfg),
+                    "error": error,
+                })
+            else:
+                write_state({
+                    "state": "connecting",
+                    "device_id": derive_device_id(cfg),
+                    "error": error,
+                    "backoff": backoff,
+                })
         time.sleep(backoff)
-        backoff = min(backoff * 2, backoff_max)
 
 
 # ---------------------------------------------------------------------------

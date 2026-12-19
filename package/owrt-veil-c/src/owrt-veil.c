@@ -949,6 +949,11 @@ static void write_online_state(daemon_t *d) {
 static int daemon_run_loop(daemon_t *d, handshake_t *hs) {
     d->started_ms = monotonic_ms();
     d->last_activity_ms = d->started_ms;
+    /* Сбрасываем ping-состояние перед каждой новой сессией: иначе после
+     * таймаута ping (ping_sent_at_ms != 0) следующая сессия немедленно
+     * завершалась с "ping timeout" и роутер зацикливался в reconnect. */
+    d->ping_sent_at_ms = 0;
+    d->ping_seq = 0;
     int ping_interval = to_int(d->cfg.ping_interval, 30);
     int ping_timeout = to_int(d->cfg.ping_timeout, 10);
 
@@ -1135,13 +1140,21 @@ static int cmd_run(void) {
         if (daemon_connect(&d, &hs) == 0) {
             daemon_run_loop(&d, &hs);
         }
+        /* Успешное подключение (сессия успела установиться) сбрасывает backoff
+         * до минимума ДО записи статуса и sleep: иначе после успешной сессии
+         * клиент один раз ждал бы старый reconnect_max (до 60 с). */
+        int was_online = d.established;
         daemon_close(&d);
+        if (was_online) {
+            backoff = to_int(d.cfg.reconnect_min, 2);
+        } else {
+            backoff = backoff * 2 > backoff_max ? backoff_max : backoff * 2;
+        }
         char extra[128];
         snprintf(extra, sizeof(extra), ",\"backoff\":%d", backoff);
         write_state("connecting", d.device_id, extra);
         if (g_shutdown) break;
         sleep((unsigned)backoff);
-        backoff = backoff * 2 > backoff_max ? backoff_max : backoff * 2;
     }
     write_state("offline", d.device_id, NULL);
     return 0;
