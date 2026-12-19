@@ -6,7 +6,7 @@
 set -eu
 updater=/usr/lib/owrt-remote/panel-update.sh
 veil=/usr/lib/owrt-remote/veil.sh
-VEIL_HELPER_SHA256='0bf0d67134988d27c4b57fe5555a80ff5504ca81c00d6fd81d29070bc59ad50e'
+VEIL_HELPER_SHA256='1e37fbf8fbac632a5ff135bf53157a9f932f279365c8e210e1cc335d1cc36698'
 [ -s "$updater" ] && [ -s /etc/owrt-remote/panel-update-public-key.pem ] || {
     echo 'Сначала нужна доверенная установка защищённого агента и ключа подписи.' >&2; exit 1;
 }

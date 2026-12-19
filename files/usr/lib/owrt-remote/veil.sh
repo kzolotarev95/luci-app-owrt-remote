@@ -22,7 +22,7 @@
 #
 # Environment (secret-free):
 #   OWRT_VEIL_VERSION         package version (default 1)
-#   OWRT_VEIL_RELEASE         package release (default 4)
+#   OWRT_VEIL_RELEASE         package release (default 5)
 #   OWRT_VEIL_TAG             override release tag (default: the panel's own
 #                             release tag, e.g. v202-r7 — Veil ships inside it)
 #   OWRT_VEIL_PACKAGE_URL     override: full HTTPS URL of the .ipk/.apk
@@ -46,7 +46,7 @@ export PATH="/bin:/sbin:/usr/bin:/usr/sbin:${PATH:-}"
 RELEASE_BASE="${OWRT_VEIL_RELEASE_BASE:-https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download}"
 
 OWRT_VEIL_VERSION="${OWRT_VEIL_VERSION:-1}"
-OWRT_VEIL_RELEASE="${OWRT_VEIL_RELEASE:-4}"
+OWRT_VEIL_RELEASE="${OWRT_VEIL_RELEASE:-5}"
 OWRT_VEIL_TAG="${OWRT_VEIL_TAG:-}"
 PACKAGE_URL="${OWRT_VEIL_PACKAGE_URL:-}"
 PACKAGE_FILE="${OWRT_VEIL_PACKAGE_FILE:-}"
@@ -197,7 +197,7 @@ release_tag() {
 	fi
 	# Veil is published inside the panel's GitHub release. Read the panel's
 	# version file (installed next to us) to pick the exact release tag,
-	# e.g. v202-r7. The Veil package keeps its own identity (1-r4).
+	# e.g. v202-r7. The Veil package keeps its own identity (1-r5).
 	if tag="$(panel_release_tag)"; then
 		printf '%s' "$tag"
 		return
@@ -259,7 +259,7 @@ resolve_package() {
 	[ -s "$sums" ] || { warn 'SHA256SUMS пуст.'; return 3; }
 
 	# The published asset is qualified by OpenWrt series AND architecture:
-	# owrt-veil-c_1-r4_openwrt-24.10_aarch64_cortex-a53.ipk. Match the exact
+	# owrt-veil-c_1-r5_openwrt-24.10_aarch64_cortex-a53.ipk. Match the exact
 	# name so 23.05 and 24.10 artifacts can never collide for the same arch.
 	asset_name=''; pkg_sha256=''
 	wanted="${PKG_NATIVE}_${OWRT_VEIL_VERSION}-r${OWRT_VEIL_RELEASE}_openwrt-${series}_${arch}.${pkg_ext}"
