@@ -43,7 +43,7 @@
 set -u
 
 APP_NAME="OWRT Hub"
-INSTALLER_VERSION="202-10"
+INSTALLER_VERSION="202-19"
 RAW_BASE="${RAW_URL:-https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main}"
 HUB_RELEASE_SOURCE="${HUB_RELEASE_SOURCE:-https://github.com/kzolotarev95/luci-app-owrt-remote/releases/latest/download}"
 XRAY_INSTALL_SCRIPT_URL="${XRAY_INSTALL_SCRIPT_URL:-https://github.com/XTLS/Xray-install/raw/main/install-release.sh}"
