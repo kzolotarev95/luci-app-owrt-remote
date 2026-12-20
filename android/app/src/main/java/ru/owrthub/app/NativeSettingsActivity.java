@@ -1452,3 +1452,4 @@ public final class NativeSettingsActivity extends Activity {
     }
   }
 }
+
