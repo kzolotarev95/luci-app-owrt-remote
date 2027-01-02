@@ -216,7 +216,7 @@ def download(url, path, expected):
         print("Verified download cache: " + path.name, flush=True)
         return
     partial = path.with_name(path.name + ".partial")
-    for attempt in range(5):
+    for attempt in range(10):
         try:
             if partial.is_file() and sha256(partial) == expected:
                 partial.replace(path)
