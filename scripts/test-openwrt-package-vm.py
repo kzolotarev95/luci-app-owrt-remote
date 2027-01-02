@@ -93,7 +93,9 @@ def main():
         with contextlib.ExitStack() as stack:
             directory = stack.enter_context(tempfile.TemporaryDirectory(prefix="owrt-native-vm-"))
             work = Path(directory)
-            downloads = "https://archive.openwrt.org/releases/" if args.release.startswith("23.05.") else package.DOWNLOADS
+            # downloads.openwrt.org retains released SDK/image metadata and is
+            # reachable from GitHub runners; archive.openwrt.org is not.
+            downloads = package.DOWNLOADS
             base = downloads + args.release + "/targets/x86/64/"
             name = "openwrt-" + args.release + "-x86-64-generic-ext4-combined.img.gz"
             digest = package.checksum(package.get_text(base + "sha256sums"), name)
