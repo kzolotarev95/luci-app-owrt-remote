@@ -131,7 +131,7 @@ def main():
             if args.release.startswith("23.05."):
                 remote("sed -i 's|https://downloads.openwrt.org/releases/23.05.|https://archive.openwrt.org/releases/23.05.|g' /etc/opkg/distfeeds.conf")
             if apk:
-                remote("apk update", timeout=300)
+                remote("for i in 1 2 3 4 5; do apk update && exit 0; sleep 3; done; exit 1", timeout=600)
             else:
                 remote("sed -i 's#https://archive.openwrt.org#https://downloads.openwrt.org#g' /etc/opkg/distfeeds.conf; opkg update", timeout=300)
             origin = "http://192.168.1.2:" + str(server.server_port) + "/"
