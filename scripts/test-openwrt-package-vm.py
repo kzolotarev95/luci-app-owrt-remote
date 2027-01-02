@@ -131,7 +131,10 @@ def main():
             if args.release.startswith("23.05."):
                 remote("sed -i 's|https://downloads.openwrt.org/releases/23.05.|https://archive.openwrt.org/releases/23.05.|g' /etc/opkg/distfeeds.conf")
             if apk:
-                remote("for i in 1 2 3 4 5; do apk update && exit 0; sleep 3; done; exit 1", timeout=600)
+                remote("mkdir -p /tmp/apk-cache; for i in 1 2 3 4 5; do apk --cache-dir /tmp/apk-cache update && exit 0; sleep 3; done; exit 1", timeout=600)
+                # Retry downloads before installation so a network failure cannot leave a partial transaction.
+                dependencies = shlex.join(package.dependencies())
+                remote("for i in 1 2 3 4 5; do apk --cache-dir /tmp/apk-cache cache download " + dependencies + " && exit 0; sleep 3; done; exit 1", timeout=600)
             else:
                 remote("sed -i 's#https://archive.openwrt.org#https://downloads.openwrt.org#g' /etc/opkg/distfeeds.conf; opkg update", timeout=300)
             origin = "http://192.168.1.2:" + str(server.server_port) + "/"
@@ -141,6 +144,8 @@ def main():
             if apk and public_key.is_file():
                 remote("wget -qO /etc/apk/keys/owrt-remote-packages.pem " + shlex.quote(origin + public_key.name))
             install = ("apk add" if public_key.is_file() else "apk add --allow-untrusted") if apk else "opkg install"
+            if apk:
+                install += " --cache-dir /tmp/apk-cache --no-network"
             remove = "apk del" if apk else "opkg remove"
             print("Testing first install and dependency resolution", flush=True)
             remote(install + " /tmp/remote-package" + candidate.suffix, timeout=300)
@@ -164,7 +169,7 @@ def main():
             if baseline:
                 print('Testing upgrade from the previous published Release', flush=True)
                 remote('wget -qO /tmp/remote-previous' + candidate.suffix + ' ' + shlex.quote(origin + 'test-fixtures/' + baseline.name))
-                baseline_install = 'apk add --allow-untrusted' if apk else 'opkg install'
+                baseline_install = 'apk add --allow-untrusted --cache-dir /tmp/apk-cache --no-network' if apk else 'opkg install'
                 remote(baseline_install + ' /tmp/remote-previous' + candidate.suffix, timeout=300)
                 remote(install + ' /tmp/remote-package' + candidate.suffix, timeout=300)
                 helper = 'usr/lib/owrt-remote/tachyon.sh'
