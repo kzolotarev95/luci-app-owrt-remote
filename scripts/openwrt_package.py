@@ -216,7 +216,7 @@ def download(url, path, expected):
         print("Verified download cache: " + path.name, flush=True)
         return
     partial = path.with_name(path.name + ".partial")
-    for attempt in range(3):
+    for attempt in range(5):
         try:
             if partial.is_file() and sha256(partial) == expected:
                 partial.replace(path)
@@ -231,7 +231,7 @@ def download(url, path, expected):
             if offset:
                 headers["Range"] = f"bytes={offset}-"
             request = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with urllib.request.urlopen(request, timeout=300) as response:
                 response_headers = getattr(response, "headers", {})
                 status = getattr(response, "status", 200)
                 if status == 206 and offset:

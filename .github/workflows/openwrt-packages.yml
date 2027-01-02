@@ -124,7 +124,7 @@ jobs:
     needs: matrix
     if: needs.matrix.outputs.artifact_run == ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       max-parallel: 6
