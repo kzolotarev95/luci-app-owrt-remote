@@ -91,7 +91,7 @@ HUB_LANGUAGE_BUNDLE = 'eNrsvQl72ziWLvxX0KmZst2RFYla7bQrN5Wklm9qyVRSXTM3ztSlSMhmR
 _HUB_LANGUAGE_MODULE = None
 HUB_ROUTER_MANIFEST_SHA256 = '80b2c44a024124965a749bba700e717ead1ec28469c3ae40bfa9ca1cfa9ccf5d'
 # Increment with PKG_RELEASE for a new revision of the same panel version.
-HUB_PACKAGE_RELEASE = 19
+HUB_PACKAGE_RELEASE = 20
 RAW_REPO_BASE = os.environ.get("RAW_REPO_BASE", "https://raw.githubusercontent.com/kzolotarev95/luci-app-owrt-remote/main").rstrip("/")
 # Trusted Ed25519 key for the signed router panel manifest (files/etc/owrt-remote/panel-update-public-key.pem).
 PANEL_UPDATE_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAMrBj2CihCoPqFMEHoxmLDXUdvKkhwW2hB4lJN/hyhF0=\n-----END PUBLIC KEY-----\n"
@@ -99,7 +99,7 @@ PANEL_UPDATE_CHANNEL_MIN = (125, 10)  # v125-r9 and older are withdrawn from the
 # Russian, user-facing notes for this build. Keep this text focused on what
 # changed and what was fixed; it is shown before any technical metadata.
 HUB_UPDATE_NOTES = (
-    "v202-r19: штатный установщик выбирает Veil 1-r5. Включено автоматическое восстановление Veil после разрыва (reconnect, сброс backoff, "
+    "v202-r20: Tachyon 2.0.5 probe использует /api/status при несовместимом /login. Включено автоматическое восстановление Veil после разрыва (reconnect, сброс backoff, "
     "heartbeat сразу после восстановления), без блокировки других устройств."
 )
 
@@ -4365,7 +4365,7 @@ def probe_tachyon_http(host, port, path, timeout=TACHYON_PROBE_TIMEOUT):
     }
     base = (str(path or "/").rstrip("/") or "/")
     root_path = base if base.endswith("/") else base + "/"
-    login_path = base.rstrip("/") + "/login"
+    api_paths = [base.rstrip("/") + "/login", base.rstrip("/") + "/api/status"]
     backend = None
     try:
         backend = http.client.HTTPConnection(host, port, timeout=timeout)
@@ -4395,22 +4395,25 @@ def probe_tachyon_http(host, port, path, timeout=TACHYON_PROBE_TIMEOUT):
     # регистрирует в honeypot как `failed_auth` и засчитывает в лимит неудачных
     # входов (loopback ::ffff:127.0.0.1). GET /login отвечает
     # `{"error":"unauthorized"}` (JSON) без события failed_auth.
-    backend = None
-    try:
-        backend = http.client.HTTPConnection(host, port, timeout=timeout)
-        backend.request("GET", login_path, headers={"Connection": "close"})
-        with backend.getresponse() as resp:
-            api_status = resp.status
-            api_ct = resp.getheader("Content-Type", "")
-            api_body = resp.read(65536)
-    except Exception:
-        api_status = 0
-        api_ct = ""
-        api_body = b""
-    finally:
-        if backend is not None:
-            backend.close()
-    result["api_ok"] = bool(api_status and "json" in api_ct.lower() and api_body.strip())
+    for api_path in api_paths:
+        backend = None
+        try:
+            backend = http.client.HTTPConnection(host, port, timeout=timeout)
+            backend.request("GET", api_path, headers={"Connection": "close"})
+            with backend.getresponse() as resp:
+                api_status = resp.status
+                api_ct = resp.getheader("Content-Type", "")
+                api_body = resp.read(65536)
+        except Exception:
+            api_status = 0
+            api_ct = ""
+            api_body = b""
+        finally:
+            if backend is not None:
+                backend.close()
+        if api_status and "json" in api_ct.lower() and api_body.strip():
+            result["api_ok"] = True
+            break
     title_is_tachyon = bool(title_text and ("tachyon" in title_text.lower()))
     result["ok"] = bool(title_is_tachyon and result["has_css"] and result["has_js"] and result["api_ok"])
     if not result["ok"] and not result["error"]:

@@ -81,7 +81,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Fix -Vps root@YOUR_VPS 
 `/root/owrt-remote-backup-before-mobile-update-check-v123`, чтобы сохранить
 установленный ранее мобильный API. APK для этого исправления менять не нужно.
 
-[Скачать готовую APK 0.3.22-v202](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r19/OWRT-Hub-Android-0.3.22-v202.apk).
+[Скачать готовую APK 0.3.22-v202](https://github.com/kzolotarev95/luci-app-owrt-remote/releases/download/v202-r20/OWRT-Hub-Android-0.3.22-v202.apk).
 
 Для самостоятельной сборки используйте раздел ниже. Результат —
 `android/app/build/outputs/apk/debug/app-debug.apk`. Для обновления поверх
